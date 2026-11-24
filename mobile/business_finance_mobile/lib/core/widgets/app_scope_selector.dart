@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 
 import '../models/transaction_scope.dart';
+import '../theme/app_radius.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_surfaces.dart';
+import '../theme/app_typography.dart';
+import 'app_animated_menu.dart';
 import 'app_segment_rail.dart';
 import 'app_filter_menu.dart';
 import 'app_pick_field.dart';
@@ -375,4 +378,115 @@ class AppScopeDefaultField extends StatelessWidget {
       ),
     ],
   );
+}
+
+/// Kartın başlığındaki kapsam seçicisi (`Hepsi ⌄`): Planlananlar'ın dönem
+/// kartı, Borç ve alacak'ın toplam kartı.
+///
+/// Menü seçim alanının menüsüdür (kart ekle · varsayılan kapsam; kullanıcı,
+/// 24 Kasım 2026): yüzer, hareketle açılır; her satırda simge, ad ve kısa
+/// alt yazı; seçili satırda soldaki çubuk. Menü düğmenin sağ kenarına
+/// hizalıdır. Seçim uygulamanın genel kapsamını değiştirir.
+class AppScopeMenuButton extends StatelessWidget {
+  const AppScopeMenuButton({
+    required this.value,
+    required this.onChanged,
+    super.key,
+  });
+
+  final TransactionScope? value;
+  final ValueChanged<TransactionScope?> onChanged;
+
+  static const double menuWidth = 264;
+
+  static const _options = [
+    AppPickOption<TransactionScope?>(
+      value: null,
+      label: 'Hepsi',
+      icon: Icons.layers_outlined,
+      subtitle: 'İşletme ve şahsi birlikte',
+    ),
+    AppPickOption<TransactionScope?>(
+      value: TransactionScope.business,
+      label: 'İşletme',
+      icon: Icons.storefront_outlined,
+      subtitle: 'Yalnız işletme kayıtları',
+    ),
+    AppPickOption<TransactionScope?>(
+      value: TransactionScope.personal,
+      label: 'Şahsi',
+      icon: Icons.person_outline,
+      subtitle: 'Yalnız şahsi kayıtlar',
+    ),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final surfaces = AppSurfaces.of(context);
+    final label = scopeFilterLabel(value);
+    return AppAnimatedMenu(
+      menuWidth: menuWidth,
+      // Sağ kenara hizalı: sol kenar ekranın sağından menü genişliği kadar
+      // içeride; menü ekrana sığmazsa kendisi kenara çekilir.
+      menuScreenLeft: MediaQuery.sizeOf(context).width,
+      expectedHeight: _options.length * 56.0 + AppSpacing.medium,
+      menuBuilder: (context, close) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: AppSpacing.small),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final option in _options)
+              AppPickMenuRow(
+                selected: option.value == value,
+                semanticsLabel: '${option.label}, ${option.subtitle}',
+                onPressed: () {
+                  close();
+                  if (option.value != value) onChanged(option.value);
+                },
+                child: AppPickMenuContent<TransactionScope?>(
+                  option: option,
+                  selected: option.value == value,
+                  subtitle: true,
+                ),
+              ),
+          ],
+        ),
+      ),
+      builder: (context, open, toggle) => Semantics(
+        button: true,
+        expanded: open,
+        label: 'Kapsam',
+        value: label,
+        excludeSemantics: true,
+        child: InkWell(
+          onTap: toggle,
+          borderRadius: BorderRadius.circular(AppSizes.button),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: AppSizes.button),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.small),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(label, style: theme.textTheme.bodyMedium),
+                  const SizedBox(width: AppSpacing.xSmall),
+                  AnimatedRotation(
+                    turns: open ? 0.5 : 0,
+                    duration: AppMenuMotion.open,
+                    child: Icon(
+                      Icons.expand_more,
+                      size: AppTextSizes.section,
+                      color: surfaces.inkMuted,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

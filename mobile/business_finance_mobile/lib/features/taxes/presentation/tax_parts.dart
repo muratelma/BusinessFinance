@@ -7,6 +7,7 @@ import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_surfaces.dart';
 import '../../../core/theme/app_typography.dart';
+import '../../../core/widgets/app_form_sheet.dart';
 import '../../../core/widgets/app_divided_column.dart';
 import '../../../core/widgets/app_icon_capsule.dart';
 import '../../../core/widgets/app_page_header.dart';
@@ -573,26 +574,58 @@ class TaxSheetHead extends StatelessWidget {
 
 /// Form panelinin başlığı: 24/700 başlık ve altında tek satır.
 class TaxSheetTitle extends StatelessWidget {
-  const TaxSheetTitle({required this.title, required this.subtitle, super.key});
+  const TaxSheetTitle({
+    required this.title,
+    required this.subtitle,
+    super.key,
+    this.action,
+  });
 
   final String title;
   final String subtitle;
 
+  /// Alt satırın altında, sola yaslı kısa bağlantı (`Vergi takibi ›`).
+  /// Başlığın yanına konmaz: uzun ad iki satıra düşüyordu (24 Kasım 2026).
+  final Widget? action;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final heading = Semantics(
+      header: true,
+      child: Text(title, style: theme.textTheme.headlineSmall),
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Semantics(
-          header: true,
-          child: Text(title, style: theme.textTheme.headlineSmall),
-        ),
+        heading,
         const SizedBox(height: AppSpacing.xSmall),
         Text(subtitle, style: theme.textTheme.bodyLarge),
+        if (action != null)
+          Padding(
+            padding: const EdgeInsets.only(top: AppSpacing.xSmall),
+            child: action!,
+          ),
       ],
     );
   }
+}
+
+/// Panel başlığının sağındaki bağlantı: mavi, kalın, `›` ile; 48 dp
+/// dokunma alanı başlığın satırını büyütmez.
+class TaxSheetTitleAction extends StatelessWidget {
+  const TaxSheetTitleAction({
+    required this.label,
+    required this.onPressed,
+    super.key,
+  });
+
+  final String label;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) =>
+      AppSheetLink(label: label, onPressed: onPressed);
 }
 
 /// Panel kabuğu: kaydırılan gövde ve isteğe bağlı sabit alt eylem.

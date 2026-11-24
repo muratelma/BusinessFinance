@@ -35,7 +35,7 @@ import '../data/planning_models.dart';
 import '../data/planning_repository.dart';
 import 'planning_controller.dart';
 import 'recurring_plans_page.dart';
-import 'realize_day_sheet.dart';
+import 'recurring_pay_sheet.dart';
 import '../../../core/widgets/app_account_field.dart';
 import '../../../features/accounts/presentation/account_directory.dart';
 
@@ -347,70 +347,23 @@ class _PlanningPageState extends State<PlanningPage> {
               .map((occurrence) => occurrence.recurringTransactionId)
               .firstOrNull
         : item.sourceId;
-    final source = planId == null ? null : _planSourceName(snapshot, planId);
 
     final plan = planId == null
         ? null
         : snapshot.recurringTransactions
               .where((candidate) => candidate.id == planId)
               .firstOrNull;
-    final paidOn = await showRealizeDaySheet(
+    await payRecurringFromPlanning(
       context,
+      controller: controller,
+      plan: plan,
       title: item.title,
-      amount: item.amount!,
-      currency: item.currency,
       dueDate: item.dueDate,
-      sourceName: source,
+      amount: item.amount,
       isIncome: plan?.kind == 'income',
+      occurrenceId: generated ? item.sourceId : null,
+      planId: generated ? null : item.sourceId,
     );
-    if (paidOn == null) return;
-
-    Future<bool> realize({bool allowEarlierPending = false}) => generated
-        ? controller.realizeOccurrence(
-            item.sourceId,
-            paidOn: paidOn,
-            allowEarlierPending: allowEarlierPending,
-          )
-        : controller.realizeDue(
-            item.sourceId,
-            item.dueDate,
-            paidOn: paidOn,
-            allowEarlierPending: allowEarlierPending,
-          );
-
-    // Sıra atlamayı sunucu söyler: planın daha önceki bir kalemi bekliyorsa
-    // istek onay isteğiyle döner; onaylanırsa aynı gün ile yinelenir.
-    if (await realize() || !controller.earlierItemPending || !mounted) return;
-    final confirmed = await confirmSkippingEarlierItem(
-      context,
-      title: item.title,
-      dueDate: item.dueDate,
-      paidOn: paidOn,
-      pendingDate: controller.earlierPendingDate,
-      pendingCount: controller.earlierPendingCount,
-    );
-    if (confirmed) await realize(allowEarlierPending: true);
-  }
-
-  /// Planın kaynağının adı: hesap ya da kart.
-  String? _planSourceName(PlanningSnapshot snapshot, String planId) {
-    final plan = snapshot.recurringTransactions
-        .where((item) => item.id == planId)
-        .firstOrNull;
-    if (plan == null) return null;
-    final accountId = plan.accountId;
-    if (accountId != null) {
-      return snapshot.accounts
-          .where((choice) => choice.id == accountId)
-          .map((choice) => choice.name)
-          .firstOrNull;
-    }
-    final cardId = plan.creditCardId;
-    if (cardId == null) return null;
-    return snapshot.creditCards
-        .where((choice) => choice.id == cardId)
-        .map((choice) => choice.name)
-        .firstOrNull;
   }
 
   Widget _reportsTab(AdvancedReport report) => RefreshIndicator(

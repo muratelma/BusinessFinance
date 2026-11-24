@@ -90,57 +90,12 @@ class _DebtRecordPageState extends State<DebtRecordPage> {
     context,
   ).showSnackBar(SnackBar(content: Text(message)));
 
-  Future<void> _pay(DebtRecordData record) async {
-    final DebtSettleSources sources;
-    try {
-      sources = await _controller.loadSources();
-    } on Exception {
-      if (mounted) _say('Hesaplar okunamadı. Tekrar deneyin.');
-      return;
-    }
-    if (!mounted) return;
-    final collect = record.side == DebtSide.receivable;
-    final options = [
-      for (final account in sources.accounts)
-        _choices
-            .account(account.id, account.name, type: account.type)
-            .withId('account:${account.id}'),
-      if (collect)
-        for (final pos in sources.posDefinitions)
-          _choices
-              .pos(pos.id, pos.name, accountName: pos.note)
-              .withId('pos:${pos.id}')
-      else
-        for (final card in sources.cards)
-          _choices.card(card.id, card.name).withId('card:${card.id}'),
-    ];
-    final next = record.openInstallments.firstOrNull;
-    await AppFormSheet.show<bool>(
-      context: context,
-      builder: (_) => DebtSettleSheet(
-        side: record.side,
-        personName: record.counterpartyName ?? record.title,
-        subtitle:
-            '${record.title} · kalan '
-            '${MoneyText.format(record.remaining, 'TRY')}',
-        shortcuts: DebtShortcuts(full: record.remaining, overdue: '0.0000'),
-        chips: [
-          if (record.isInstallment &&
-              next != null &&
-              next.openAmount != record.remaining)
-            ('Sıradaki taksit', next.openAmount),
-          ('Tamamı', record.remaining),
-        ],
-        fixedAmount: record.fixedPaymentAmount,
-        overLimitNote: 'Kalandan fazla yazılamaz.',
-        allowDiscount: false,
-        options: options,
-        initialAccountId: options.firstOrNull?.id,
-        today: _controller.today,
-        onSubmit: _controller.pay,
-      ),
-    );
-  }
+  Future<void> _pay(DebtRecordData record) => showDebtRecordPaySheet(
+    context,
+    controller: _controller,
+    record: record,
+    choices: _choices,
+  );
 
   Future<void> _reverse(DebtRecordClosing closing) async {
     final installments = _controller.record?.isInstallment ?? false;
@@ -461,4 +416,101 @@ class _SchedulePage extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// Taksitli ya da kişisiz kaydın ödeme / tahsilat paneli. Kaydın sayfası ve
+/// Planlananlar'ın taksit satırı aynı paneli açar (24 Kasım 2026).
+Future<bool?> showDebtRecordPaySheet(
+  BuildContext context, {
+  required DebtRecordController controller,
+  required DebtRecordData record,
+  required AccountChoices choices,
+}) async {
+  final DebtSettleSources sources;
+  try {
+    sources = await controller.loadSources();
+  } on Exception {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Hesaplar okunamadı. Tekrar deneyin.')),
+      );
+    }
+    return null;
+  }
+  if (!context.mounted) return null;
+  final collect = record.side == DebtSide.receivable;
+  final options = [
+    for (final account in sources.accounts)
+      choices
+          .account(account.id, account.name, type: account.type)
+          .withId('account:${account.id}'),
+    if (collect)
+      for (final pos in sources.posDefinitions)
+        choices
+            .pos(pos.id, pos.name, accountName: pos.note)
+            .withId('pos:${pos.id}')
+    else
+      for (final card in sources.cards)
+        choices.card(card.id, card.name).withId('card:${card.id}'),
+  ];
+  final next = record.openInstallments.firstOrNull;
+  return AppFormSheet.show<bool>(
+    context: context,
+    builder: (_) => DebtSettleSheet(
+      side: record.side,
+      personName: record.counterpartyName ?? record.title,
+      subtitle:
+          '${record.title} · kalan '
+          '${MoneyText.format(record.remaining, 'TRY')}',
+      shortcuts: DebtShortcuts(full: record.remaining, overdue: '0.0000'),
+      chips: [
+        if (record.isInstallment &&
+            next != null &&
+            next.openAmount != record.remaining)
+          ('Sıradaki taksit', next.openAmount),
+        ('Tamamı', record.remaining),
+      ],
+      fixedAmount: record.fixedPaymentAmount,
+      overLimitNote: 'Kalandan fazla yazılamaz.',
+      allowDiscount: false,
+      options: options,
+      initialAccountId: options.firstOrNull?.id,
+      today: controller.today,
+      onSubmit: controller.pay,
+    ),
+  );
+}
+
+/// Planlananlar'dan: kaydın sayfası açılmadan ödeme / tahsilat paneli.
+Future<bool?> openDebtRecordPay(
+  BuildContext context, {
+  required DebtBookRepositoryContract repository,
+  required String debtId,
+  required AccountChoices choices,
+  FinancialDataChanges? changes,
+}) async {
+  final controller = DebtRecordController(
+    repository,
+    debtId: debtId,
+    changes: changes,
+  );
+  try {
+    await controller.load();
+    final record = controller.record;
+    if (!context.mounted) return null;
+    if (record == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(controller.errorMessage ?? 'Kayıt okunamadı.')),
+      );
+      return null;
+    }
+    return await showDebtRecordPaySheet(
+      context,
+      controller: controller,
+      record: record,
+      choices: choices,
+    );
+  } finally {
+    controller.dispose();
+  }
 }

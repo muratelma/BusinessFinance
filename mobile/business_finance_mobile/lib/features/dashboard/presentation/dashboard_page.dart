@@ -168,6 +168,9 @@ class DashboardPage extends StatelessWidget {
             child: DashboardCategoryCard(
               report: report,
               onOpen: openCategories,
+              isCurrentMonth:
+                  report.year == viewModel.today.year &&
+                  report.month == viewModel.today.month,
             ),
           ),
           if (advanced != null)

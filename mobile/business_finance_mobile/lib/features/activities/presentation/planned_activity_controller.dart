@@ -90,17 +90,24 @@ class PlannedActivityController extends ChangeNotifier {
   DateTime get to => period.end(today);
 
   /// Başlıktaki dönem: aynı ayda `8–21 Aralık`, değilse `28 Kasım – 4 Aralık`.
+  /// Dönemin adı (kullanıcı, 24 Kasım 2026): bu yıl içinde ay adları uzun
+  /// (`24 Kasım – 30 Kasım`, `24 Kasım – 23 Aralık`); yıl atlayınca ay adları kısa ve
+  /// yıl yalnız sonda (`24 Kas – 21 Şub 2027`), 360 dp'de tek satıra sığsın
+  /// diye; başka bir yılın içindeyse uzun ve yıl sonda (`5 Ocak – 20 Şubat
+  /// 2027`).
   String get periodLabel {
     final a = from;
     final b = to;
-    final year = a.year != b.year || a.year != today.year;
-    String day(DateTime d) =>
-        '${d.day} ${DateText.months[d.month - 1]}${year ? ' ${d.year}' : ''}';
-    if (a == b) return day(a);
-    if (a.year == b.year && a.month == b.month) {
-      return '${a.day}–${day(b)}';
-    }
-    return '${day(a)} – ${day(b)}';
+    String long(DateTime d) => '${d.day} ${DateText.months[d.month - 1]}';
+    String short(DateTime d) => '${d.day} ${DateText.shortMonths[d.month - 1]}';
+    final yearSuffix = a.year == today.year && b.year == today.year
+        ? ''
+        : ' ${b.year}';
+    if (a == b) return '${long(a)}$yearSuffix';
+    // Aynı ayda da ay iki uçta yazılır (`24 Kasım – 30 Kasım`; kullanıcı,
+    // 24 Kasım 2026); 360 dp'de sığar.
+    if (a.year == b.year) return '${long(a)} – ${long(b)}$yearSuffix';
+    return '${short(a)} – ${short(b)} ${b.year}';
   }
 
   /// Önceki gecikenlerin satırındaki tarih: `8 Aralık öncesi`.
@@ -194,6 +201,9 @@ class PlannedActivityController extends ChangeNotifier {
   Future<bool> realize(
     PlannedActivity activity, {
     String? paidOn,
+    String? amount,
+    String? accountId,
+    String? creditCardId,
     bool allowEarlierPending = false,
   }) async {
     if (isSubmitting) return false;
@@ -205,6 +215,9 @@ class PlannedActivityController extends ChangeNotifier {
       await _repository.realizePlanned(
         activity,
         paidOn: paidOn,
+        amount: amount,
+        accountId: accountId,
+        creditCardId: creditCardId,
         allowEarlierPending: allowEarlierPending,
       );
       switch (activity.plannedKind) {

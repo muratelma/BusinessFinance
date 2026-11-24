@@ -92,7 +92,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Ödenen tutar'), findsOneWidget);
-      expect(find.text('Tanımdan geldi.'), findsOneWidget);
+      // Kaynak tanımdan dolu gelir; altında açıklama yazılmaz (24 Kasım).
+      expect(find.text('Tanımdan geldi.'), findsNothing);
       await tester.tap(find.text('Ödemeyi kaydet'));
       await tester.pumpAndSettle();
 

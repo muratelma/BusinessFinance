@@ -5,7 +5,6 @@ import '../../../core/models/transaction_scope.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/theme/app_breakpoints.dart';
 import '../../../core/theme/app_finance_icons.dart';
-import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_surfaces.dart';
 import '../../../core/theme/app_typography.dart';
@@ -1140,30 +1139,19 @@ class _CardStatementRangeDialogState extends State<CardStatementRangeDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final surfaces = AppSurfaces.of(context);
     final statement = _statement;
     if (statement == null) {
       return const AlertDialog(content: Text('Henüz ekstre dönemi yok.'));
     }
     final first = DateTime.parse(statement.start);
     final last = DateTime.parse(statement.end);
-    final gridStart = first.subtract(Duration(days: first.weekday - 1));
-    final gridEnd = last.add(Duration(days: 7 - last.weekday));
-    final days = [
-      for (
-        var d = gridStart;
-        !d.isAfter(gridEnd);
-        d = DateTime(d.year, d.month, d.day + 1)
-      )
-        d,
-    ];
     final canNext = _index < widget.statements.length - 1;
     final pageName = '${DateText.months[statement.month - 1]} ekstresi';
     final pageRange = DateText.dayRangeShort(statement.start, statement.end);
-    // Başlık seçimi söyler (kullanıcı, 13 Kasım 2026: seçim altta değil
-    // üstte). Ekstre modunda seçim görünen ekstredir; özel aralıkta büyük
-    // satır seçilen aralık, küçük satır okların gösterdiği ekstredir.
+    // Seçim üstte büyük yazılır (kullanıcı, 13 Kasım 2026). Ekstre modunda
+    // seçim görünen ekstredir; özel aralıkta seçilen aralıktır. Oklar
+    // ekstreler arasında gezer; sayfa satırı hangi ekstrenin göründüğünü
+    // söyler.
     final String title;
     final String subtitle;
     if (!_custom) {
@@ -1177,133 +1165,33 @@ class _CardStatementRangeDialogState extends State<CardStatementRangeDialog> {
           : DateText.dayRangeShort(_iso(_start!), _iso(_end!));
       subtitle = pageName;
     }
-    return Dialog(
-      insetPadding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.medium,
-        vertical: AppSpacing.large,
+    return AppCalendarDialogFrame(
+      title: title,
+      subtitle: subtitle,
+      previousTooltip: 'Önceki ekstre',
+      nextTooltip: 'Sonraki ekstre',
+      onPrevious: _index > 0 ? () => _shift(-1) : null,
+      onNext: canNext ? () => _shift(1) : null,
+      between: AppFilterSegments<bool>(
+        values: const [false, true],
+        selected: _custom,
+        label: (custom) => custom ? 'Özel aralık' : 'Ekstre',
+        semanticLabel: 'Seçim türü',
+        onChanged: _setMode,
       ),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppRadius.sheet),
+      grid: AppRangeCalendarGrid(
+        days: AppCalendarDialogFrame.gridDays(first, last),
+        first: first,
+        last: last,
+        start: _start,
+        end: _end,
+        dimOutside: !_custom,
+        today: DateUtils.dateOnly(DateTime.now()),
+        onTap: _tap,
       ),
-      clipBehavior: Clip.antiAlias,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 380),
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.small,
-                  AppSpacing.medium,
-                  AppSpacing.small,
-                  AppSpacing.compact,
-                ),
-                child: Row(
-                  children: [
-                    IconButton(
-                      tooltip: 'Önceki ekstre',
-                      onPressed: _index > 0 ? () => _shift(-1) : null,
-                      icon: const Icon(Icons.chevron_left),
-                    ),
-                    Expanded(
-                      child: Semantics(
-                        liveRegion: true,
-                        child: Column(
-                          children: [
-                            Text(
-                              title,
-                              textAlign: TextAlign.center,
-                              style: theme.textTheme.titleMedium?.copyWith(
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                            const SizedBox(height: AppSpacing.xxSmall),
-                            Text(
-                              subtitle,
-                              textAlign: TextAlign.center,
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                fontSize: AppTextSizes.caption,
-                                color: surfaces.inkMuted,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    IconButton(
-                      tooltip: 'Sonraki ekstre',
-                      onPressed: canNext ? () => _shift(1) : null,
-                      icon: const Icon(Icons.chevron_right),
-                    ),
-                  ],
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.medium,
-                ),
-                child: AppFilterSegments<bool>(
-                  values: const [false, true],
-                  selected: _custom,
-                  label: (custom) => custom ? 'Özel aralık' : 'Ekstre',
-                  semanticLabel: 'Seçim türü',
-                  onChanged: _setMode,
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.compact,
-                  AppSpacing.small,
-                  AppSpacing.compact,
-                  AppSpacing.compact,
-                ),
-                child: AppRangeCalendarGrid(
-                  days: days,
-                  first: first,
-                  last: last,
-                  start: _start,
-                  end: _end,
-                  dimOutside: !_custom,
-                  onTap: _tap,
-                ),
-              ),
-              Divider(height: 1, color: surfaces.border),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.large,
-                  AppSpacing.compact,
-                  AppSpacing.compact,
-                  AppSpacing.compact,
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    TextButton(
-                      onPressed: () => Navigator.of(context).pop(),
-                      child: const Text('Vazgeç'),
-                    ),
-                    const SizedBox(width: AppSpacing.xSmall),
-                    FilledButton(
-                      onPressed: _start == null
-                          ? null
-                          : () => Navigator.of(context).pop(_result(statement)),
-                      style: FilledButton.styleFrom(
-                        shape: const StadiumBorder(),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.large,
-                        ),
-                      ),
-                      child: const Text('Seç'),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
+      onSubmit: _start == null
+          ? null
+          : () => Navigator.of(context).pop(_result(statement)),
     );
   }
 }

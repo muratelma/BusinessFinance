@@ -13,23 +13,23 @@ aralığına dokun. (Diğer menüsünde Planlananlar girişi yok; bkz. `README.m
 
 | # | Nerede | Ne yap | Ne görmelisin | Sonuç |
 |---|---|---|---|---|
-| 1.1 | Özet · Bütçeler | Hepsi kapsamında bak | Halka büyük (60 dp), yüzde halkanın içinde rahat; başlık ile halka arasında boşluk; `Kalan` gri, tutar kalın; çizgi soluk gri | |
-| 1.2 | Özet · Bütçeler | Aşılmış bütçe (İletişim) | Kırmızı zemin, `Aşım`, halka kırmızı | |
-| 1.3 | Özet · Bütçeler | Uzun kategori adı (iki satıra inen) | Simge ilk satırla hizalı | |
-| 1.4 | Özet · Yaklaşanlar | Kart içeriği | Tarih ve çizgi sola yakın; aynı günün iki kaydında da tarih yazılı; tutar sağda ortalı | |
-| 1.5 | Özet · Yaklaşanlar | Alt satırlar | Yalnız `Bugün · …` ve `Yarın · …` gün yazar; diğerlerinde yalnız tür | |
-| 1.6 | Özet · Yaklaşanlar | Altta `7 günde ödenecek` | Satır hep var; `· N ödeme` yalnız listede görünmeyen ödeme varsa | |
-| 1.7 | Özet · Kategori giderleri | Toplamın altı | `Geçen ayın aynı gününe göre` ve `↑ ₺… fazla` (kırmızı) ya da `↓ … az` (yeşil); kart eskisi kadar uzun | |
-| 1.8 | Özet · Kategori giderleri | Önceki aya geç (ay oku) | Geçmiş ayda `Önceki aya göre`; önceki ayda gider yoksa `En büyük pay` | |
-| 1.9 | Özet · Varlık durumu | Satırlar | POS tutarı mavi; varlık satırları arasındaki çizgiler aynı kalınlıkta; borç boydan boya çizgiyle ayrı; üstte ve altta biraz boşluk | |
-| 1.10 | Özet · Hesap bakiyeleri | Başlık ve liste | Sağda `N hesap ›`; en çok 5 hesap (bakiyesi en büyükler); hesap adları önceki kadar iri değil | |
-| 1.11 | Kasa · POS | `Yolda` toplamı | Mavi | |
+| 1.1 | Özet · Bütçeler | Hepsi kapsamında bak | Halka büyük (60 dp), yüzde halkanın içinde rahat; başlık ile halka arasında boşluk; `Kalan` gri, tutar kalın; çizgi soluk gri | Sorun (24 Kas): boş bütçe yazısı iki satırdı → tek satır `Bu ay bütçe yok. Eklemek için dokunun.`; tek bütçede yazı üstte kalıyordu → halkaya ortalandı (halka küçültülmedi). Düzeltildi |
+| 1.2 | Özet · Bütçeler | Aşılmış bütçe (İletişim) | Kırmızı zemin, `Aşım`, halka kırmızı | Tamam |
+| 1.3 | Özet · Bütçeler | Uzun kategori adı (iki satıra inen) | Simge ilk satırla hizalı | Sorun (24 Kas): yan kutuda tek satırlık adın altında fazla boşluk → kullanıcı kararı: ad tek satır, sığmayan `…` ile kısalır (pano `tasarim-onizleme/ozet-butce-bosluk-2026-11-24/`). Düzeltildi |
+| 1.4 | Özet · Yaklaşanlar | Kart içeriği | Tarih ve çizgi sola yakın; aynı günün iki kaydında da tarih yazılı; tutar sağda ortalı | Tamam; satır yüksekliği 60 → 56 dp (kullanıcı isteği, 24 Kas) |
+| 1.5 | Özet · Yaklaşanlar | Alt satırlar | Yalnız `Bugün · …` ve `Yarın · …` gün yazar; diğerlerinde yalnız tür | Tamam |
+| 1.6 | Özet · Yaklaşanlar | Altta `7 günde ödenecek` | Satır hep var; `· N ödeme` yalnız listede görünmeyen ödeme varsa | Tamam |
+| 1.7 | Özet · Kategori giderleri | Toplamın altı | `Geçen ayın aynı gününe göre` ve `↑ ₺… fazla` (kırmızı) ya da `↓ … az` (yeşil); kart eskisi kadar uzun | Sorun (24 Kas): iki başlık farklı boyda, çizgi görünmüyordu, fark tutarı küçüktü → iki başlık 13 sp, çizgi Varlık durumu tonunda, fark 15 sp. Düzeltildi |
+| 1.8 | Özet · Kategori giderleri | Önceki aya geç (ay oku) | Geçmiş ayda `Önceki aya göre`; önceki ayda gider yoksa `En büyük pay` | Tamam |
+| 1.9 | Özet · Varlık durumu | Satırlar | POS tutarı mavi; varlık satırları arasındaki çizgiler aynı kalınlıkta; borç boydan boya çizgiyle ayrı; üstte ve altta biraz boşluk | Tamam |
+| 1.10 | Özet · Hesap bakiyeleri | Başlık ve liste | Sağda `N hesap ›`; en çok 5 hesap (bakiyesi en büyükler); hesap adları önceki kadar iri değil | Tamam |
+| 1.11 | Kasa · POS | `Yolda` toplamı | Mavi | Tamam |
 
 ## Aşama 2 — Planlananlar listesi (`f773928` ve sonrası)
 
 | # | Nerede | Ne yap | Ne görmelisin | Sonuç |
 |---|---|---|---|---|
-| 2.1 | Özet'ten giriş | Yaklaşanlar'a dokun | Başlıkta bugünden başlayan 7 gün (`22–28 Kasım`); `Ödenecek` Özet'teki `7 günde ödenecek` ile aynı | |
+| 2.1 | Özet'ten giriş | Yaklaşanlar'a dokun | Başlıkta bugünden başlayan 7 gün (24 Kasım'da `24–30 Kasım`); `Ödenecek` Özet'teki `7 günde ödenecek` ile aynı | |
 | 2.2 | Özet'ten giriş | Üstteki kırmızı gecikme şeridine dokun | Aynı ekran, `N geciken kayıt` açık gelir | |
 | 2.3 | Dönem kartı | `Hepsi ⌄` → İşletme | Liste ve toplamlar değişir; Özet'e dönünce Özet de İşletme'de | |
 | 2.4 | Dönem kartı | Toplamlar | Yalnız kaydı olan satırlar: `Ödenecek`, `Beklenen giriş`, `Karta yansıyacak`; tutarı belli olmayan vergi varsa `Tutarı eksik: N ödeme` | |
@@ -59,7 +59,7 @@ aralığına dokun. (Diğer menüsünde Planlananlar girişi yok; bkz. `README.m
 | 3.6 | Günü gelmemiş kart taksidi | `Planı görüntüle ›` | Kartın taksit planı açılır; kapatınca Planlananlar | |
 | 3.7 | Günü gelmiş kart taksidi | `Karta yansıt ›` | `Karta yansıtılsın mı?` onayı; onayla kart harcaması yazılır | |
 | 3.8 | Tekrarlayan ödeme / gelir | `Ödeme kaydet ›` / `Geliri kaydet ›` | Gün soran panel (bugünle açılır); önceki dönem bekliyorsa onay sorar | |
-| 3.9 | Kişinin vadesi, eski yükümlülük | Satıra dokun | Hiçbir şey olmaz (bilgi satırı; borç-alacak ekranlarıyla bağlanacak) | |
+| 3.9 | Kişinin vadesi, borç taksidi | Satıra dokun | Kişinin ya da kaydın sayfası açılır (Faz 8'den beri; 24 Kasım'da güncellendi) | |
 | 3.10 | Ödeme sonrası | Özet'e dön | Yaklaşanlar ve toplamlar güncel | |
 
 ## Aşama 4 — Tekrarlayanlar listesi (B1)
@@ -102,3 +102,22 @@ aralığına dokun. (Diğer menüsünde Planlananlar girişi yok; bkz. `README.m
 | 6.5 | Yönetim | `Planı sona erdir` | Son vade seçimi ve `… beklemeye devam edecek. … ve sonrasında yeni vade oluşmayacak.` | |
 | 6.6 | Sona erdir | İlk açık vadeyi seç, onayla | Plan `Tamamlandı`; seçilen vadeye kadarki bekleyenler Planlananlar'da görünmeye devam eder, sonrası yok; `Düzenle` kalkar | |
 | 6.7 | Tekrarlayanlar | Sona erdirilen plan | Bekleyen vadesi varken listede; ödenince `Duraklatılan ve bitenler`e geçer | |
+
+## Aşama 2b — 24 Kasım yeniden tasarım (Aşama 2'nin 2.9–2.14'ü bunun yerine)
+
+| # | Nerede | Ne yap | Ne görmelisin | Sonuç |
+|---|---|---|---|---|
+| 2b.1 | Dönem kartı | Bak | Takvim simgesi ve dönem; bu yıl içinde uzun, yıl atlayınca `24 Kas – 21 Şub 2027` | |
+| 2b.2 | Dönem menüsü | `Tarih aralığı seç` → iki gün → `Seç` | Yeni takvim: üstte seçim, ay satırında oklar, bugün halkalı; başlık seçilen aralığı yazar | |
+| 2b.0 | Filtre | Sağ üstteki simge → Tür → Vergi | Simge dolu huni olur; kartın başlığında `Yalnız vergiler ✕`; ✕ kaldırır | |
+| 2b.3 | Kapsam | `Hepsi ⌄` | Kart ekle'deki gibi simgeli, alt yazılı menü; seçince liste ve Özet değişir | |
+| 2b.5 | Gecikenler | Şeride dokun | 60 dp kırmızı şerit, saat; açılınca satırlar kırmızı `N gün gecikti` ile | |
+| 2b.6 | Satır | Bak | Aylık kartlarda zaman çizelgesi; gün, günün satırlarının ortasında; ad iki satıra iner; eylem tutarın altında (`Ödedim ›` …); 360 dp'de kesilme yok | |
+| 2b.7 | Tekrarlayan satır | Dokun | Borç-alacaktaki gibi `Ödeme`/`Tahsilat` paneli: Tutar (+ `Planın tutarı`), Gün, Hesap; `Planı görüntüle ›`; kaydedince satır düşer | |
+| 2b.8 | Tekrarlayan satır | Tutarı değiştirip kaydet | Kayıt yeni tutarla; planın tutarı değişmez | |
+| 2b.9 | Ekstre satırı | `Öde ›` | Kart sayfası açılmadan ödeme seçimi; kaydedince Planlananlar | |
+| 2b.10 | Kart taksidi | `Plan ›` | Taksit planı paneli Planlananlar'ın üstünde | |
+| 2b.11 | Kişinin vadesi | `Tahsil et ›` | Kişinin `Tahsilat` paneli doğrudan açılır | |
+| 2b.12 | Taksitli borç | `Öde ›` | Kaydın ödeme paneli doğrudan açılır | |
+| 2b.13 | Vergi | `Ödedim ›` | `Tanımdan geldi.` yok; alt satırın altında `Vergi takibi ›` | |
+| 2b.14 | Kart Hareketleri | Dönem seçici | Aynı takvim çerçevesi; ekstre / özel aralık | |

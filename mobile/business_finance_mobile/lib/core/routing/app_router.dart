@@ -381,6 +381,7 @@ GoRouter createAppRouter({
                               scopeController: scopeController,
                               financeRepository: financeRepository,
                               taxRepository: taxRepository,
+                              debtBookRepository: debtBookRepository,
                             ),
                       authController,
                     ),

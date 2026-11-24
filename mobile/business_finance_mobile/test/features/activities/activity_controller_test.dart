@@ -372,6 +372,9 @@ class _FakeRepository implements ActivityRepositoryContract {
   Future<void> realizePlanned(
     PlannedActivity activity, {
     String? paidOn,
+    String? amount,
+    String? accountId,
+    String? creditCardId,
     bool allowEarlierPending = false,
   }) => throw UnimplementedError();
 }

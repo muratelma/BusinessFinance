@@ -2295,3 +2295,60 @@ parçalar `lib/features/debt_book/presentation/debt_book_parts.dart`.
   (`filter`), aşağı çekince yenilenir.
 - Yeni kayıt formu belge önerisiyle açılınca belgenin uyarıları formun
   başında `AppInlineNotice` (ikon `error_outline`) olarak durur.
+
+## Planlananlar yeniden, ortak takvim ve kapsam menüsü · 24 Kasım 2026
+
+Kullanıcının emülatör incelemesinden (kararlar `stages/06.3-planlananlar/README.md`
+"24 Kasım 2026 incelemesi"); kareler `tasarim-onizleme/planlananlar-inceleme-2026-11-24/`.
+
+- **`AppScopeMenuButton`** (`app_scope_selector.dart`): kartın başlığındaki
+  `Hepsi ⌄`. Menü seçim alanının menüsüdür (`AppAnimatedMenu` +
+  `AppPickMenuRow` + `AppPickMenuContent`): simge, ad, alt yazı (`İşletme ve
+  şahsi birlikte`, `Yalnız işletme kayıtları`, `Yalnız şahsi kayıtlar`), 264 dp,
+  düğmenin sağ kenarına hizalı. Planlananlar'ın dönem kartı ve Borç ve
+  alacak'ın toplam kartı kullanır. `AppPickMenuContent` seçim alanının menü
+  satırı içidir (önceden özeldi).
+- **`AppCalendarDialogFrame`** (`app_range_calendar.dart`): takvim penceresinin
+  ortak çerçevesi; Planlananlar'ın tarih aralığı ve Kart Hareketleri'nin ekstre
+  seçicisi kullanır. Başlık ortalı (seçim büyük, ay ya da ekstre küçük, iki
+  yanda ‹ ›; kullanıcı sola yaslı iki satırlık başlığı beğenmedi), isteğe bağlı
+  ara parça (ekstre / özel aralık), ızgara, `Vazgeç` / `Seç`. `gridDays`
+  dönemin ızgara günlerini kurar.
+- **`AppRangeCalendarGrid`**: gün adları 12/600 soluk, altında 1 dp kenar
+  çizgisi ve 4 dp boşluk; `today` verilirse bugünün günü ince halkalı.
+- **Planlananlar ekranı** (son hâl, 24 Kasım 2026; kareler
+  `tasarim-onizleme/planlananlar-uygulama-2026-11-24/` 360 ve 412): Özet'in
+  Yaklaşanlar kartının büyük hâli, İşlemler'in kopyası değil. Başlıkta filtre
+  simgesi (kapalıyken `tune`, tür seçiliyken `filter_alt`; İşlemler ile aynı;
+  kişi sayfasının `Hareketler` başlığı da öyle). Dönem kartının gri başlığında
+  36 dp takvim kapsülü ve dönem (18/700; bu yıl içinde uzun `24 Kasım – 23
+  Aralık`, yıl atlayınca kısa ve yıl sonda `24 Kas – 21 Şub 2027`), tür
+  seçiliyse altında mavi `Yalnız vergiler ✕`; sağda `AppScopeMenuButton`.
+  Gecikenler: kapalıyken 60 dp gider tonlu şerit (saat, `N geciken kayıt` /
+  `En eskisi 15 Kasım`, bilinen ödeme toplamı, ok); açılınca aynı kartın beyaz
+  gövdesinde zaman çizelgesi. Kayıtlar aylara ayrılır (`Kasım · 6 kayıt` ve
+  tek kart). Zaman çizelgesi (F): gün yaprağı (18/700, kısa ay 12) ve nokta
+  **günün ilk satırında bir kez**, adın ilk satırıyla hizalı; aynı günün
+  devamında çizgi sürer, nokta yok; günler ince ayraçla ayrılır, çizgi
+  ayracın içinden kesintisiz geçer (bugün dolu nokta, gecikmede kırmızı).
+  Özet'in Yaklaşanlar kartı da aynı kuralı izler (gün ve nokta bir kez,
+  günler arası ayraç); ad `titleSmall` en çok iki satır, alt satır `bodySmall`
+  tek satır (`Yarın · Tekrarlayan gelir`, gecikmede kırmızı `9 gün gecikti` +
+  kısa tür), sağda tutar 16/700 ve altında onay fiili (13/600 nötr mavi:
+  `Ödedim ›`, `Tahsil ettim ›`, `Ekstreyi öde ›`, `Karta yansıt ›`; günü
+  gelmemiş kart taksidinde eylem yazılmaz, satır planı açar; 360 dp'de tutar
+  sütununu genişletmez). Satırlar arasında çizgi yok.
+- **Tekrarlayan ödeme paneli** (`planning/presentation/recurring_pay_sheet.dart`):
+  Borç ve alacak'ın `Tahsilat` / `Ödeme` paneliyle aynı kalıp (`AppFormSheet`:
+  başlık `Ödeme`/`Tahsilat`, altında `plan · vade`; `Planı görüntüle ›`; `Tutar`
+  yerine tekrarlayanın kendi paneli: başlık planın adı, açıklama `Tekrarlayan
+  ödeme · vade 20 Kasım · 4 gün gecikti`, `Planı görüntüle ›` başlığın parçası
+  (`AppFormSheet.headerAction`, `AppSheetLink`, nötr mavi); `Ödenen tutar`
+  (altında sabit not `Planın tutarı …; farklıysa değiştirin.`, çip yok),
+  `Gün`, `Hesap ya da kart`; düğme `Ödemeyi kaydet` / `Harcamayı kaydet` /
+  `Geliri kaydet`. Eski `Gerçekleştir` paneli kalktı.
+  Vergi'nin `Ödedim` panelinde `Vergi takibi ›` aynı bağlantıyla.
+- **Özet:** bütçe kutusunda ad tek satır (`…`); tek bütçede yazı halkaya ortalı;
+  boş bütçe yazısı tek satır. Yaklaşanlar satırı 56 dp. Kategori kartında iki
+  başlık 13 sp, çizgi Varlık durumu tonunda, toplam ve fark 18 sp;
+  karşılaştırma yoksa aynı düzende `Gider yoktu`; geçmiş ayda `Ekim toplamı`.

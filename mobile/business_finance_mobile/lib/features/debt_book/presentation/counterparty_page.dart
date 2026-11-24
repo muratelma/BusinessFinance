@@ -115,49 +115,14 @@ class _CounterpartyPageState extends State<CounterpartyPage> {
     if (mounted) await _controller.load();
   }
 
-  Future<void> _settle(CounterpartyPageData page, DebtSide side) async {
-    final DebtSettleSources sources;
-    try {
-      sources = await _controller.loadSources();
-    } on Exception {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Hesaplar okunamadı. Tekrar deneyin.')),
-      );
-      return;
-    }
-    if (!mounted) return;
-    // `AccountChoices.of` rehberi izler (`watch`); yalnız build içinde
-    // okunabilir, bu yüzden build'de alınıp burada kullanılır.
-    final choices = _choices;
-    final collect = side == DebtSide.receivable;
-    final options = [
-      for (final account in sources.accounts)
-        choices
-            .account(account.id, account.name, type: account.type)
-            .withId('account:${account.id}'),
-      if (collect)
-        for (final pos in sources.posDefinitions)
-          choices
-              .pos(pos.id, pos.name, accountName: pos.note)
-              .withId('pos:${pos.id}')
-      else
-        for (final card in sources.cards)
-          choices.card(card.id, card.name).withId('card:${card.id}'),
-    ];
-    await AppFormSheet.show<bool>(
-      context: context,
-      builder: (_) => DebtSettleSheet(
+  Future<void> _settle(CounterpartyPageData page, DebtSide side) =>
+      showCounterpartySettleSheet(
+        context,
+        controller: _controller,
+        page: page,
         side: side,
-        personName: page.name,
-        shortcuts: collect ? page.collect : page.pay,
-        options: options,
-        initialAccountId: options.firstOrNull?.id,
-        today: _controller.today,
-        onSubmit: _controller.settle,
-      ),
-    );
-  }
+        choices: _choices,
+      );
 
   Future<bool> _discount(FinancialActivity charge) async {
     final done = await AppFormSheet.show<bool>(
@@ -448,4 +413,92 @@ class _MovementFilterSheetState extends State<_MovementFilterSheet> {
         ),
     ],
   );
+}
+
+/// Kişinin `Tahsilat` / `Ödeme` paneli. Kişinin sayfası ve Planlananlar'ın
+/// kişi satırı aynı paneli açar (kullanıcı, 24 Kasım 2026: ödeme, ait olduğu
+/// özelliğin kendi panelinde yapılır; Planlananlar o paneli kendi üstünde
+/// açar). Kaydedilince `true` döner.
+Future<bool?> showCounterpartySettleSheet(
+  BuildContext context, {
+  required CounterpartyPageController controller,
+  required CounterpartyPageData page,
+  required DebtSide side,
+  required AccountChoices choices,
+}) async {
+  final DebtSettleSources sources;
+  try {
+    sources = await controller.loadSources();
+  } on Exception {
+    if (!context.mounted) return null;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Hesaplar okunamadı. Tekrar deneyin.')),
+    );
+    return null;
+  }
+  if (!context.mounted) return null;
+  final collect = side == DebtSide.receivable;
+  final options = [
+    for (final account in sources.accounts)
+      choices
+          .account(account.id, account.name, type: account.type)
+          .withId('account:${account.id}'),
+    if (collect)
+      for (final pos in sources.posDefinitions)
+        choices
+            .pos(pos.id, pos.name, accountName: pos.note)
+            .withId('pos:${pos.id}')
+    else
+      for (final card in sources.cards)
+        choices.card(card.id, card.name).withId('card:${card.id}'),
+  ];
+  return AppFormSheet.show<bool>(
+    context: context,
+    builder: (_) => DebtSettleSheet(
+      side: side,
+      personName: page.name,
+      shortcuts: collect ? page.collect : page.pay,
+      options: options,
+      initialAccountId: options.firstOrNull?.id,
+      today: controller.today,
+      onSubmit: controller.settle,
+    ),
+  );
+}
+
+/// Planlananlar'dan: kişinin sayfası açılmadan tahsilat / ödeme paneli.
+/// Kişi okunamazsa nedeni söylenir ve hiçbir şey yazılmaz.
+Future<bool?> openCounterpartySettle(
+  BuildContext context, {
+  required DebtBookRepositoryContract repository,
+  required String counterpartyId,
+  required DebtSide side,
+  required AccountChoices choices,
+  FinancialDataChanges? changes,
+}) async {
+  final controller = CounterpartyPageController(
+    repository,
+    counterpartyId: counterpartyId,
+    changes: changes,
+  );
+  try {
+    await controller.load();
+    final page = controller.page;
+    if (!context.mounted) return null;
+    if (page == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(controller.errorMessage ?? 'Kişi okunamadı.')),
+      );
+      return null;
+    }
+    return await showCounterpartySettleSheet(
+      context,
+      controller: controller,
+      page: page,
+      side: side,
+      choices: choices,
+    );
+  } finally {
+    controller.dispose();
+  }
 }

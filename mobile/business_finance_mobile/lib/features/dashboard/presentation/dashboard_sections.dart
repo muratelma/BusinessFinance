@@ -114,10 +114,19 @@ class DashboardBlock extends StatelessWidget {
 /// Gruplamayı ve "Diğer" toplamını **sunucu** yapar. Yüzde ve çubuk boyu
 /// yalnız çizim oranıdır; yeni bir tutar üretilmez.
 class DashboardCategoryCard extends StatelessWidget {
-  const DashboardCategoryCard({required this.report, this.onOpen, super.key});
+  const DashboardCategoryCard({
+    required this.report,
+    this.onOpen,
+    this.isCurrentMonth = true,
+    super.key,
+  });
 
   final DashboardReport report;
   final VoidCallback? onOpen;
+
+  /// Karşılaştırma yokken başlığı seçer: bu ayda geçen ayın aynı günü,
+  /// geçmiş ayda önceki ayın tamamı.
+  final bool isCurrentMonth;
 
   @override
   Widget build(BuildContext context) {
@@ -133,67 +142,80 @@ class DashboardCategoryCard extends StatelessWidget {
         ),
       );
     }
-    final topIndex = slices.indexWhere((slice) => !slice.isOther);
-    final top = topIndex < 0 ? null : slices[topIndex];
 
+    // Üstteki ve alttaki başlık aynı yazıdadır; 13 sp, `Geçen ayın aynı
+    // gününe göre` 360 dp'de tek satıra sığsın diye. Çizgi Varlık durumunun
+    // satır çizgisiyle aynı tondadır.
+    final labelStyle = theme.textTheme.bodyMedium?.copyWith(
+      fontSize: AppTextSizes.caption,
+      fontWeight: FontWeight.w500,
+      height: 1.3,
+      color: surfaces.inkMuted,
+    );
+    final rule = Divider(
+      height: 1,
+      thickness: 1,
+      color: surfaces.inkMuted.withValues(alpha: 0.22),
+    );
     final summary = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(
-          'Bu ay toplam',
-          style: theme.textTheme.bodyMedium?.copyWith(
-            fontWeight: FontWeight.w500,
-            height: 1.3,
-            color: surfaces.inkMuted,
-          ),
+          isCurrentMonth
+              ? 'Bu ay toplam'
+              : '${DateText.months[report.month - 1]} toplamı',
+          style: labelStyle,
         ),
         const SizedBox(height: AppSpacing.xxSmall),
+        // Toplam ile alttaki fark aynı boydadır (18 sp; kullanıcı kararı,
+        // 24 Kasım 2026): altı haneli fark 360 dp'de bu boyda sığar.
         AppMoneyText(
           amount: report.totalExpense,
           currency: report.currency,
           effect: AppMoneyEffect.expense,
           size: AppMoneySize.metric,
+          style: const TextStyle(fontSize: AppTextSizes.section),
         ),
         // Toplamın altı: önceki aya göre fark. Karşılaştırma yoksa (önceki
         // ayda gider yok, eski sunucu) en büyük pay yazılır. İkisi aynı
         // yeri kaplar; kart uzamaz.
         if (report.expenseComparison case final c?) ...[
-          const SizedBox(height: AppSpacing.xSmall),
-          Divider(height: 1, thickness: 1, color: surfaces.border),
+          const SizedBox(height: AppSpacing.small),
+          rule,
           const SizedBox(height: AppSpacing.small),
           Text(
             c.throughToday ? 'Geçen ayın aynı gününe göre' : 'Önceki aya göre',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.labelMedium?.copyWith(
-              fontWeight: FontWeight.w400,
-              letterSpacing: 0,
-              color: surfaces.inkMuted,
-            ),
+            style: labelStyle,
           ),
           const SizedBox(height: AppSpacing.xxSmall),
           _ChangeText(change: c.change, currency: report.currency),
-        ] else if (top != null) ...[
-          const SizedBox(height: AppSpacing.xSmall),
-          Divider(height: 1, thickness: 1, color: surfaces.border),
+        ] else ...[
+          // Önceki dönemde gider yoksa sunucu fark göndermez. Yerine aynı
+          // düzende "gider yoktu" yazılır: kart iki hâlde de aynı boydadır,
+          // sayı uydurulmaz (kullanıcı, 24 Kasım 2026: `En büyük pay`
+          // alttaki listenin ilk satırını tekrarlıyordu).
+          const SizedBox(height: AppSpacing.small),
+          rule,
           const SizedBox(height: AppSpacing.small),
           Text(
-            'En büyük pay',
-            style: theme.textTheme.labelMedium?.copyWith(
-              fontWeight: FontWeight.w400,
-              letterSpacing: 0,
-              color: surfaces.inkMuted,
-            ),
+            isCurrentMonth ? 'Geçen ay bu güne kadar' : 'Önceki ay',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: labelStyle,
           ),
           const SizedBox(height: AppSpacing.xxSmall),
           Text(
-            '${top.categoryName} · %${MoneyText.percent(top.share)}',
+            'Gider yoktu',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: theme.textTheme.bodyMedium?.copyWith(
+              fontSize: AppTextSizes.section,
               fontWeight: FontWeight.w600,
               height: 1.3,
+              color: surfaces.inkMuted,
             ),
           ),
         ],
@@ -397,7 +419,7 @@ class _ChangeText extends StatelessWidget {
       children: [
         Icon(
           less ? Icons.arrow_downward : Icons.arrow_upward,
-          size: AppTextSizes.caption,
+          size: AppTextSizes.section,
           color: color,
         ),
         const SizedBox(width: AppSpacing.xxSmall),
@@ -406,7 +428,9 @@ class _ChangeText extends StatelessWidget {
             '$amount ${less ? 'az' : 'fazla'}',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.labelMedium?.copyWith(
+            style: theme.textTheme.bodyMedium?.copyWith(
+              fontSize: AppTextSizes.section,
+              height: 1.3,
               fontWeight: FontWeight.w600,
               letterSpacing: 0,
               fontFeatures: AppTypography.tabularFigures,
@@ -450,8 +474,7 @@ class DashboardBudgetRings extends StatelessWidget {
       return AppCard(
         onTap: onOpen,
         child: Text(
-          'Bu ay için bütçe yok. Kategori başına limit koyarak harcamayı '
-          'izleyebilirsiniz.',
+          'Bu ay bütçe yok. Eklemek için dokunun.',
           style: theme.textTheme.bodySmall,
         ),
       );
@@ -541,8 +564,13 @@ class _BudgetRing extends StatelessWidget {
         ),
         const SizedBox(width: AppSpacing.xSmall),
         Expanded(
+          // Ad tek satırdır, sığmayan `…` ile kısalır: yan yana kutularda
+          // başlıkla halka arası hep aynı kalır. Tam ad Bütçeler ekranında
+          // (kullanıcı kararı, 24 Kasım 2026).
           child: Text(
             item.categoryName,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: style?.copyWith(fontSize: AppTextSizes.compact),
           ),
         ),
@@ -647,6 +675,7 @@ class _BudgetRing extends StatelessWidget {
                 const SizedBox(width: AppSpacing.medium),
                 Expanded(
                   child: Column(
+                    mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       title,
@@ -698,6 +727,11 @@ class DashboardUpcomingCard extends StatelessWidget {
   final String currency;
   final DateTime today;
   final VoidCallback onOpen;
+
+  /// Ayracın içinden geçen çizgi parçasının yeri: yaprak (30), ara ve
+  /// çizginin sütununda (16) ortası; sonra yazının başladığı yere kadar.
+  static const double _lineLead = 30 + AppSpacing.xSmall + 7;
+  static const double _lineTrail = 7 + AppSpacing.small;
 
   @override
   Widget build(BuildContext context) {
@@ -751,17 +785,42 @@ class DashboardUpcomingCard extends StatelessWidget {
                 AppSpacing.medium,
                 AppSpacing.small,
               ),
+              // Gün ve nokta günün ilk satırında bir kez; günler ince çizgiyle
+              // ayrılır (Planlananlar ile aynı; kullanıcı, 24 Kasım 2026).
               child: Column(
                 children: [
-                  for (var i = 0; i < items.length; i++)
+                  for (var i = 0; i < items.length; i++) ...[
+                    if (i > 0 && items[i - 1].dueDate != items[i].dueDate)
+                      // Ayraç zaman çizgisini kesmez.
+                      Row(
+                        children: [
+                          const SizedBox(width: _lineLead),
+                          Container(
+                            width: 2,
+                            height: 1,
+                            color: surfaces.border,
+                          ),
+                          const SizedBox(width: _lineTrail),
+                          Expanded(
+                            child: Divider(
+                              height: 1,
+                              thickness: 1,
+                              color: surfaces.border,
+                            ),
+                          ),
+                        ],
+                      ),
                     _TimelineRow(
                       item: items[i],
                       first: i == 0,
                       last: i == items.length - 1,
+                      firstOfDay:
+                          i == 0 || items[i - 1].dueDate != items[i].dueDate,
                       isToday: _days(items[i].dueDate) <= 0,
                       near: _near(items[i].dueDate),
                       relative: _relative(items[i].dueDate),
                     ),
+                  ],
                 ],
               ),
             ),
@@ -851,11 +910,15 @@ class _TimelineRow extends StatelessWidget {
     required this.isToday,
     required this.near,
     required this.relative,
+    this.firstOfDay = true,
   });
 
   final PlannedActivity item;
   final bool first;
   final bool last;
+
+  /// Gün yaprağı ve nokta yalnız günün ilk satırında.
+  final bool firstOfDay;
   final bool isToday;
   final String? near;
   final String relative;
@@ -889,37 +952,39 @@ class _TimelineRow extends StatelessWidget {
       label: _upcomingSentence(item, relative),
       child: ExcludeSemantics(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 60),
+          constraints: const BoxConstraints(minHeight: 56),
           child: IntrinsicHeight(
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 SizedBox(
                   width: 30,
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(
-                        due == null ? '' : '${due.day}',
-                        style: TextStyle(
-                          fontSize: AppTextSizes.section,
-                          height: 1.1,
-                          fontWeight: FontWeight.w700,
-                          fontFeatures: AppTypography.tabularFigures,
-                          color: surfaces.ink,
+                  child: !firstOfDay
+                      ? null
+                      : Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              due == null ? '' : '${due.day}',
+                              style: TextStyle(
+                                fontSize: AppTextSizes.section,
+                                height: 1.1,
+                                fontWeight: FontWeight.w700,
+                                fontFeatures: AppTypography.tabularFigures,
+                                color: surfaces.ink,
+                              ),
+                            ),
+                            Text(
+                              leaf?.month ?? '',
+                              style: TextStyle(
+                                fontSize: AppTextSizes.micro,
+                                height: 1.2,
+                                fontWeight: FontWeight.w600,
+                                color: surfaces.inkMuted,
+                              ),
+                            ),
+                          ],
                         ),
-                      ),
-                      Text(
-                        leaf?.month ?? '',
-                        style: TextStyle(
-                          fontSize: AppTextSizes.micro,
-                          height: 1.2,
-                          fontWeight: FontWeight.w600,
-                          color: surfaces.inkMuted,
-                        ),
-                      ),
-                    ],
-                  ),
                 ),
                 const SizedBox(width: AppSpacing.xSmall),
                 SizedBox(
@@ -928,6 +993,7 @@ class _TimelineRow extends StatelessWidget {
                     painter: _TimelinePainter(
                       first: first,
                       last: last,
+                      dot: firstOfDay,
                       filled: isToday,
                       line: surfaces.border,
                       ink: surfaces.ink,
@@ -981,10 +1047,12 @@ class _TimelinePainter extends CustomPainter {
     required this.line,
     required this.ink,
     required this.fill,
+    this.dot = true,
   });
 
   final bool first;
   final bool last;
+  final bool dot;
   final bool filled;
   final Color line;
   final Color ink;
@@ -1002,6 +1070,7 @@ class _TimelinePainter extends CustomPainter {
       Offset(centerX, last ? centerY : size.height),
       linePaint,
     );
+    if (!dot) return;
     canvas.drawCircle(Offset(centerX, centerY), 5, Paint()..color = ink);
     if (!filled) {
       canvas.drawCircle(Offset(centerX, centerY), 3, Paint()..color = fill);
@@ -1012,6 +1081,7 @@ class _TimelinePainter extends CustomPainter {
   bool shouldRepaint(covariant _TimelinePainter oldDelegate) =>
       oldDelegate.first != first ||
       oldDelegate.last != last ||
+      oldDelegate.dot != dot ||
       oldDelegate.filled != filled ||
       oldDelegate.line != line ||
       oldDelegate.ink != ink ||

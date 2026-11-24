@@ -25,7 +25,7 @@ import '../../../core/widgets/app_form_sheet.dart';
 import '../../../core/widgets/app_pick_field.dart';
 import 'planning_page.dart';
 import 'planning_controller.dart';
-import 'realize_day_sheet.dart';
+import 'recurring_pay_sheet.dart';
 
 /// Planın tam sayfa ayrıntısı (Codex 07 ve 17. panolar, 19–20 Kasım 2026).
 ///
@@ -247,42 +247,17 @@ class RecurringPlanDetailPage extends StatelessWidget {
     RecurringPlanView view,
     RecurringOpenDue due,
   ) async {
-    final paidOn = await showRealizeDaySheet(
+    final saved = await payRecurringFromPlanning(
       context,
+      controller: controller,
+      plan: view.plan,
       title: view.title,
-      amount: due.amount,
-      currency: view.plan.currency,
       dueDate: due.date,
-      sourceName: view.sourceName,
+      amount: due.amount,
       isIncome: view.isIncome,
+      occurrenceId: due.occurrenceId,
     );
-    if (paidOn == null || !context.mounted) return;
-    Future<bool> run({bool allow = false}) => due.occurrenceId == null
-        ? controller.realizeDue(
-            view.plan.id,
-            due.date,
-            paidOn: paidOn,
-            allowEarlierPending: allow,
-          )
-        : controller.realizeOccurrence(
-            due.occurrenceId!,
-            paidOn: paidOn,
-            allowEarlierPending: allow,
-          );
-    var done = await run();
-    if (!done && controller.earlierItemPending && context.mounted) {
-      final confirmed = await confirmSkippingEarlierItem(
-        context,
-        title: view.title,
-        dueDate: due.date,
-        paidOn: paidOn,
-        pendingDate: controller.earlierPendingDate,
-        pendingCount: controller.earlierPendingCount,
-      );
-      if (!confirmed || !context.mounted) return;
-      done = await run(allow: true);
-    }
-    if (done && context.mounted) {
+    if (saved == true && context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
@@ -833,7 +808,6 @@ class _ManageActions extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final surfaces = AppSurfaces.of(context);
     final plan = view.plan;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -848,18 +822,6 @@ class _ManageActions extends StatelessWidget {
             ),
             label: Text(plan.isActive ? 'Planı duraklat' : 'Planı sürdür'),
           ),
-          Padding(
-            padding: const EdgeInsets.only(top: AppSpacing.xSmall),
-            child: Text(
-              plan.isActive
-                  ? 'Duraklatılan plan yeni vade üretmez; bekleyen vadeleri '
-                        'listelerden kalkar. Geçmiş ödemeler kalır.'
-                  : 'Plan yeniden vade üretmeye başlar.',
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: surfaces.inkMuted,
-              ),
-            ),
-          ),
         ],
         if (!plan.isCompleted && view.allOpen.isNotEmpty) ...[
           const SizedBox(height: AppSpacing.compact),
@@ -867,16 +829,6 @@ class _ManageActions extends StatelessWidget {
             onPressed: enabled ? onEnd : null,
             icon: const Icon(Icons.event_busy_outlined),
             label: const Text('Planı sona erdir'),
-          ),
-          Padding(
-            padding: const EdgeInsets.only(top: AppSpacing.xSmall),
-            child: Text(
-              'Seçtiğiniz vadeden sonra yeni vade oluşmaz; bekleyenler '
-              'kalır. Hizmetteki aboneliği iptal etmez.',
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: surfaces.inkMuted,
-              ),
-            ),
           ),
         ],
         // Geçmişi olan plan silinemez (sunucu da reddeder); duraklatılır.

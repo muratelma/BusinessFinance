@@ -119,7 +119,7 @@ class _AppPickFieldState<T> extends State<AppPickField<T>> {
                   close();
                   _choose(option);
                 },
-                child: _MenuContent(
+                child: AppPickMenuContent(
                   option: option,
                   selected: identical(option, selected),
                   subtitle: widget.showSubtitle,
@@ -357,8 +357,11 @@ class _ClosedValue<T> extends StatelessWidget {
   }
 }
 
-class _MenuContent<T> extends StatelessWidget {
-  const _MenuContent({
+/// Seçim menüsü satırının içi: 20 dp simge, ad ve isteğe bağlı alt yazı.
+/// Seçim alanı ve kapsam menüsü ([AppScopeMenuButton]) aynısını çizer.
+class AppPickMenuContent<T> extends StatelessWidget {
+  const AppPickMenuContent({
+    super.key,
     required this.option,
     required this.selected,
     required this.subtitle,

@@ -1120,31 +1120,13 @@ class _CreditCardDetailPageState extends State<CreditCardDetailPage> {
       return;
     }
     if (!mounted) return;
-    String? selected;
-    while (mounted) {
-      if (!mounted) return;
-      final choice = await AppFormSheet.show<String>(
-        context: context,
-        builder: (_) => _PaymentChoiceSheet(
-          card: card,
-          statement: value,
-          initialChoice: selected,
-        ),
-      );
-      if (choice == null || !mounted) return;
-      selected = choice;
-      final back = await _addPayment(
-        card,
-        allowChoiceReturn: true,
-        presetAmount: switch (choice) {
-          'balance' => value?.remainingBalance,
-          'minimum' => value?.remainingMinimumPayment,
-          'debt' => card.currentDebt,
-          _ => null,
-        },
-      );
-      if (!back) return;
-    }
+    await runCardStatementPayment(
+      context,
+      controller: widget.controller,
+      card: card,
+      statement: value,
+      onSaved: _reloadActivity,
+    );
   }
 
   Future<bool> _addPayment(
@@ -2502,4 +2484,124 @@ class _Pair extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Ekstre ödemesinin iki adımı: tutar seçimi (kalan dönem borcu / asgari /
+/// başka tutar) ve kart ödemesi formu; formdan geri dönülünce seçim yeniden
+/// açılır. Kart sayfası ve Planlananlar'ın ekstre satırı aynı akışı
+/// kullanır (kullanıcı, 24 Kasım 2026: ödeme Planlananlar'ın üstünde, kart
+/// sayfası açılmadan yapılır). Kaydedilirse `true` döner.
+Future<bool> runCardStatementPayment(
+  BuildContext context, {
+  required FinanceController controller,
+  required CreditCardItem card,
+  required CardStatement? statement,
+  VoidCallback? onSaved,
+}) async {
+  String? selected;
+  while (true) {
+    if (!context.mounted) return false;
+    final choice = await AppFormSheet.show<String>(
+      context: context,
+      builder: (_) => _PaymentChoiceSheet(
+        card: card,
+        statement: statement,
+        initialChoice: selected,
+      ),
+    );
+    if (choice == null || !context.mounted) return false;
+    selected = choice;
+    final input = await AppFormSheet.show<Map<String, Object?>>(
+      context: context,
+      builder: (_) => _ActivityDialog(
+        title: 'Kart ödemesi',
+        allowChoiceReturn: true,
+        onSave: (input) => controller.refusalOf(
+          controller.submit(
+            () => controller.repository.createPayment(card.id, input),
+            'Kart ödemesi kaydedildi.',
+            impact: FinanceMutationImpact.cardPayment,
+          ),
+        ),
+        choiceLabel: 'Ödeme hesabı',
+        choices: controller.snapshot!.accounts,
+        reloadChoices: () async {
+          await controller.load();
+          return controller.snapshot?.accounts ?? const [];
+        },
+        choiceKey: 'accountId',
+        dateKey: 'paymentDate',
+        presetAmount: switch (choice) {
+          'balance' => statement?.remainingBalance,
+          'minimum' => statement?.remainingMinimumPayment,
+          'debt' => card.currentDebt,
+          _ => null,
+        },
+      ),
+    );
+    if (input?['returnToChoice'] == true) continue;
+    if (input != null) onSaved?.call();
+    return input != null;
+  }
+}
+
+/// Planlananlar'dan: kartın ekstre ödemesi, kart sayfası açılmadan. Kart ya
+/// da ekstresi okunamazsa nedeni söylenir.
+Future<bool> openCardStatementPayment(
+  BuildContext context, {
+  required FinanceController controller,
+  required String cardId,
+}) async {
+  if (controller.snapshot == null) await controller.load();
+  if (!context.mounted) return false;
+  final card = controller.snapshot?.cards
+      .where((item) => item.id == cardId)
+      .firstOrNull;
+  CardStatement? statement;
+  try {
+    statement = card == null
+        ? null
+        : await controller.loadCurrentStatement(cardId);
+  } catch (_) {
+    statement = null;
+  }
+  if (!context.mounted) return false;
+  if (card == null || statement == null) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Ödeme bilgileri yüklenemedi. Yeniden deneyin.'),
+      ),
+    );
+    return false;
+  }
+  return runCardStatementPayment(
+    context,
+    controller: controller,
+    card: card,
+    statement: statement,
+  );
+}
+
+/// Planlananlar'dan: taksit planının paneli, kart sayfası açılmadan.
+/// Günü gelmiş taksit panelden karta yansıtılır.
+Future<void> openCardInstallmentPlan(
+  BuildContext context, {
+  required FinanceController controller,
+  required String planId,
+}) async {
+  if (controller.snapshot == null) await controller.load();
+  if (!context.mounted) return;
+  await showInstallmentPlanDetail(
+    context,
+    listenable: controller,
+    plan: () => (controller.snapshot?.plans ?? const <InstallmentPlanModel>[])
+        .where((item) => item.id == planId)
+        .firstOrNull,
+    isSubmitting: () => controller.isSubmitting,
+    onRealize: (plan, sequence) => controller.submit(
+      () => controller.repository.realizeInstallment(plan.id, sequence),
+      'Taksit gider hareketine dönüştürüldü.',
+      impact: FinanceMutationImpact.installmentRealized,
+    ),
+  );
 }

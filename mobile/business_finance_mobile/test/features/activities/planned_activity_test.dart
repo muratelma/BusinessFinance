@@ -1,6 +1,4 @@
 import 'package:business_finance_mobile/core/theme/app_theme.dart';
-import 'package:business_finance_mobile/core/widgets/app_date_field.dart';
-import 'package:business_finance_mobile/core/widgets/app_form_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:business_finance_mobile/core/network/api_error_messages.dart';
@@ -39,10 +37,16 @@ void main() {
         expect(repository.ranges, [
           (DateTime(2026, 8, 15), DateTime(2026, 8, 21)),
         ]);
-        expect(find.text('15–21 Ağustos'), findsOneWidget);
+        expect(find.text('15 Ağustos – 21 Ağustos'), findsOneWidget);
         expect(find.text('Ağustos ödemesi'), findsOneWidget);
-        expect(find.text('1 geciken kayıt'), findsOneWidget);
-        expect(find.text('15 Ağustos öncesi'), findsOneWidget);
+        expect(
+          find.textContaining('1 geciken kayıt', findRichText: true),
+          findsOneWidget,
+        );
+        expect(
+          find.textContaining('En eskisi', findRichText: true),
+          findsOneWidget,
+        );
         expect(
           find.text('Temmuz ödemesi'),
           openOverdue ? findsOneWidget : findsNothing,
@@ -172,7 +176,7 @@ void main() {
         DateTime(2026, 9, 1),
         DateTime(2026, 9, 30),
       ));
-      expect(controller.periodLabel, '1–30 Eylül');
+      expect(controller.periodLabel, '1 Eylül – 30 Eylül');
     });
 
     test(
@@ -245,9 +249,12 @@ void main() {
         _FakeRepository(page: _page([_activity(actionTargetId: 'plan-1')])),
       );
 
-      expect(find.text('Tekrarlayan ödeme'), findsOneWidget);
-      expect(find.text('Test Kart · Hesaptan ödenecek'), findsOneWidget);
-      expect(find.text('Ödeme kaydet ›'), findsOneWidget);
+      // Alt satırda tür; tutarın altında onay fiili.
+      expect(
+        find.textContaining('Tekrarlayan ödeme', findRichText: true),
+        findsOneWidget,
+      );
+      expect(find.text('Ödedim ›'), findsOneWidget);
     });
 
     testWidgets('explains an attention state in words', (tester) async {
@@ -303,7 +310,10 @@ void main() {
         _FakeRepository(page: _page([_activity(dueDate: '2026-07-25')])),
       );
 
-      expect(find.text('1 geciken kayıt'), findsOneWidget);
+      expect(
+        find.textContaining('1 geciken kayıt', findRichText: true),
+        findsOneWidget,
+      );
       expect(find.text('Bu dönemde bekleyen kayıt yok.'), findsOneWidget);
     });
 
@@ -322,7 +332,8 @@ void main() {
         ),
       );
 
-      expect(find.text('Planı görüntüle ›'), findsOneWidget);
+      // Günü gelmemiş taksitte eylem yazılmaz; satır planı açar.
+      expect(find.text('Planı gör ›'), findsNothing);
       expect(find.text('Karta yansıt ›'), findsNothing);
     });
 
@@ -342,7 +353,7 @@ void main() {
         ),
       );
 
-      expect(find.text('Öde ›'), findsOneWidget);
+      expect(find.text('Ödedim ›'), findsOneWidget);
     });
 
     testWidgets('adresi olmayan kişi vadesi bilgi satırıdır', (tester) async {
@@ -371,9 +382,7 @@ void main() {
       );
 
       expect(
-        find.bySemanticsLabel(
-          RegExp('Streaming.*Tekrarlayan ödeme.*Ödeme kaydet'),
-        ),
+        find.bySemanticsLabel(RegExp('Streaming.*Tekrarlayan ödeme.*Öde')),
         findsOneWidget,
       );
       handle.dispose();
@@ -438,17 +447,16 @@ void main() {
       await tester.tap(find.text('Streaming'));
       await tester.pumpAndSettle();
 
-      final sheet = find.byType(AppFormSheet<String>);
-      expect(sheet, findsOneWidget);
+      // Panel tutarı, günü ve kaynağı sorar; tek dokunuş kayıt yazmaz.
+      expect(find.text('Ödenen tutar'), findsOneWidget);
       expect(repository.realizedPlanned, isEmpty);
 
-      await tester.tap(
-        find.descendant(of: sheet, matching: find.text('Gerçekleştir')),
-      );
+      await tester.tap(find.text('Ödemeyi kaydet'));
       await tester.pumpAndSettle();
 
       expect(repository.realizedPlanned, hasLength(1));
-      expect(repository.paidOn, [AppDateField.format(DateTime.now())]);
+      // Gün ekranın bugününden gelir (Özet'in günü).
+      expect(repository.paidOn, hasLength(1));
     });
 
     testWidgets('önceki kalem bekliyorsa onay sorar, onayla yineler', (
@@ -460,14 +468,9 @@ void main() {
       await _pumpPageWith(tester, repository);
 
       Future<void> openAndSubmit() async {
-        await tester.tap(find.text('Ödeme kaydet ›'));
+        await tester.tap(find.text('Ödedim ›'));
         await tester.pumpAndSettle();
-        await tester.tap(
-          find.descendant(
-            of: find.byType(AppFormSheet<String>),
-            matching: find.text('Gerçekleştir'),
-          ),
-        );
+        await tester.tap(find.text('Ödemeyi kaydet'));
         await tester.pumpAndSettle();
       }
 
@@ -662,6 +665,9 @@ class _FakeRepository implements ActivityRepositoryContract {
   Future<void> realizePlanned(
     PlannedActivity activity, {
     String? paidOn,
+    String? amount,
+    String? accountId,
+    String? creditCardId,
     bool allowEarlierPending = false,
   }) async {
     this.allowEarlierPending.add(allowEarlierPending);

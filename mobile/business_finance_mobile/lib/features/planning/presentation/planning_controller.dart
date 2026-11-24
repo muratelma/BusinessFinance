@@ -111,11 +111,17 @@ class PlanningController extends ChangeNotifier {
   Future<bool> realizeOccurrence(
     String id, {
     String? paidOn,
+    String? amount,
+    String? accountId,
+    String? creditCardId,
     bool allowEarlierPending = false,
   }) => _realize(
     () => _repository.realizeOccurrence(
       id,
       paidOn: paidOn,
+      amount: amount,
+      accountId: accountId,
+      creditCardId: creditCardId,
       allowEarlierPending: allowEarlierPending,
     ),
   );
@@ -149,12 +155,18 @@ class PlanningController extends ChangeNotifier {
     String planId,
     String scheduledDate, {
     String? paidOn,
+    String? amount,
+    String? accountId,
+    String? creditCardId,
     bool allowEarlierPending = false,
   }) => _realize(
     () => _repository.realizeDue(
       planId,
       scheduledDate,
       paidOn: paidOn,
+      amount: amount,
+      accountId: accountId,
+      creditCardId: creditCardId,
       allowEarlierPending: allowEarlierPending,
     ),
   );

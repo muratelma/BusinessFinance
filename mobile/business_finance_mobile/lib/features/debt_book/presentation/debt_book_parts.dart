@@ -9,6 +9,7 @@ import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_surfaces.dart';
 import '../../../core/theme/app_typography.dart';
+import '../../../core/widgets/app_scope_selector.dart';
 import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/app_icon_capsule.dart';
 import '../../../core/widgets/app_money_text.dart';
@@ -567,45 +568,7 @@ class DebtScopeStrip extends StatelessWidget {
               ),
             ),
           ),
-          PopupMenuButton<String>(
-            tooltip: 'Kapsam: ${scope?.label ?? 'Hepsi'}',
-            initialValue: scope?.apiValue ?? 'all',
-            onSelected: (key) => onScope(
-              key == 'all'
-                  ? null
-                  : TransactionScope.values.firstWhere(
-                      (value) => value.apiValue == key,
-                    ),
-            ),
-            itemBuilder: (_) => [
-              const PopupMenuItem(value: 'all', child: Text('Hepsi')),
-              for (final value in TransactionScope.values)
-                PopupMenuItem(value: value.apiValue, child: Text(value.label)),
-            ],
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: AppSizes.button),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.compact,
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      scope?.label ?? 'Hepsi',
-                      style: theme.textTheme.bodyMedium,
-                    ),
-                    const SizedBox(width: AppSpacing.xSmall),
-                    Icon(
-                      Icons.expand_more,
-                      size: AppTextSizes.section,
-                      color: surfaces.inkMuted,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
+          AppScopeMenuButton(value: scope, onChanged: onScope),
         ],
       ),
     );

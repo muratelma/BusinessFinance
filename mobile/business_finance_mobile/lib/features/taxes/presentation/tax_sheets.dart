@@ -59,20 +59,29 @@ String taxKindLine(
 Future<bool?> showTaxPaySheet(
   BuildContext context,
   TaxController controller,
-  PlannedActivity item,
-) {
+  PlannedActivity item, {
+  VoidCallback? onViewTaxes,
+}) {
   controller.clearWriteError();
   return AppAdaptiveSheet.show<bool>(
     context: context,
-    builder: (_) => _PaySheet(controller: controller, item: item),
+    builder: (_) =>
+        _PaySheet(controller: controller, item: item, onViewTaxes: onViewTaxes),
   );
 }
 
 class _PaySheet extends StatefulWidget {
-  const _PaySheet({required this.controller, required this.item});
+  const _PaySheet({
+    required this.controller,
+    required this.item,
+    this.onViewTaxes,
+  });
 
   final TaxController controller;
   final PlannedActivity item;
+
+  /// Planlananlar'dan açıldıysa `Vergi takibi ›` (vergi planlarının yeri).
+  final VoidCallback? onViewTaxes;
 
   @override
   State<_PaySheet> createState() => _PaySheetState();
@@ -106,7 +115,6 @@ class _PaySheetState extends State<_PaySheet> {
     final item = widget.item;
     final options = controller.options;
     final card = options?.isCard(sourceId) ?? false;
-    final fromPlan = sourceId != null && sourceId == item.sourceId;
     final rule = late
         ? 'Gecikme zammı dahil, ödediğiniz tutarı yazın; uygulama zammı '
               'hesaplamaz.'
@@ -131,6 +139,12 @@ class _PaySheetState extends State<_PaySheet> {
             subtitle:
                 'Vade ${DateText.dayMonth(item.dueDate)} · '
                 '${TaxSchedule.relative(item.dueDate, controller.today)}',
+            action: widget.onViewTaxes == null
+                ? null
+                : TaxSheetTitleAction(
+                    label: 'Vergi takibi',
+                    onPressed: widget.onViewTaxes!,
+                  ),
           ),
           const SizedBox(height: AppSpacing.large),
           TaxAmountInput(
@@ -161,7 +175,7 @@ class _PaySheetState extends State<_PaySheet> {
                   : null,
               helperText: card
                   ? 'Kart harcaması olarak yazılır; kart borcunuza eklenir.'
-                  : (fromPlan ? 'Tanımdan geldi.' : null),
+                  : null,
               onChanged: (value) => setState(() => sourceId = value),
             ),
           const TaxRule(

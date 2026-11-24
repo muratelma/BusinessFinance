@@ -2368,3 +2368,24 @@ mi?` (alımda `ödenen`), tutarla. `Yalnız satışı` (varsayılan, pencereyi
 kapatmak da budur) peşin parayı kişinin hesabında bırakır; `İkisini de iptal
 et` yanlış girilmiş kaydı peşin tutarıyla birlikte kaldırır
 (`?withPaidNow=true`).
+
+## Planlananlar'dan ödeme ve yeni liste · 24 Kasım 2026
+
+Satıra (ya da kısa eylemine) dokunmak ödemeyi **ait olduğu özelliğin kendi
+panelinde** ve Planlananlar'ın üstünde açar; sayfaya gidilmez:
+
+- tekrarlayan dönem → tekrarlayan ödeme paneli (Borç ve alacak'ın
+  `Tahsilat`/`Ödeme` paneli kalıbında: bu dönemin tutarı, gün, hesap ya da
+  kart; önceki dönem bekliyorsa sıra atlama onayı panelin üstünde),
+- vergi → Vergi'nin `Ödedim` paneli,
+- kart ekstresi → kartın ödeme seçimi ve kart ödemesi formu (kart sayfası
+  açılmaz),
+- kart taksidi → kartın taksit planı paneli,
+- kişinin vadesi → kişinin `Tahsilat` / `Ödeme` paneli,
+- taksitli ya da kişisiz kayıt → kaydın ödeme / tahsilat paneli.
+
+Panellerin düğmesi kayıt sürerken kapalıdır; kayıt sonrası liste değişiklik
+sinyaliyle yenilenir (aynı vade iki kez yazılmaz). Dönem ve tür sağ üstteki
+filtre simgesinin panelinden, kapsam dönem kartının sağındaki menüden seçilir;
+seçili tür kartın başlığında `Yalnız … ✕` olarak durur ve oradan kaldırılır. Plan ayrıntısı ve Planlama da aynı tekrarlayan ödeme panelini
+açar.

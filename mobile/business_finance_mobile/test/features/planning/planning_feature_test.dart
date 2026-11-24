@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import '../../helpers/accessibility.dart';
 import 'package:business_finance_mobile/core/theme/app_theme.dart';
 import 'package:business_finance_mobile/core/widgets/app_date_field.dart';
-import 'package:business_finance_mobile/core/widgets/app_form_sheet.dart';
 import 'package:business_finance_mobile/core/widgets/app_list_row.dart';
 import 'package:business_finance_mobile/core/widgets/app_money_text.dart';
 import 'package:business_finance_mobile/core/widgets/app_row_action.dart';
@@ -413,10 +412,13 @@ void main() {
       findsOneWidget,
     );
     expect(repository.realizedDue, isEmpty);
-    await tester.tap(find.text('Vazgeç'));
+    // Onaydan vazgeçmek paneli kapatmaz; panel kendi `Vazgeç`iyle kapanır.
+    await tester.tap(find.text('Vazgeç').last);
     await tester.pumpAndSettle();
     expect(repository.realizedDue, isEmpty);
     expect(find.textContaining('daha önceki bir kalem'), findsNothing);
+    await tester.tap(find.text('Vazgeç'));
+    await tester.pumpAndSettle();
 
     await _tapActionOf(tester, 'Kira');
     await tester.tap(find.text('Yine de gerçekleştir'));
@@ -737,10 +739,7 @@ void main() {
     await tester.tap(find.text('15 Ağustos'));
     await tester.pumpAndSettle();
     await tester.tap(
-      find.descendant(
-        of: find.byType(AppFormSheet<String>),
-        matching: find.text('Gerçekleştir'),
-      ),
+      find.textContaining(RegExp(r'^(Ödemeyi|Geliri|Harcamayı) kaydet$')),
     );
     await tester.pumpAndSettle();
     expect(repository.realizedOccurrences, ['o4']);
@@ -1124,21 +1123,17 @@ Future<void> _tapActionOf(
   await tester.tap(action);
   await tester.pumpAndSettle();
 
-  // Para hareket etmeden önce panel açılır ve günü sorar: tek dokunuşla
-  // bakiye değişmez.
-  final sheet = find.byType(AppFormSheet<String>);
-  expect(sheet, findsOneWidget);
-  expect(
-    find.descendant(of: sheet, matching: find.textContaining('· bugün')),
-    findsOneWidget,
+  // Para hareket etmeden önce panel açılır; tutar, gün ve kaynak sorulur:
+  // tek dokunuşla bakiye değişmez.
+  final submit = find.textContaining(
+    RegExp(r'^(Ödemeyi|Geliri|Harcamayı) kaydet$'),
   );
-  // Buton panelin içinde aranıyor: satırın kendi eylemi de aynı metni taşır.
-  await tester.tap(
-    find.descendant(
-      of: sheet,
-      matching: find.text(confirm ? 'Gerçekleştir' : 'Vazgeç'),
-    ),
-  );
+  expect(submit, findsOneWidget);
+  if (confirm) {
+    await tester.tap(submit);
+  } else {
+    await tester.tapAt(const Offset(10, 10));
+  }
   await tester.pumpAndSettle();
 }
 
@@ -1231,6 +1226,9 @@ class _FakePlanningRepository implements PlanningRepositoryContract {
   Future<void> realizeOccurrence(
     String id, {
     String? paidOn,
+    String? amount,
+    String? accountId,
+    String? creditCardId,
     bool allowEarlierPending = false,
   }) async {
     _guardOrder(allowEarlierPending);
@@ -1260,6 +1258,9 @@ class _FakePlanningRepository implements PlanningRepositoryContract {
     String planId,
     String scheduledDate, {
     String? paidOn,
+    String? amount,
+    String? accountId,
+    String? creditCardId,
     bool allowEarlierPending = false,
   }) async {
     _guardOrder(allowEarlierPending);

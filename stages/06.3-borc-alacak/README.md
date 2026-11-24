@@ -40,19 +40,27 @@ kullanıcıya sorulmaz.
 
 ## Sıradaki tek görev
 
-> **Sonraki oturumun sırası (kullanıcı kararı, 23 Kasım akşamı):**
->    ~~1. Faz 8~~ bitti (23 Kasım gece).
-> 2. Ertelenen **Özet / Planlananlar / Tekrarlayanlar testi**
->    (`research/DEVIR-2026-11-22.md`, `stages/06.3-planlananlar/KABUL.md`).
-> 3. Borç-alacak aynı şekilde test edilir: **Faz 9** kabul turu (§9
->    senaryoları emülatörde, Faz 4 kareleriyle yan yana; K15 sapması burada
->    değerlendirilir) ve kapanış. Faz 8'in iki sapması (kişi menüsünde
->    `Kişiyi sil` / `Yeniden etkinleştir`; hatırlatmada kişinin vadeleri)
->    kullanıcıya **ayrı maddeler olarak** denetilir.
+> **24 Kasım akşamı güncellemesi (kullanıcı kararı):** Özet ve Planlananlar
+> incelemesi bitti (Planlananlar yeniden tasarlandı ve commit edildi). Faz 9'dan
+> önce **Tekrarlayanlar ve abonelik** tamamlanacak: önce
+> `tasarim-onizleme/tekrarlayanlar-inceleme-2026-11-24/` panoları birlikte
+> değerlendirilir, sonra uygulanır ve abonelik (Faz C) eklenir. Faz 9 ondan
+> sonra; borç panelindeki `Tamamı` çipi ve güncellenmeyen `kalan` Faz 9'da
+> düzeltilecek. Devir: **`research/DEVIR-2026-11-25.md`**.
+
+> **Sonraki oturumun sırası (kullanıcı kararı, 23 Kasım gece):** kod bitti
+> (Faz 7 `15b1d09`, Faz 8 `d4adb56`); kullanıcı testleri ve tasarım
+> incelemelerini emülatörde yapacak, Claude Code ortamı hazırlar ve sonuçları
+> kaydeder.
+> 1. Ertelenen **Özet / Planlananlar / Tekrarlayanlar testi**
+>    (`stages/06.3-planlananlar/KABUL.md`, eşleme `research/DEVIR-2026-11-22.md`).
+> 2. **Faz 9:** §9 senaryoları emülatörde, Faz 4 kareleriyle yan yana; ayrı
+>    maddeler: K15 sapması, Faz 8'in iki sapması (`Kişiyi sil` /
+>    `Yeniden etkinleştir`; hatırlatmada kişinin vadeleri), peşin tahsilat
+>    etiketi kararı. Sonra Faz 9 belge kapanışı.
 >
-> Devir: `research/DEVIR-2026-11-23.md`. Dal `borc-alacak-cari`
-> (`ozet-tamamlama` buna ileri alındı). **Faz 7 commit edilmedi**
-> (kullanıcıya soruldu).
+> Devir: **`research/DEVIR-2026-11-24.md`**. Dal `borc-alacak-cari`, push
+> kullanıcıda. Emülatördeki APK Faz 7'nin; ilk iş yeniden kurmak.
 
 **Faz 9'a giren karar (kullanıcıya emülatörde sorulacak):** akışta peşin
 tahsilatın etiketi. Bugün satışla birlikte alınan peşin para `Tahsilat`

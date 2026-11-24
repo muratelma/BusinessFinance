@@ -102,6 +102,186 @@ Her satır: panoda ya da önceki kararda ne yazıyordu, ne yapıldı, neden.
 | S28 | Sunucu · şema | — | Yeni tablo ya da kolon yok | D1 önceki dönemleri eski hâliyle üretir, D2 `endDate`'i kullanır | — |
 | S16 | Özet · Yaklaşanlar alt satırı | `7 günde ödenecek · N ödeme` | Satır hep var, `· N ödeme` yalnız görünmeyen ödeme varsa | Senin kararın (22 Kasım) | — |
 
+## 24 Kasım 2026 incelemesi — bulgular ve öneriler
+
+Kullanıcı emülatörde Özet'i ve Planlananlar'ı inceledi (kabul Aşama 1 bitti,
+Aşama 2 sırasında). Kareler: `tasarim-onizleme/planlananlar-inceleme-2026-11-24/`.
+Panolarla karşılaştırma: `planlananlar-revizyon-2026-11-20/04`, `05-fatura-vergi`,
+`18-05-takvim`.
+
+### Kendi başına düzeltilenler (karar verilmiş)
+
+- Özet · Bütçeler: boş yazı tek satır; tek bütçede yazı halkaya ortalı; kutuda
+  ad tek satır ve `…` (kullanıcı seçimi C, pano
+  `tasarim-onizleme/ozet-butce-bosluk-2026-11-24/`).
+- Özet · Yaklaşanlar: satır 60 → 56 dp.
+- Özet · Kategori giderleri: iki başlık 13 sp, çizgi Varlık durumu tonunda;
+  toplam ve fark aynı boyda, 18 sp (altı haneli fark 360 dp'de 167 dp, sütun
+  172 dp). Başlıklar 14 sp'ye çıkamaz: `Geçen ayın aynı gününe göre` 14 sp'de
+  180 dp, 360 dp'de kesilir.
+
+### Bulgular
+
+| # | Yer | Ne görülüyor | Neden | Tür |
+|---|---|---|---|---|
+| İ1 | Özet · Kategori | Önceki ayda gider yoksa `En büyük pay · Ambalaj ve sarf malzemesi · %…` kesiliyor; anlamı da belirsiz | S15'in yedeği; aynı bilgi hemen alttaki listenin ilk satırı | Karar |
+| İ2 | Planlananlar · takvim | Üst kısım karışık | Pano (18-05) yalnız ayın günlerini çiziyor; uygulama önceki ve sonraki ayın günlerini de `Eki 26`, `Kas 1`, `Ara 1` etiketleriyle çiziyor. Gün adları rakamlarla aynı ton ve boyda, aralarında boşluk ya da çizgi yok | Panodan sapma (kayıtsız) |
+| İ3 | Planlananlar · tekrarlayan satır `Ödeme kaydet ›` | Eski `Gerçekleştir` paneli (yalnız gün) | Pano 05: `Bu dönemin tutarı`, `Ödeme kaynağı`, `Ödeme günü`, `Ödemeyi kaydet`. Sunucu bu alanları zaten alıyor (`RealizeRecurringOccurrenceRequest`: `amount`, `accountId`, `creditCardId`, `paidOn`); istemci yalnız günü gönderiyor | Panodan sapma (kayıtsız) |
+| İ4 | Planlananlar · `Tahsil et ›` / kişinin vadesi | Kişinin sayfası açılıyor, tahsilat paneli açılmıyor | Satır yalnız sayfayı açıyor (Faz 8) | Eksik |
+| İ5 | Planlananlar · `Ekstreyi öde ›` | Kart sayfası açılıyor, ödeme seçimi üstünde | S10 (kart ödeme formu kart sayfasının içinde) | Karar (S10) |
+| İ6 | Planlananlar · gecikenler | Satırlarla karışıyor | Gecikenler kutusu satır kartlarıyla aynı: beyaz kart, aynı ikon kapsülü, aynı başlık boyu. Bir özet değil, bir kayıt gibi okunuyor | Yerleşim |
+| İ7 | Planlananlar · satırlar | Karmaşık, göz dinlenmiyor | (a) Satır dört katlı: ad, tür, kaynak · etki, eylem. (b) İki sol kenar: ad ve tür ikonun sağında, alt satır ikonun altından başlıyor; göz zikzak çiziyor. (c) Eylem tutardan uzakta, satırın dibinde. (d) Her gün ayrı kart: kart kenarı, gün başlığı, kart içi çizgi üst üste. (e) İşlemler'in satırından (`ActivityTile`, iki kat) farklı bir dil | Yerleşim |
+| İ8 | Planlananlar · dönem kartı | Eski tasarımdan kalma | Gri başlık şeridi + beyaz gövde; ikon yok | Yerleşim |
+| İ9 | Planlananlar · filtre | Tarih dönem kartından, tür filtreden; çarpılı etiket yalnız tür için | Dönem iki yerden seçiliyor; filtre panelinde tek gerçek seçenek tür kaldı | Yerleşim |
+
+### Öneriler
+
+- **İ1:** Karşılaştırma yoksa alt bölüm hiç çizilmesin; kartta yalnız toplam
+  kalır (halkanın yanında ortalı). En büyük kategori hemen altta zaten ilk
+  satırdır. Seçenek: `Geçen ay gider yoktu` yazılsın (bilgi verir ama sayı
+  vermez).
+- **İ2:** Panoya dönülür: yalnız ayın günleri; gün adları küçük ve soluk,
+  altında ince boşluk; seçilen aralık bugünkü gibi. Yerleşim kararı değil,
+  panoya uyum.
+- **İ3:** Panoya dönülür: tutar (bu dönemin; ön değer kalemin tutarı), kaynak
+  (ön değer planın kaynağı), gün (bugün), `Ödemeyi kaydet`. Tekrarlayanlar'daki
+  plan ayrıntısında da aynı panel açılır. Sunucu değişmez.
+- **İ4:** Satır kişinin sayfasını **tahsilat / ödeme paneli açık** gelecek
+  biçimde açar (vergi ve ekstre satırları da paneli açıyor).
+- **İ5:** Kart ödeme seçimi Planlananlar'ın üstünde açılsın (pano 05); kart
+  sayfası yalnız `Kartı görüntüle ›` ile. S10'un sorusunun cevabı budur.
+- **İ6–İ9:** Yerleşim kararıdır; Claude Design'a brif yazılır. Brifin
+  getireceği teşhis:
+  - Gecikenler bir kayıt değil özet: dönem kartının içinde ya da onun hemen
+    altında kırmızı bir şerit (Özet'teki gecikme şeridi gibi), satır kartından
+    ayrı bir dil.
+  - Satır İşlemler'in satırına yaklaşsın: iki kat (ad · tutar; `tür · kaynak` ·
+    eylem), tek sol kenar, eylem tutarın altında.
+  - Günler tek kartta, gün başlıkları kartın içinde (İşlemler gibi) ya da
+    bugünkü gibi ayrı; biri seçilir.
+  - Dönem kartı yeni sayfaların özet kartı dilinde, ikonlu.
+  - Filtre: tür, dönem kartının altında çip satırı olur (`Tümü · Ödemeler ·
+    Gelirler · Kart · Vergi`), `Filtre` düğmesi ve çarpılı etiket kalkar; dönem
+    yalnız dönem kartından seçilir.
+
+### 24 Kasım 2026 (ikinci tur) — kullanıcı kararları ve uygulananlar
+
+Kullanıcı: "Bu oturumda her şeyi sen çiz; panolardan çok en iyi hâli düşün."
+Kareler: `tasarim-onizleme/planlananlar-inceleme-2026-11-24/` (`once/`,
+`sonra/`, `10-…`, `11-…` takvim), `tasarim-onizleme/ozet-butce-bosluk-2026-11-24/`.
+
+| Konu | Karar (kullanıcı) | Uygulanan |
+|---|---|---|
+| Ödeme yeri | Ödeme, ait olduğu özelliğin kendi panelinde ve Planlananlar'ın üstünde yapılır; sayfaya gidilmez; çift ödemeye dikkat | Kişi → `Tahsilat`/`Ödeme` paneli, kayıt → ödeme paneli, ekstre → kartın ödeme seçimi, taksit → plan paneli, vergi → `Ödedim`, tekrarlayan → yeni panel. Düğmeler kayıt sürerken kapalı. **S10 bu kararla kapandı** |
+| Tekrarlayan ödeme paneli | Eski `Gerçekleştir` paneli kötü | Tutar (bu dönemin), gün, hesap/kart; Vergi'nin `Ödedim` dili; sunucu alanları zaten vardı (`amount`, `accountId`, `creditCardId`). Plan ayrıntısı ve Planlama da aynı paneli açar |
+| `Planı görüntüle` | Panellerde en iyi yere | Başlığın sağında, ilk satırla hizalı (`TaxSheetTitleAction`) |
+| Vergi paneli | `Tanımdan geldi.` silinsin | Silindi (iki yerde de aynı panel) |
+| Takvim | Kart Hareketleri ile ortak; en iyi hâli | `AppCalendarDialogFrame`: seçim üstte, ay satırı ve oklar ayrı, gün adları ayrı katman, bugün halkalı. Komşu ay günleri ve `Eki 26` etiketleri kaldı (kullanıcı: kötü değil) |
+| Kapsam menüsü | Kart ekle'deki açılır menünün tasarımı | `AppScopeMenuButton` (simge + alt yazı); Borç ve alacak da kullanır |
+| Dönem kartı | Yeni dil, yanında simge | Takvim kapsülü + dönem menüsü (7/30/90 gün, tarih aralığı) |
+| Filtre | Tek çarpılı satır doğal değil | `Filtre` paneli kalktı; tür kartın altında çip satırı |
+| Gecikenler ve satırlar | Karmaşık; en profesyonel hâli | Gecikenler gider tonlu başlıklı ayrı kart; satır iki kat, tek sol kenar, eylem tutarın altında, kısa fiil. Tutar rengi: ödeme renksiz (S1'den sapma: pano siyahtı, etki satırı vardı), gelir yeşil, karta yansıyan mavi. **S2:** başlık `N geciken kayıt` kaldı |
+| Özet · kategori | `En büyük pay` yersiz; boş kalmasın | Karşılaştırma yoksa aynı düzende `Geçen ay bu güne kadar / Gider yoktu` (geçmiş ayda `Önceki ay`); geçmiş ayda başlık `Ekim toplamı` (hata düzeltmesi). Toplam ve fark 18 sp |
+
+Testler: `flutter analyze` temiz, `flutter test` 1318 geçti, `dart format`
+temiz. Ekran görüntüsü testi `test/screenshots/planlananlar_screenshot_test.dart`.
+Kalan: S19, S26, kategori karşılaştırmasının kalıcılığı; kabul Aşama 2'nin
+yeni maddeleri (`KABUL.md` "Aşama 2b").
+
+**Aynı gün, üçüncü tur (kullanıcı düzeltmeleri):** takvim başlığı eski ortalı
+hâline döndü (gün adı ayrımı ve bugün halkası kaldı; çizgi 1 dp, ortak kenar
+rengi — değerlendirme: yeterli, kalınlaştırılmadı). `Filtre` paneli geri geldi;
+yalnız seçili türün çarpılı etiketi dönem kartının içine taşındı (tür çipleri
+kalktı). Tekrarlayan ödeme paneli Borç ve alacak'ın `Tahsilat`/`Ödeme`
+paneliyle aynı kalıba geçti (Vergi dilinden değil); `Planı görüntüle ›`
+başlığın yanından alana alındı (uzun ad iki satıra düşüyordu). Vergi panelinde
+`Vergi takibi ›`. Satırlar İşlemler'in gün bloğu ve `ActivityTile` ölçüsünde;
+gecikenler şeridi küçüldü. Kareler `sonra-2/`, takvim `13-takvim-eski-yeni-2.png`.
+
+**Aynı gün, dördüncü tur (pano → onay → uygulama):** kullanıcı önce panoyu
+gördü (`tasarim-onizleme/planlananlar-oneri-2026-11-24/`), sonra onayladı:
+Planlananlar Özet'in Yaklaşanlar dilinde zaman çizelgesi; aynı günün satırları
+için **C** (gün, günün satırlarının ortasında); gecikenler şeridi 60 dp, saat
+simgesi; eylemler onay fiili (`Ödedim`, `Tahsil ettim`, `Ekstreyi öde`, `Karta
+yansıt`, `Planı gör`); dönem bu yıl içinde uzun, yıl atlayınca kısa ve yıl
+sonda; tarih menüsü kalktı; filtre simgesi (Planlananlar ve kişi sayfası);
+ad iki satıra iner. Ödeme panelinde `Planı görüntüle ›` başlığın parçası ve
+mavi. Kareler `tasarim-onizleme/planlananlar-uygulama-2026-11-24/`.
+
+**Aynı gün, beşinci tur:** aynı günde üç kayıtta C'nin tarihi ortadaki satıra
+ait gibi okunuyordu; kullanıcı panodan **F**'yi seçti (gün ve nokta günün ilk
+satırında, günler ayraçla), Planlananlar'a ve deneme olarak Özet · Yaklaşanlar'a
+uygulandı (Aşama 1.4'teki "aynı günün iki kaydında da tarih" kuralı değişti).
+Aynı ayda tarih iki uçta ay adıyla (`24 Kasım – 30 Kasım`). Tekrarlayan ödeme
+paneli borç panelinden ayrıldı: başlık plan adı, `Tekrarlayan ödeme · vade …`,
+tutarın altında sabit plan tutarı notu, olayı söyleyen düğme. Not: borç
+panelindeki `Tamamı` çipi ve yazılan tutarla güncellenmeyen `kalan` Faz 9'da
+ele alınacak. Yaklaşanlar/Planlananlar POS göstermez (K5) — kullanıcı sordu,
+karar değişmedi. Kareler `tasarim-onizleme/planlananlar-uygulama-2026-11-24/F/`.
+
+**Aynı gün, altıncı tur:** ödeme sonrası satır ekran yenilenmeden gitmiyordu: kişiye ödeme/tahsilat (`counterpartyLedgerChanged`) ve kart ödemesi (`cardPaymentChanged`) planlama sinyalini kaldırmıyordu; ikisine de `planning` eklendi. İki satırlık satırda tutar ve eylem dikey ortada; ay başlığındaki sayı kartın sağ kenarında biter. Tekrarlayan ödeme panelinin daha iyisi Tekrarlayanlar işinde ele alınacak (kullanıcı).
+
+## 24 Kasım 2026 · Tekrarlayanlar turu ve sonraki oturum
+
+**Kullanıcı kararı:** Planlananlar şimdilik bitti. Tekrarlayanlar abonelikle
+birlikte tamamlanacak, borç-alacak testine (Faz 9) ondan sonra geçilecek ve
+buraya dönülmeyecek. Abonelik (Faz C) **bir sonraki oturumda**.
+
+**Bu oturumda yapılan:** plan ayrıntısında `Planı duraklat` ve `Planı sona
+erdir` düğmelerinin altındaki açıklamalar kaldırıldı (kullanıcı: "direkt
+kaldır").
+
+**Öneri panosu (onay bekliyor):**
+`tasarim-onizleme/tekrarlayanlar-inceleme-2026-11-24/01-plan-ayrintisi-oneri.png`
+
+| # | Konu | Bugün | Öneri |
+|---|---|---|---|
+| T1 | Özet kartı | Siyah kart, ritim ve tutar düz yazı | Kategori ayrıntısındaki `AppSummaryCard`: `Aylık gider · her ayın 15'i`, büyük tutar, `Ziraat vadesiz · Şahsi` |
+| T2 | Yönetim | Alt alta üç düğme (`Planı duraklat`, `Planı sona erdir`, `Planı sil`) ve sağ üstte `Düzenle` | Sağ üstte üç nokta menüsü: `Planı düzenle`, `Planı duraklat`/`Planı sürdür`, `Planı sona erdir`, `Planı sil` (kırmızı); kişi sayfasının `⋮` menüsüyle aynı yer. Alttaki düğmeler kalkar |
+| T3 | Açık vadeler | Dört katlı eski kart (`Tekrarlayan ödeme`, `Hesaptan ödenecek`, `Ödeme kaydet ›`) | Planlananlar'ın zaman çizelgesi: gün yaprağı, `Kasım vadesi`, `9 gün gecikti` / `21 gün sonra`, tutar ve `Ödedim ›` |
+| T4 | Geçmiş boşken | `Henüz ödeme yok.` | Simgeli tek satır `Henüz ödeme yok. Ödediğiniz vadeler burada listelenir.` |
+| T5 | Planı düzenle | Alttan açılan panel: üstte iki satırlık açıklama, `13/200` sayacı, sağda `Değişiklikleri kaydet` | Gider ekle ile aynı **sayfa**: alanlar aynı sırada, `Tutar` sağda `TRY`, açıklama yalnız `Hangi vadeden itibaren` alanının altında tek satır (`Önceki vadeler ve geçmiş ödemeler değişmez.`), sayaç yok, tam genişlik `Kaydet` |
+
+**Kullanıcı (aynı gün):** üç nokta menüsü de iyi değil; abonelikte logo görmek istiyor; plan ayrıntısı ve abonelik için ortak, daha iyi bir tasarım yapılıp birlikte düzeltilecek, sonra abonelik eklenecek. **Ortak ayrıntı önerisi:** `tasarim-onizleme/tekrarlayanlar-inceleme-2026-11-24/02-ortak-ayrinti-oneri.png` (A abonelik kartla, B ücretsiz deneme, C normal plan): başlıkta ad ve `Düzenle`; beyaz özet kartında solda logo (abonelik) ya da kategori simgesi, ritim ve büyük tutar (`/ ay`), denemede turuncu `Ücretsiz deneme · 3 gün kaldı`, altta iki hücre (sıradaki ödeme ya da deneme bitişi; ödeme kaynağı ve kapsam); açık vadeler Planlananlar'ın zaman çizelgesiyle; geçmiş liste ve `Tümü ›`; en altta **yönetim liste grubu** (Codex 18. pano): plan için `Planı duraklat` / `Planı sona erdir` / `Planı sil`, abonelikte `Takibi duraklat` / `Aboneliği iptal ettim` (D2), denemede `Denemeyi iptal ettim`. Açıklama yazısı yok. Logolar `design/planlananlar/hizmet-simgeleri/` (App Store simgeleri, `kaynaklar.json`); ticari kullanım için marka/lisans sorusu açık. Sonraki oturum bu panoyu kullanıcıyla değerlendirerek başlar.
+
+**Tekrarlayanlar ve abonelik — tam öneri seti (24 Kasım, oturum sonu; onay bekliyor).** Kareler `tasarim-onizleme/tekrarlayanlar-inceleme-2026-11-24/`, üreteçler `_uretim/` (test klasörüne kopyalanıp `flutter test` ile çizilir):
+- `02-ortak-ayrinti-oneri.png` — plan ve abonelik için ortak ayrıntı (logo / simge, özet kartı, zaman çizelgesi, geçmiş, yönetim liste grubu).
+- `03-liste-oneri.png` — Tekrarlayanlar (üstte `Kasım'da ödenecek`, logolu satırlar, `Abonelikler ›` logolu düğme), Abonelikler (`Aboneliklere aylık`: yıllıklar aya bölünür, deneme sayılmaz), ilk giriş (iki eşit yol). Özet toplamları **sunucudan yeni alan** ister; istemci toplamaz.
+- `04-olusturma-oneri.png` — `+` önce `Tekrarlayan plan` / `Abonelik` sorar; plan formu tam sayfa (Gider/Gelir, ad, tutar, kaynak, kategori; tekrar ayarları tek grupta: Sıklık, Vade günü, İlk vade, Bitiş); vade günü seçicisi (ay sonu ayarı yalnız 29–31'de); logolu hizmet kataloğu; abonelik ücretli ve deneme formları.
+- `05-duzenle-ve-odeme-oneri.png` — plan ve abonelik düzenleme (oluşturmanın aynısı, `Değişiklik hangi vadeden geçerli` en sonda tek satır notla); tekrarlayan ve abonelik ödeme panelleri (başlıkta simge/logo, ad, vade durumu, mavi bağlantı; tam genişlik ve olayı söyleyen düğme).
+- Kural: asıl girdiler (tutar, kaynak, kategori) Gider ekle'nin alanlarıdır; liste grubu yalnız tekrar/tarih/kapsam ayarları içindir. Eski `Tekrarlayan plan ekle` paneli (dokuz alan alt alta, açıklama paragrafı, ay sonu davranışı ve tekrar sınırı hep açık) bunların yerini alır.
+
+**Form panelleri — genel değerlendirme (kullanıcı istedi; uygulanmadı):**
+bugün aynı iş için üç kabuk var: tam sayfa form (Gider/Gelir ekle: tam genişlik
+`Kaydet`), alttan panel (`AppFormSheet`: sağda `Vazgeç` + düğme, üstte
+açıklama paragrafı) ve Vergi'nin büyük tutarlı paneli. Öneri tek kural:
+1. **Dört ve daha çok alan** (ekle, düzenle) → tam sayfa form, Gider ekle
+   düzeni; altta tam genişlik düğme; geri ok vazgeçer.
+2. **Üç ve daha az alan, bir olayı onaylama** (ödeme, tahsilat, ödedim) →
+   alttan panel; başlık olayın adı, altında tek satır bağlam, varsa mavi
+   bağlantı; düğme olayı söyler (`Ödemeyi kaydet`).
+3. Açıklama paragrafı yok; gerekiyorsa ilgili alanın altında tek satır.
+4. Karakter sayacı yalnız sınıra yaklaşınca.
+5. Tutar alanı her yerde aynı (`TRY` sağda, binlik ayraç).
+Bu kural uygulanırsa etkilenen yerler: plan düzenle, Tahsilat/Ödeme
+(borç-alacak, Faz 9'da), tekrarlayan ödeme paneli, vergi `Ödedim`.
+
+**Faz C · abonelik — sonraki oturumun başlangıcı.** Kararlar ve panolar
+`design/planlananlar/README.md` (12, 16, 17, 18; D1–D6, S6–S11) içinde.
+- Verilmiş: hizmet kataloğu (ad + logo, kategori değil); Tekrarlayanlar'da
+  aramanın sağında `Abonelikler ›` ve ayrı Abonelikler sayfası; form önce
+  hizmet → sıklık → `Aylık ücret`/`Yıllık ücret` → kaynak → kapsam;
+  "Deneme sürümündeyim" seçilince bitiş günü ve `Devam edeceğim` / `İptal
+  edeceğim`; deneme hatırlatması para hareketi değildir, toplama girmez;
+  ücretli döneme geçiş teyitle; `Aboneliğimi iptal ettim` sona erdirmedir,
+  duraklatma değil (D2); deneme sonrası ücreti kullanıcı girer (D6).
+- Açık (ilk iş bunlar): **veri modeli** (abonelik ayrı kayıt mı, tekrarlayan
+  plana `hizmet`, `deneme bitişi`, `niyet` alanları mı; öneri: plana nullable
+  alanlar — vergi planındaki `TaxKind` gibi; migration ve yedek sürümü
+  gerekir); deneme bitişinden kaç gün önce bildirim ve bildirim izni yokken
+  görünüm; katalogdaki hizmet listesi ve logo kaynağı (lisans); Yaklaşanlar'da
+  `Deneme bitişi` satırı (tutarsız).
+
 ## Günlük
 
 ### 22 Kasım 2026 — klasör açıldı, A1 başladı

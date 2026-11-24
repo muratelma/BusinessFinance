@@ -30,6 +30,9 @@ abstract interface class PlanningRepositoryContract {
   Future<void> realizeOccurrence(
     String id, {
     String? paidOn,
+    String? amount,
+    String? accountId,
+    String? creditCardId,
     bool allowEarlierPending = false,
   });
 
@@ -39,6 +42,9 @@ abstract interface class PlanningRepositoryContract {
     String planId,
     String scheduledDate, {
     String? paidOn,
+    String? amount,
+    String? accountId,
+    String? creditCardId,
     bool allowEarlierPending = false,
   });
 }
@@ -159,13 +165,24 @@ class PlanningRepository implements PlanningRepositoryContract {
   Future<void> realizeOccurrence(
     String id, {
     String? paidOn,
+    String? amount,
+    String? accountId,
+    String? creditCardId,
     bool allowEarlierPending = false,
   }) async => _client.post(
     '/api/v1/recurring-transactions/occurrences/$id/realize',
-    body: paidOn == null && !allowEarlierPending
+    body:
+        paidOn == null &&
+            amount == null &&
+            accountId == null &&
+            creditCardId == null &&
+            !allowEarlierPending
         ? null
         : {
             'paidOn': ?paidOn,
+            'amount': ?amount,
+            'accountId': ?accountId,
+            'creditCardId': ?creditCardId,
             if (allowEarlierPending) 'allowEarlierPending': true,
           },
   );
@@ -175,12 +192,18 @@ class PlanningRepository implements PlanningRepositoryContract {
     String planId,
     String scheduledDate, {
     String? paidOn,
+    String? amount,
+    String? accountId,
+    String? creditCardId,
     bool allowEarlierPending = false,
   }) async => _client.post(
     '/api/v1/recurring-transactions/$planId/occurrences/realize',
     body: {
       'scheduledDate': scheduledDate,
       'paidOn': ?paidOn,
+      'amount': ?amount,
+      'accountId': ?accountId,
+      'creditCardId': ?creditCardId,
       if (allowEarlierPending) 'allowEarlierPending': true,
     },
   );

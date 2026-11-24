@@ -64,8 +64,15 @@ class FinancialDataChanges extends ChangeNotifier {
 
   /// Paying the card settles debt already counted as expense when the charges
   /// happened, so it is not a second expense and budgets stay put.
-  void cardPaymentChanged() =>
-      _raise(feed: true, dashboard: true, accounts: true, cards: true);
+  /// `planning` da yükselir: ekstre ödemesi Planlananlar'daki ekstre
+  /// satırını kapatır ya da kalanını değiştirir.
+  void cardPaymentChanged() => _raise(
+    feed: true,
+    dashboard: true,
+    accounts: true,
+    cards: true,
+    planning: true,
+  );
 
   /// Realizing an installment turns a plan into a real card charge.
   void installmentRealized() => _raise(
@@ -117,13 +124,15 @@ class FinancialDataChanges extends ChangeNotifier {
   /// kaydın işi değil ama tek bir sinyalde toplanıyorlar: ekran hangisinin
   /// yazıldığını bilse bile, iptal yolu ikisini birden geri alabiliyor.
   ///
-  /// `planning` henüz yükselmez: cari hareket opsiyonel vade taşısa da ortak
-  /// planlanan akışa Aşama 03 Grup 4'te bağlanacaktır.
+  /// `planning` de yükselir: kişinin vadeleri Planlananlar'dadır; tahsilat
+  /// ya da ödeme o satırı kapatır (24 Kasım 2026: ödeme sonrası satır ekranı
+  /// yenilemeden gitmiyordu).
   void counterpartyLedgerChanged() => _raise(
     feed: true,
     dashboard: true,
     budgets: true,
     accounts: true,
+    planning: true,
     counterparties: true,
   );
 

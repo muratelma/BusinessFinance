@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
+import '../theme/app_finance_colors.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_surfaces.dart';
 import 'app_adaptive_sheet.dart';
@@ -47,11 +48,16 @@ class AppFormSheet<T> extends StatelessWidget {
     this.secondaryLabel,
     this.onSecondary,
     this.errorMessage,
+    this.headerAction,
   });
 
   /// Kaydın reddi. Eylem satırının hemen üstünde, kaydırılan gövdenin
   /// dışında durur: gövde nerede olursa olsun `Kaydet`e basan onu görür.
   final String? errorMessage;
+
+  /// Açıklamanın hemen altında, başlığın parçası olan bağlantı
+  /// ([AppSheetLink]: `Planı görüntüle ›`). Alanlardan biri gibi durmaz.
+  final Widget? headerAction;
 
   /// Panelin ne olduğunu söyleyen başlık. Zorunludur: başlıksız bir panel
   /// kullanıcıya neyin içinde olduğunu söylemez.
@@ -136,6 +142,11 @@ class AppFormSheet<T> extends StatelessWidget {
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
                   ),
+                ),
+              if (headerAction != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: AppSpacing.xSmall),
+                  child: headerAction!,
                 ),
             ],
           ),
@@ -331,4 +342,40 @@ class _RenderHeaderSlot extends RenderShiftedBox {
   @override
   bool hitTest(BoxHitTestResult result, {required Offset position}) =>
       hitTestChildren(result, position: position);
+}
+
+/// Panel başlığındaki bağlantı (`Planı görüntüle ›`, `Vergi takibi ›`):
+/// nötr mavi, 14/600; dokunma payı yazıyı kaydırmaz.
+class AppSheetLink extends StatelessWidget {
+  const AppSheetLink({required this.label, required this.onPressed, super.key});
+
+  final String label;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    label: label,
+    excludeSemantics: true,
+    child: Transform.translate(
+      offset: const Offset(-AppSpacing.xSmall, 0),
+      child: InkWell(
+        onTap: onPressed,
+        borderRadius: BorderRadius.circular(AppSpacing.small),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.xSmall,
+            vertical: AppSpacing.xSmall,
+          ),
+          child: Text(
+            '$label ›',
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              fontWeight: FontWeight.w600,
+              color: AppFinanceColors.of(context).neutral,
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
 }

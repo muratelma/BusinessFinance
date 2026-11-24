@@ -15,26 +15,33 @@ import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_surfaces.dart';
 import '../../../core/theme/app_typography.dart';
+import '../../../core/widgets/app_animated_menu.dart';
 import '../../../core/widgets/app_adaptive_sheet.dart';
+import '../../../core/widgets/app_filter_sheet.dart';
 import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/app_confirm_dialog.dart';
 import '../../../core/widgets/app_filter_menu.dart';
-import '../../../core/widgets/app_filter_sheet.dart';
 import '../../../core/widgets/app_icon_capsule.dart';
 import '../../../core/widgets/app_inline_notice.dart';
 import '../../../core/widgets/app_money_text.dart';
 import '../../../core/widgets/app_no_results_view.dart';
 import '../../../core/widgets/app_page_header.dart';
 import '../../../core/widgets/app_range_calendar.dart';
+import '../../../core/widgets/app_scope_selector.dart';
 import '../../../core/widgets/app_section_empty.dart';
 import '../../../core/widgets/app_state_views.dart';
 import '../../../core/widgets/app_status_chip.dart';
-import '../../../core/widgets/app_text_action.dart';
 import '../../../core/widgets/app_unknown_amount.dart';
 import '../../cards/data/finance_repository.dart';
 import '../../cards/presentation/finance_controller.dart';
+import '../../accounts/presentation/account_directory.dart';
 import '../../cards/presentation/finance_page.dart';
+import '../../debt_book/data/debt_book_models.dart';
+import '../../debt_book/data/debt_book_repository.dart';
+import '../../debt_book/presentation/counterparty_page.dart';
+import '../../debt_book/presentation/debt_record_page.dart';
 import '../../planning/presentation/realize_day_sheet.dart';
+import '../../planning/presentation/recurring_pay_sheet.dart';
 import '../../taxes/data/tax_repository.dart';
 import '../../taxes/presentation/tax_controller.dart';
 import '../../taxes/presentation/tax_sheets.dart';
@@ -59,6 +66,7 @@ class PlannedActivityPageView extends StatefulWidget {
     this.openOverdue = false,
     this.financeRepository,
     this.taxRepository,
+    this.debtBookRepository,
   });
 
   final ActivityRepositoryContract repository;
@@ -70,6 +78,10 @@ class PlannedActivityPageView extends StatefulWidget {
   /// Vergi satırı aynı vadenin `Ödedim` panelini bu ekranda açar; verilmezse
   /// Vergi takibi'ne gidilir.
   final TaxRepositoryContract? taxRepository;
+
+  /// Borç ve alacak satırı kişinin ya da kaydın tahsilat / ödeme panelini bu
+  /// ekranda açar; verilmezse kişinin ya da kaydın sayfasına gidilir.
+  final DebtBookRepositoryContract? debtBookRepository;
 
   /// Özet'ten gelindiyse onun günü: dönem bu günden başlayan 7 gündür.
   final DateTime? asOf;
@@ -87,6 +99,9 @@ class PlannedActivityPageView extends StatefulWidget {
 class _PlannedActivityPageViewState extends State<PlannedActivityPageView> {
   late final PlannedActivityController _controller;
   late bool _earlierOpen = widget.openOverdue;
+
+  /// Hesap seçicisinin satır bilgisi; build içinde okunur ([AccountChoices]).
+  late AccountChoices _choices;
 
   @override
   void initState() {
@@ -107,6 +122,12 @@ class _PlannedActivityPageViewState extends State<PlannedActivityPageView> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _choices = AccountChoices.of(context);
+  }
+
+  @override
   Widget build(BuildContext context) => Scaffold(
     body: SafeArea(
       bottom: false,
@@ -119,12 +140,15 @@ class _PlannedActivityPageViewState extends State<PlannedActivityPageView> {
               title: 'Planlananlar',
               onBack: () => Navigator.maybePop(context),
               actions: [
-                Padding(
-                  padding: const EdgeInsets.only(right: AppSpacing.small),
-                  child: AppTextAction(
-                    label: 'Filtre',
-                    underlined: true,
-                    onPressed: _openFilter,
+                // İşlemler'deki gibi: kapalıyken kaydırıcı, tür seçiliyken
+                // dolu huni (24 Kasım 2026).
+                IconButton(
+                  onPressed: _openFilter,
+                  tooltip: 'Filtre',
+                  icon: Icon(
+                    _controller.typeFilter == PlannedTypeFilter.all
+                        ? Icons.tune
+                        : Icons.filter_alt,
                   ),
                 ),
               ],
@@ -149,6 +173,10 @@ class _PlannedActivityPageViewState extends State<PlannedActivityPageView> {
     ),
   );
 
+  /// Dönem kartın başlığından ya da filtre panelinden seçilir.
+  Future<void> _selectPeriod(PlannedPeriodChoice period) =>
+      _controller.apply(period: period, type: _controller.typeFilter);
+
   Future<void> _openFilter() async {
     final result =
         await AppAdaptiveSheet.show<(PlannedPeriodChoice, PlannedTypeFilter)>(
@@ -161,6 +189,18 @@ class _PlannedActivityPageViewState extends State<PlannedActivityPageView> {
         );
     if (result == null) return;
     await _controller.apply(period: result.$1, type: result.$2);
+  }
+
+  Future<void> _pickRange() async {
+    final today = _controller.today;
+    final result = await AppDateRangeDialog.show(
+      context,
+      start: _controller.period.start(today),
+      end: _controller.period.end(today),
+      maxDays: 366,
+    );
+    if (result == null) return;
+    await _selectPeriod(PlannedPeriodChoice.range(result.$1, result.$2));
   }
 
   Widget _body(BuildContext context) {
@@ -187,42 +227,23 @@ class _PlannedActivityPageViewState extends State<PlannedActivityPageView> {
           ),
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: AppPageInsets.aboveBar(
-              context,
-              AppPageInsets.fullBleedList,
-            ),
+            padding: AppPageInsets.aboveBar(context, AppPageInsets.list),
             children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppPageInsets.edge,
-                  AppSpacing.small,
-                  AppPageInsets.edge,
-                  0,
-                ),
+                padding: const EdgeInsets.only(top: AppSpacing.small),
                 child: _PeriodCard(
                   label: _controller.periodLabel,
                   period: page.period,
                   scopeVisible: _controller.isScopeVisible,
                   scope: _controller.scope,
                   onScope: _controller.selectScope,
+                  typeLabel: _controller.typeFilter == PlannedTypeFilter.all
+                      ? null
+                      : _controller.typeFilter.label,
+                  onClearType: _controller.clearType,
                 ),
               ),
-              if (_controller.typeFilter != PlannedTypeFilter.all)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppPageInsets.edge,
-                    AppSpacing.compact,
-                    AppPageInsets.edge,
-                    0,
-                  ),
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: _ActiveTypeChip(
-                      label: _controller.typeFilter.label,
-                      onRemove: _controller.clearType,
-                    ),
-                  ),
-                ),
+
               if (_controller.refreshFailed)
                 AppInlineNotice(
                   message: 'Liste güncellenemedi.',
@@ -237,20 +258,14 @@ class _PlannedActivityPageViewState extends State<PlannedActivityPageView> {
                 ),
               if (earlier.isNotEmpty)
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppPageInsets.edge,
-                    AppSpacing.compact,
-                    AppPageInsets.edge,
-                    0,
-                  ),
+                  padding: const EdgeInsets.only(top: AppSpacing.compact),
                   child: _EarlierCard(
-                    label: _controller.earlierLabel,
                     period: page.period,
                     items: earlier,
+                    today: _controller.today,
                     open: _earlierOpen,
                     onToggle: () =>
                         setState(() => _earlierOpen = !_earlierOpen),
-                    showScope: _controller.scope == null,
                     onAct: _act,
                   ),
                 ),
@@ -260,7 +275,7 @@ class _PlannedActivityPageViewState extends State<PlannedActivityPageView> {
                   child: _empty(earlier.isNotEmpty),
                 )
               else
-                ..._days(items),
+                ..._months(items),
             ],
           ),
         ),
@@ -292,45 +307,37 @@ class _PlannedActivityPageViewState extends State<PlannedActivityPageView> {
       reason: AppNoResultsReason.period,
       title: 'Bu dönemde bekleyen kayıt yok',
       actionLabel: 'Dönem seç',
-      onAction: _openFilter,
+      onAction: _pickRange,
     );
   }
 
-  List<Widget> _days(List<PlannedActivity> items) {
+  /// Dönemin kayıtları aylara ayrılır: ay başlığı ve tek kart (30 ve 90
+  /// günde de düzenli kalır).
+  List<Widget> _months(List<PlannedActivity> items) {
     final groups = <String, List<PlannedActivity>>{};
     for (final item in items) {
-      groups.putIfAbsent(item.dueDate, () => []).add(item);
+      groups.putIfAbsent(item.dueDate.substring(0, 7), () => []).add(item);
     }
     final today = _controller.today;
     return [
       for (final entry in groups.entries) ...[
-        _DayHeading(date: entry.key, today: today),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppPageInsets.edge),
-          child: AppCard(
-            padding: EdgeInsets.zero,
-            child: Column(
-              children: [
-                for (final (index, item) in entry.value.indexed) ...[
-                  if (index > 0)
-                    const Divider(
-                      height: 1,
-                      indent: AppSpacing.medium,
-                      endIndent: AppSpacing.medium,
-                    ),
-                  _PlannedRow(
-                    key: ValueKey(item.listKey),
-                    activity: item,
-                    showScope: _controller.scope == null,
-                    onAct: _act,
-                  ),
-                ],
-              ],
-            ),
-          ),
+        _MonthHeading(
+          month: _monthName(entry.key, today),
+          count: entry.value.length,
+        ),
+        AppCard(
+          padding: EdgeInsets.zero,
+          child: _Timeline(items: entry.value, today: today, onAct: _act),
         ),
       ],
     ];
+  }
+
+  static String _monthName(String yearMonth, DateTime today) {
+    final year = int.parse(yearMonth.substring(0, 4));
+    final month = int.parse(yearMonth.substring(5, 7));
+    final name = DateText.months[month - 1];
+    return year == today.year ? name : '$name $year';
   }
 
   /// Satırın eylemini yürütür. Satırın tamamı ve kısa eylem aynı hedefi
@@ -342,36 +349,22 @@ class _PlannedActivityPageViewState extends State<PlannedActivityPageView> {
       await _payTax(activity);
       return;
     }
-    // Borç ve alacak: taksit ve tek ödemeli kayıt kendi sayfasında, kişinin
-    // vadesi kişinin sayfasında ödenir (K6); satır o sayfayı açar.
+    // Ödeme, ait olduğu özelliğin kendi panelinde yapılır ve panel bu
+    // ekranın üstünde açılır (kullanıcı, 24 Kasım 2026): kişinin vadesi
+    // kişinin `Tahsilat` / `Ödeme` paneli, taksitli ya da kişisiz kayıt
+    // kaydın ödeme paneli, ekstre kartın ödeme seçimi, taksit kartın taksit
+    // planı. Sayfaya gidilmez; panel kapanınca liste yerindedir.
     final target = activity.actionTargetId;
-    final debtPage = target == null
-        ? null
-        : switch (activity.plannedKind) {
-            PlannedKind.debtInstallment ||
-            PlannedKind.receivableInstallment ||
-            PlannedKind.payableObligation ||
-            PlannedKind.receivableObligation =>
-              '$debtBookLocation/records/$target',
-            PlannedKind.counterpartyPayable ||
-            PlannedKind.counterpartyReceivable =>
-              '$debtBookLocation/people/$target',
-            _ => null,
-          };
-    if (debtPage != null) {
-      await context.push(debtPage, extra: activity.title);
-      return;
-    }
-    if (activity.plannedKind == PlannedKind.cardStatement &&
-        activity.actionTargetId != null) {
-      await _openCard(activity.actionTargetId!, statementPayment: true);
+    if (target != null && await _actOnDebt(activity, target)) return;
+    if (!mounted) return;
+    if (activity.plannedKind == PlannedKind.cardStatement && target != null) {
+      await _openCard(target, statementPayment: true);
       return;
     }
     if (activity.plannedKind == PlannedKind.cardInstallment &&
         !activity.isDirectlyRealizable &&
-        activity.sourceId != null &&
-        activity.actionTargetId != null) {
-      await _openCard(activity.sourceId!, planId: activity.actionTargetId);
+        target != null) {
+      await _openCard(activity.sourceId ?? '', planId: target);
       return;
     }
     if (!activity.isDirectlyRealizable) {
@@ -387,22 +380,7 @@ class _PlannedActivityPageViewState extends State<PlannedActivityPageView> {
 
     final source = activity.sourceName;
     if (activity.plannedKind == PlannedKind.recurringOccurrence) {
-      final paidOn = await showRealizeDaySheet(
-        context,
-        title: activity.displayTitle,
-        amount: activity.amount!,
-        currency: activity.currency,
-        dueDate: activity.dueDate,
-        sourceName: source,
-        isIncome: activity.effect == ActivityEffect.income,
-        onViewPlan: activity.recurringTransactionId == null
-            ? null
-            : () => context.push(
-                '$recurringLocation/${activity.recurringTransactionId}',
-              ),
-      );
-      if (paidOn == null || !mounted) return;
-      await _realize(activity, paidOn: paidOn);
+      await _payRecurring(activity);
       return;
     }
 
@@ -420,6 +398,131 @@ class _PlannedActivityPageViewState extends State<PlannedActivityPageView> {
     );
     if (!confirmed || !mounted) return;
     await _realize(activity);
+  }
+
+  /// Tekrarlayan dönemin ödeme paneli bu ekranın üstünde açılır: tutar,
+  /// gün ve kaynak sorulur; kayıt panelin içinde yapılır. Önceki bir dönem
+  /// bekliyorsa sıra atlama onayı panelin üstünde sorulur.
+  Future<void> _payRecurring(PlannedActivity activity) async {
+    final sources = await _paySources();
+    if (!mounted) return;
+    final planId = activity.recurringTransactionId;
+    final saved = await showRecurringPaySheet(
+      context,
+      title: activity.displayTitle,
+      dueDate: activity.dueDate,
+      amount: activity.amount,
+      isIncome: activity.effect == ActivityEffect.income,
+      postsToCard: activity.postsToCard,
+      sourceId: activity.sourceId,
+      sources: sources,
+      today: _controller.today,
+      onViewPlan: planId == null
+          ? null
+          : () => context.push('$recurringLocation/$planId'),
+      onSubmit: (payment, {required allowEarlierPending}) async {
+        final done = await _controller.realize(
+          activity,
+          paidOn: payment.paidOn,
+          amount: payment.amount,
+          accountId: payment.accountId,
+          creditCardId: payment.creditCardId,
+          allowEarlierPending: allowEarlierPending,
+        );
+        if (done) return const RecurringPayResult.done();
+        if (_controller.earlierItemPending) {
+          return RecurringPayResult.earlierPending(
+            pendingDate: _controller.earlierPendingDate,
+            pendingCount: _controller.earlierPendingCount,
+          );
+        }
+        return RecurringPayResult.failed(
+          _controller.errorMessage ?? 'Kaydedilemedi.',
+        );
+      },
+    );
+    if (saved == true && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            activity.effect == ActivityEffect.income
+                ? 'Gelir kaydedildi.'
+                : 'Ödeme kaydedildi.',
+          ),
+        ),
+      );
+    }
+  }
+
+  /// Ödeme panelinin hesap ve kart seçenekleri. Okunamazsa boş liste: alan
+  /// "Henüz hesap yok" der, panel yine açılır.
+  Future<List<RecurringPaySource>> _paySources() async {
+    final repository = widget.financeRepository;
+    if (repository == null) return const [];
+    final controller = FinanceController(repository);
+    try {
+      await controller.load();
+      final snapshot = controller.snapshot;
+      if (snapshot == null) return const [];
+      return [
+        for (final a in snapshot.accounts)
+          RecurringPaySource(id: a.id, name: a.name),
+        for (final c in snapshot.cards)
+          if (c.isActive)
+            RecurringPaySource(id: c.id, name: c.name, isCard: true),
+      ];
+    } on Object {
+      return const [];
+    } finally {
+      controller.dispose();
+    }
+  }
+
+  /// Borç ve alacak satırı: kişinin ya da kaydın paneli. Satır borç-alacak
+  /// satırı değilse `false`.
+  Future<bool> _actOnDebt(PlannedActivity activity, String target) async {
+    final kind = activity.plannedKind;
+    final person =
+        kind == PlannedKind.counterpartyPayable ||
+        kind == PlannedKind.counterpartyReceivable;
+    final record =
+        kind == PlannedKind.debtInstallment ||
+        kind == PlannedKind.receivableInstallment ||
+        kind == PlannedKind.payableObligation ||
+        kind == PlannedKind.receivableObligation;
+    if (!person && !record) return false;
+    final repository = widget.debtBookRepository;
+    if (repository == null) {
+      await context.push(
+        person
+            ? '$debtBookLocation/people/$target'
+            : '$debtBookLocation/records/$target',
+        extra: activity.title,
+      );
+      return true;
+    }
+    final saved = person
+        ? await openCounterpartySettle(
+            context,
+            repository: repository,
+            counterpartyId: target,
+            side: kind == PlannedKind.counterpartyReceivable
+                ? DebtSide.receivable
+                : DebtSide.payable,
+            choices: _choices,
+            changes: widget.changes,
+          )
+        : await openDebtRecordPay(
+            context,
+            repository: repository,
+            debtId: target,
+            choices: _choices,
+            changes: widget.changes,
+          );
+    if (saved == true && widget.changes == null && mounted) {
+      await _controller.load();
+    }
+    return true;
   }
 
   /// Vergi vadesinin `Ödedim` paneli bu ekranda açılır (19 Kasım kararı:
@@ -440,15 +543,21 @@ class _PlannedActivityPageViewState extends State<PlannedActivityPageView> {
         await context.push(taxesLocation);
         return;
       }
-      final saved = await showTaxPaySheet(context, controller, activity);
+      final saved = await showTaxPaySheet(
+        context,
+        controller,
+        activity,
+        onViewTaxes: () => context.push(taxesLocation),
+      );
       if (saved == true && widget.changes == null) await _controller.load();
     } finally {
       controller.dispose();
     }
   }
 
-  /// Kartın sayfası, ekstre ödeme seçimi ya da taksit planı açık gelir;
-  /// panel kapanınca Planlananlar'a dönülür.
+  /// Kartın ekstre ödeme seçimi ya da taksit planı bu ekranın üstünde
+  /// açılır; kart sayfası açılmaz (24 Kasım 2026). Depo verilmemişse
+  /// Kartlar'a gidilir.
   Future<void> _openCard(
     String cardId, {
     bool statementPayment = false,
@@ -463,18 +572,25 @@ class _PlannedActivityPageViewState extends State<PlannedActivityPageView> {
       repository,
       financialDataChanges: widget.changes,
     );
-    unawaited(controller.load());
     try {
-      await Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) => CreditCardDetailPage(
-            cardId: cardId,
-            controller: controller,
-            openStatementPayment: statementPayment,
-            openPlanId: planId,
-          ),
-        ),
-      );
+      if (statementPayment) {
+        final saved = await openCardStatementPayment(
+          context,
+          controller: controller,
+          cardId: cardId,
+        );
+        if (saved && mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Kart ödemesi kaydedildi.')),
+          );
+        }
+      } else if (planId != null) {
+        await openCardInstallmentPlan(
+          context,
+          controller: controller,
+          planId: planId,
+        );
+      }
     } finally {
       controller.dispose();
     }
@@ -513,8 +629,10 @@ class _PlannedActivityPageViewState extends State<PlannedActivityPageView> {
   }
 }
 
-/// Dönem kartı: açık gri başlıkta tarih ve kapsam; beyaz yüzeyde yalnız
-/// ilgili kaydı olan toplamlar.
+/// Dönem kartı: gri başlıkta takvim simgesi, dönem (dokununca 7 / 30 / 90
+/// gün ya da tarih aralığı) ve kapsam; beyaz gövdede yalnız ilgili kaydı olan
+/// toplamlar. Dönem ve kapsam bu kartta seçilir; filtre paneli yoktur
+/// (kullanıcı, 24 Kasım 2026).
 class _PeriodCard extends StatelessWidget {
   const _PeriodCard({
     required this.label,
@@ -522,9 +640,17 @@ class _PeriodCard extends StatelessWidget {
     required this.scopeVisible,
     required this.scope,
     required this.onScope,
+    this.typeLabel,
+    this.onClearType,
   });
 
   final String label;
+
+  /// Seçili tür; toplamlar ve liste ona göre süzülür. Etiket kartın içinde,
+  /// toplamların üstünde durur (kullanıcı, 24 Kasım 2026: kartın altındaki
+  /// tek başına satır doğal durmuyordu).
+  final String? typeLabel;
+  final VoidCallback? onClearType;
   final PlannedPeriod? period;
   final bool scopeVisible;
   final TransactionScope? scope;
@@ -532,7 +658,6 @@ class _PeriodCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final surfaces = AppSurfaces.of(context);
     final p = period;
     final lines = <Widget>[
@@ -559,72 +684,28 @@ class _PeriodCard extends StatelessWidget {
           Container(
             constraints: const BoxConstraints(minHeight: 56),
             padding: const EdgeInsets.fromLTRB(
-              AppSpacing.medium,
-              AppSpacing.small,
-              AppSpacing.small,
-              AppSpacing.small,
+              AppSpacing.compact,
+              AppSpacing.xSmall,
+              AppSpacing.xSmall,
+              AppSpacing.xSmall,
             ),
             color: surfaces.cardMuted,
             child: Row(
               children: [
                 Expanded(
-                  child: Semantics(
-                    header: true,
-                    child: Text(
-                      label,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontSize: AppTextSizes.section,
-                        fontWeight: FontWeight.w700,
-                        height: 1.25,
-                      ),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: _PeriodTitle(
+                      label: label,
+                      typeLabel: typeLabel,
+                      onClearType: onClearType,
                     ),
                   ),
                 ),
                 // Uygulamanın genel kapsamını değiştirir; diğer ekranlar da
                 // aynı seçimle açılır.
                 if (scopeVisible)
-                  PopupMenuButton<String>(
-                    tooltip: 'Kapsam: ${scope?.label ?? 'Hepsi'}',
-                    initialValue: scope?.apiValue ?? 'all',
-                    onSelected: (key) => onScope(
-                      key == 'all'
-                          ? null
-                          : TransactionScope.values.firstWhere(
-                              (value) => value.apiValue == key,
-                            ),
-                    ),
-                    itemBuilder: (_) => [
-                      const PopupMenuItem(value: 'all', child: Text('Hepsi')),
-                      for (final value in TransactionScope.values)
-                        PopupMenuItem(
-                          value: value.apiValue,
-                          child: Text(value.label),
-                        ),
-                    ],
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(minHeight: 48),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.small,
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              scope?.label ?? 'Hepsi',
-                              style: theme.textTheme.bodyMedium,
-                            ),
-                            const SizedBox(width: AppSpacing.xSmall),
-                            Icon(
-                              Icons.expand_more,
-                              size: AppTextSizes.section,
-                              color: surfaces.inkMuted,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
+                  AppScopeMenuButton(value: scope, onChanged: onScope),
               ],
             ),
           ),
@@ -640,6 +721,98 @@ class _PeriodCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Dönemin adı ve takvim simgesi; tür seçiliyse altında mavi `Yalnız
+/// vergiler ✕` (dokununca tür kalkar). Dönem `Filtre`'den seçilir.
+class _PeriodTitle extends StatelessWidget {
+  const _PeriodTitle({required this.label, this.typeLabel, this.onClearType});
+
+  final String label;
+  final String? typeLabel;
+  final VoidCallback? onClearType;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final blue = AppFinanceColors.of(context).neutral;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.step6),
+      child: Row(
+        children: [
+          const AppIconCapsule(
+            icon: Icons.calendar_today_outlined,
+            size: 36,
+            tone: AppStatusTone.neutral,
+          ),
+          const SizedBox(width: AppSpacing.compact),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Semantics(
+                  header: true,
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontSize: AppTextSizes.section,
+                      fontWeight: FontWeight.w700,
+                      height: 1.25,
+                    ),
+                  ),
+                ),
+                if (typeLabel != null)
+                  Semantics(
+                    button: true,
+                    label: '${_only(typeLabel!)} süzgecini kaldır',
+                    excludeSemantics: true,
+                    child: InkWell(
+                      onTap: onClearType,
+                      child: Padding(
+                        padding: const EdgeInsets.only(top: AppSpacing.xxSmall),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Flexible(
+                              child: Text(
+                                _only(typeLabel!),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  fontSize: AppTextSizes.caption,
+                                  fontWeight: FontWeight.w600,
+                                  color: blue,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: AppSpacing.xSmall),
+                            Icon(Icons.close, size: 15, color: blue),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// `Vergi` → `Yalnız vergiler`.
+  static String _only(String type) => switch (type) {
+    'Tekrarlayan' => 'Yalnız tekrarlayanlar',
+    'Kart ekstresi' => 'Yalnız kart ekstreleri',
+    'Kart taksidi' => 'Yalnız kart taksitleri',
+    'Borç ödemesi' => 'Yalnız borç ödemeleri',
+    'Alacak tahsilatı' => 'Yalnız alacak tahsilatları',
+    'Vergi' => 'Yalnız vergiler',
+    _ => 'Yalnız $type',
+  };
 }
 
 class _TotalLine extends StatelessWidget {
@@ -713,204 +886,326 @@ class _TotalLine extends StatelessWidget {
   }
 }
 
-/// Seçimden önce gecikenler: kapalıyken tek satır (adet, tarih, bilinen
-/// ödeme tutarı), açıkken kayıtlar aynı kartta. Dönem toplamına girmez.
+/// Seçimden önce gecikenler: bir kayıt değil, bir özettir (kullanıcı,
+/// 24 Kasım 2026). Kapalıyken 60 dp'lik gider tonlu şerit: saat simgesi,
+/// `N geciken kayıt`, en eski vade, bilinen ödeme toplamı ve ok. Açılınca
+/// kayıtlar aynı kartın beyaz gövdesinde, ay kartlarıyla aynı satırlarla.
+/// Dönem toplamına girmez.
 class _EarlierCard extends StatelessWidget {
   const _EarlierCard({
-    required this.label,
     required this.period,
     required this.items,
+    required this.today,
     required this.open,
     required this.onToggle,
-    required this.showScope,
     required this.onAct,
   });
 
-  final String label;
   final PlannedPeriod? period;
   final List<PlannedActivity> items;
+  final DateTime today;
   final bool open;
   final VoidCallback onToggle;
-  final bool showScope;
   final ValueChanged<PlannedActivity> onAct;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final surfaces = AppSurfaces.of(context);
+    final colors = AppFinanceColors.of(context);
+    final ink = colors.onExpenseContainer;
     final total = period?.earlierOverduePaymentTotal;
     final showTotal = total != null && total != '0.0000';
+    final oldest = items
+        .map((item) => item.dueDate)
+        .reduce((a, b) => a.compareTo(b) <= 0 ? a : b);
+    final band = Semantics(
+      button: true,
+      expanded: open,
+      label:
+          '${items.length} geciken kayıt, en eskisi '
+          '${DateText.dayMonth(oldest)}',
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: onToggle,
+        child: Container(
+          color: colors.expenseContainer,
+          constraints: const BoxConstraints(minHeight: 60),
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.medium,
+            AppSpacing.step10,
+            AppSpacing.step10,
+            AppSpacing.step10,
+          ),
+          child: Row(
+            children: [
+              Icon(Icons.schedule, size: 22, color: ink),
+              const SizedBox(width: AppSpacing.compact),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      '${items.length} geciken kayıt',
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontSize: AppTextSizes.compact,
+                        height: 1.3,
+                        color: ink,
+                      ),
+                    ),
+                    Text(
+                      'En eskisi ${DateText.dayMonth(oldest)}',
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        fontSize: AppTextSizes.caption,
+                        height: 1.3,
+                        color: ink,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (showTotal) ...[
+                const SizedBox(width: AppSpacing.small),
+                AppMoneyText(
+                  amount: total,
+                  currency: 'TRY',
+                  size: AppMoneySize.row,
+                  style: TextStyle(fontWeight: FontWeight.w700, color: ink),
+                ),
+              ],
+              const SizedBox(width: AppSpacing.xSmall),
+              AnimatedRotation(
+                turns: open ? 0.5 : 0,
+                duration: AppMenuMotion.open,
+                child: Icon(Icons.expand_more, color: ink),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
     return AppCard(
       padding: EdgeInsets.zero,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Semantics(
-            button: true,
-            expanded: open,
-            child: InkWell(
-              onTap: onToggle,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.medium,
-                  AppSpacing.compact,
-                  AppSpacing.compact,
-                  AppSpacing.compact,
-                ),
-                child: Row(
-                  children: [
-                    const AppIconCapsule(
-                      icon: Icons.schedule,
-                      size: AppSizes.rowButton,
-                      tone: AppStatusTone.expense,
-                    ),
-                    const SizedBox(width: AppSpacing.compact),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            '${items.length} geciken kayıt',
-                            style: theme.textTheme.titleSmall,
-                          ),
-                          const SizedBox(height: AppGaps.rowText),
-                          Text(
-                            label,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: surfaces.inkMuted,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    if (showTotal)
-                      AppMoneyText(
-                        amount: total,
-                        currency: 'TRY',
-                        size: AppMoneySize.row,
-                        style: const TextStyle(fontWeight: FontWeight.w700),
-                      ),
-                    Icon(
-                      open ? Icons.expand_less : Icons.expand_more,
-                      color: surfaces.inkMuted,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          if (open)
-            for (final item in items) ...[
-              const Divider(
-                height: 1,
-                indent: AppSpacing.medium,
-                endIndent: AppSpacing.medium,
-              ),
-              _PlannedRow(
-                key: ValueKey('earlier:${item.listKey}'),
-                activity: item,
-                showScope: showScope,
-                withDate: true,
-                onAct: onAct,
-              ),
-            ],
+          band,
+          if (open) _Timeline(items: items, today: today, onAct: onAct),
         ],
       ),
     );
   }
 }
 
-/// Gün başlığı: tarih ve gerekiyorsa `Gecikmiş` (kırmızı) ya da `Bugün`.
-class _DayHeading extends StatelessWidget {
-  const _DayHeading({required this.date, required this.today});
+/// Ay başlığı: ay adı (başka yıldaysa yılıyla) ve kayıt sayısı.
+class _MonthHeading extends StatelessWidget {
+  const _MonthHeading({required this.month, required this.count});
 
-  final String date;
-  final DateTime today;
+  final String month;
+  final int count;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final colors = AppFinanceColors.of(context);
-    final surfaces = AppSurfaces.of(context);
-    final due = DateTime.tryParse(date);
-    final tag = due == null
-        ? null
-        : due.isBefore(today)
-        ? ('Gecikmiş', colors.expense)
-        : DateUtils.isSameDay(due, today)
-        ? ('Bugün', surfaces.inkMuted)
-        : null;
     return Padding(
+      // Sağda kartın kenarıyla aynı yerde biter.
       padding: const EdgeInsets.fromLTRB(
-        AppPageInsets.edge,
+        AppSpacing.xxSmall,
         AppSpacing.step20,
-        AppPageInsets.edge,
+        0,
         AppSpacing.small,
       ),
       child: Semantics(
         header: true,
-        child: Text.rich(
-          TextSpan(
-            children: [
-              TextSpan(
-                text: DateText.dayMonth(date),
-                style: theme.textTheme.titleSmall?.copyWith(
-                  fontSize: AppTextSizes.compact,
-                  height: 1.3,
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                month,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
                 ),
               ),
-              // Gün adı İşlemler'in gün başlığındaki gibi soluk.
-              const WidgetSpan(child: SizedBox(width: AppSpacing.small)),
-              TextSpan(
-                text: DateText.dayMonthWeekday(date).split(' ').last,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  height: 1.35,
-                  color: surfaces.inkMuted,
-                ),
+            ),
+            Text(
+              '$count kayıt',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: AppSurfaces.of(context).inkMuted,
               ),
-              if (tag != null) ...[
-                const WidgetSpan(child: SizedBox(width: AppSpacing.small)),
-                TextSpan(
-                  text: tag.$1,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    fontWeight: FontWeight.w600,
-                    height: 1.35,
-                    color: tag.$2,
-                  ),
-                ),
-              ],
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
   }
 }
 
-/// Bir vade: simge, ad ve tutar; altında tür; en altta paraya etkisi ve kısa
-/// eylem. Satırın tamamı ve eylem aynı hedefi açar.
+/// Bir kartın satırları: solda zaman çizgisi. Gün ve nokta günün ilk
+/// satırında bir kez; aynı günün devamında çizgi sürer, nokta yoktur; günler
+/// ince çizgiyle ayrılır (kullanıcı, 24 Kasım 2026, F seçeneği: gün ortada
+/// durunca üç kayıtlı günde hangi satıra ait olduğu okunmuyordu). Özet'in
+/// Yaklaşanlar kartıyla aynı dil.
+class _Timeline extends StatelessWidget {
+  const _Timeline({
+    required this.items,
+    required this.today,
+    required this.onAct,
+  });
+
+  final List<PlannedActivity> items;
+  final DateTime today;
+  final ValueChanged<PlannedActivity> onAct;
+
+  @override
+  Widget build(BuildContext context) {
+    final surfaces = AppSurfaces.of(context);
+    final children = <Widget>[];
+    for (var i = 0; i < items.length; i++) {
+      final item = items[i];
+      final firstOfDay = i == 0 || items[i - 1].dueDate != item.dueDate;
+      if (i > 0 && firstOfDay) {
+        // Ayraç zaman çizgisini kesmez: çizgi ayracın satırından da geçer.
+        children.add(
+          Row(
+            children: [
+              const SizedBox(width: _lineLead),
+              Container(width: 2, height: 1, color: surfaces.border),
+              const SizedBox(width: _lineTrail),
+              Expanded(
+                child: Divider(height: 1, thickness: 1, color: surfaces.border),
+              ),
+            ],
+          ),
+        );
+      }
+      children.add(
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SizedBox(
+                width: 28,
+                child: firstOfDay
+                    ? Padding(
+                        padding: const EdgeInsets.only(top: _leafTop),
+                        child: Align(
+                          alignment: Alignment.topCenter,
+                          child: _DayLeaf(
+                            date: item.dueDate,
+                            late: _isLate(item.dueDate),
+                          ),
+                        ),
+                      )
+                    : null,
+              ),
+              const SizedBox(width: AppSpacing.xxSmall),
+              Expanded(
+                child: _PlannedRow(
+                  key: ValueKey(item.listKey),
+                  activity: item,
+                  today: today,
+                  first: i == 0,
+                  last: i == items.length - 1,
+                  dot: firstOfDay,
+                  onAct: onAct,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.compact,
+        AppSpacing.xSmall,
+        AppSpacing.compact,
+        AppSpacing.xSmall,
+      ),
+      child: Column(children: children),
+    );
+  }
+
+  /// Ayracın içinden geçen çizgi parçasının yeri: yaprak (28), ara ve
+  /// çizginin sütununda (14) ortası; sonra yazının başladığı yere kadar.
+  static const double _lineLead = 28 + AppSpacing.xxSmall + 6;
+  static const double _lineTrail = 6 + AppSpacing.small;
+
+  /// Gün yaprağının üst payı: gün sayısı adın ilk satırıyla hizalanır.
+  static const double _leafTop = 11;
+
+  bool _isLate(String iso) {
+    final due = DateTime.tryParse(iso);
+    return due != null && due.isBefore(today);
+  }
+}
+
+/// Gün yaprağı: gün 18/700, kısa ay 12/600 soluk; gecikmişte gün kırmızı.
+class _DayLeaf extends StatelessWidget {
+  const _DayLeaf({required this.date, required this.late});
+
+  final String date;
+  final bool late;
+
+  @override
+  Widget build(BuildContext context) {
+    final surfaces = AppSurfaces.of(context);
+    final due = DateTime.tryParse(date);
+    if (due == null) return const SizedBox.shrink();
+    return ExcludeSemantics(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            '${due.day}',
+            style: TextStyle(
+              fontSize: AppTextSizes.section,
+              height: 1.1,
+              fontWeight: FontWeight.w700,
+              fontFeatures: AppTypography.tabularFigures,
+              color: late ? AppFinanceColors.of(context).expense : surfaces.ink,
+            ),
+          ),
+          Text(
+            DateText.shortMonths[due.month - 1],
+            style: TextStyle(
+              fontSize: AppTextSizes.micro,
+              height: 1.2,
+              fontWeight: FontWeight.w600,
+              color: surfaces.inkMuted,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Bir vade: zaman çizgisinde nokta; ad (en çok iki satır) ve tutar; altında
+/// tür (bugün, yarın ya da gecikme ile) ve tutarın altında kısa eylem. Satırın
+/// tamamı ve eylem aynı paneli açar.
 class _PlannedRow extends StatelessWidget {
   const _PlannedRow({
     required this.activity,
-    required this.showScope,
+    required this.today,
+    required this.first,
+    required this.last,
     required this.onAct,
     super.key,
-    this.withDate = false,
+    this.dot = true,
   });
 
   final PlannedActivity activity;
+  final DateTime today;
+  final bool first;
+  final bool last;
 
-  /// `Hepsi` görünümünde karma ekstre gibi kapsam bilgisi yazılır.
-  final bool showScope;
-
-  /// Gecikenler kartında satır kendi gününü taşır (gün başlığı yoktur).
-  final bool withDate;
+  /// Nokta günün ilk satırında; aynı günün devamında yalnız çizgi.
+  final bool dot;
   final ValueChanged<PlannedActivity> onAct;
 
-  /// Satırın bir eylemi var mı. Kişinin vadeleri ve eski yükümlülükler
-  /// borç-alacak ekranlarıyla bağlanana kadar bilgi satırıdır.
-  /// Borç ve alacak satırları kaydın ya da kişinin sayfasını açar; adresi
-  /// yoksa bilgi satırıdır.
+  /// Satırın bir eylemi var mı. Borç ve alacak satırları adresi yoksa bilgi
+  /// satırıdır.
   static bool hasAction(PlannedActivity a) => switch (a.plannedKind) {
     PlannedKind.counterpartyPayable ||
     PlannedKind.counterpartyReceivable ||
@@ -923,131 +1218,176 @@ class _PlannedRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final surfaces = AppSurfaces.of(context);
+    final colors = AppFinanceColors.of(context);
     final a = activity;
-    final action = hasAction(a) ? _actionLabel(a) : null;
-    final kind = [
-      _kindLabel(a),
-      if (withDate) DateText.dayMonth(a.dueDate),
-    ].join(' · ');
-    // Eylemsiz bilgi satırında etki türü tekrar ederdi (`Ödenecek` / `Ödeme`).
-    final impact = action == null ? null : _impact(a);
+    final tappable = hasAction(a);
+    final action = tappable ? _actionLabel(a) : null;
+    final days = _daysUntil(a.dueDate);
+    final isToday = days == 0;
+    // Alt satır kısa kalır (360 dp'de tek satır): gecikmede `9 gün gecikti ·
+    // Ödeme`, bugün ve yarın `Yarın · Tekrarlayan gelir`, diğerlerinde tür.
+    final String? lead = days == null
+        ? null
+        : days < 0
+        ? '${-days} gün gecikti'
+        : days == 0
+        ? 'Bugün'
+        : days == 1
+        ? 'Yarın'
+        : null;
+    final kind = days != null && days < 0 ? _shortKind(a) : _kindLabel(a);
+    final amount = a.amount == null
+        ? Text(
+            'Tutar bekliyor',
+            style: theme.textTheme.titleSmall?.copyWith(
+              color: surfaces.inkMuted,
+            ),
+          )
+        : AppMoneyText(
+            amount: a.amount!,
+            currency: a.currency,
+            effect: _effect(a),
+            textAlign: TextAlign.end,
+            size: AppMoneySize.row,
+            style: const TextStyle(height: 1.25, fontWeight: FontWeight.w700),
+          );
+    final subtitleStyle = theme.textTheme.bodySmall?.copyWith(height: 1.35);
     return Semantics(
       container: true,
-      button: action != null,
+      button: tappable,
       label: [
+        DateText.dayMonth(a.dueDate),
         a.displayTitle,
         a.amount == null
             ? AppUnknownAmount.text
             : MoneyText.format(a.amount!, a.currency),
+        ?lead,
         kind,
-        ?impact,
         ?action,
         if (a.attentionCode != null) a.attentionCode!.message,
       ].join('. '),
       excludeSemantics: true,
       child: InkWell(
-        onTap: action == null ? null : () => onAct(a),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.medium,
-            AppSpacing.compact,
-            AppSpacing.medium,
-            AppSpacing.compact,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  AppIconCapsule(
-                    icon: _icon(a),
-                    size: AppSizes.rowButton,
-                    tone: _tone(a),
+        onTap: tappable ? () => onAct(a) : null,
+        borderRadius: BorderRadius.circular(AppRadius.small),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 64),
+          child: IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SizedBox(
+                  width: 14,
+                  child: CustomPaint(
+                    painter: _TimelinePainter(
+                      first: first,
+                      last: last,
+                      dot: dot,
+                      filled: isToday,
+                      line: surfaces.border,
+                      ink: days != null && days < 0
+                          ? colors.expense
+                          : surfaces.ink,
+                      fill: surfaces.card,
+                    ),
                   ),
-                  const SizedBox(width: AppSpacing.compact),
-                  Expanded(
+                ),
+                const SizedBox(width: AppSpacing.small),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: AppSpacing.step10,
+                    ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(
-                              child: Text(
-                                a.displayTitle,
-                                style: theme.textTheme.titleSmall,
-                              ),
-                            ),
-                            const SizedBox(width: AppSpacing.small),
-                            if (a.amount == null)
-                              Text(
-                                'Tutar bekliyor',
-                                style: theme.textTheme.titleSmall,
-                              )
-                            else
-                              AppMoneyText(
-                                amount: a.amount!,
-                                currency: a.currency,
-                                size: AppMoneySize.row,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                          ],
-                        ),
-                        const SizedBox(height: AppGaps.rowText),
                         Text(
-                          kind,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: surfaces.inkMuted,
+                          a.displayTitle,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            height: 1.3,
                           ),
                         ),
+                        const SizedBox(height: AppSpacing.xxSmall),
+                        Text.rich(
+                          TextSpan(
+                            children: [
+                              if (lead != null) ...[
+                                TextSpan(
+                                  text: lead,
+                                  style: days! < 0
+                                      ? TextStyle(
+                                          color: colors.expense,
+                                          fontWeight: FontWeight.w600,
+                                        )
+                                      : null,
+                                ),
+                                const TextSpan(text: ' · '),
+                              ],
+                              TextSpan(text: kind),
+                            ],
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: subtitleStyle,
+                        ),
+                        if (a.attentionCode != null) ...[
+                          const SizedBox(height: AppSpacing.xSmall),
+                          Text(
+                            a.attentionCode!.message,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.error,
+                            ),
+                          ),
+                        ],
                       ],
                     ),
                   ),
-                ],
-              ),
-              if (impact != null || action != null) ...[
-                const SizedBox(height: AppSpacing.small),
-                Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: AppSpacing.small,
-                  runSpacing: AppSpacing.xSmall,
-                  children: [
-                    if (impact != null)
-                      Text(
-                        impact,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: surfaces.inkMuted,
-                        ),
-                      ),
-                    if (action != null)
-                      Text(
-                        '$action ›',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          fontWeight: FontWeight.w600,
-                          color: AppFinanceColors.of(context).neutral,
-                        ),
-                      ),
-                  ],
                 ),
-              ],
-              if (a.attentionCode != null) ...[
-                const SizedBox(height: AppSpacing.xSmall),
-                Text(
-                  a.attentionCode!.message,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.error,
+                const SizedBox(width: AppSpacing.small),
+                // Tutar ve eylem satırın dikey ortasında: ad iki satıra
+                // indiğinde yukarıda kalmasın (kullanıcı, 24 Kasım 2026).
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    vertical: AppSpacing.step10,
+                  ),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      amount,
+                      if (action != null) ...[
+                        const SizedBox(height: AppSpacing.xxSmall),
+                        Text(
+                          '$action ›',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            fontSize: AppTextSizes.caption,
+                            height: 1.35,
+                            fontWeight: FontWeight.w600,
+                            color: colors.neutral,
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
                 ),
               ],
-            ],
+            ),
           ),
         ),
       ),
     );
+  }
+
+  int? _daysUntil(String iso) {
+    final due = DateTime.tryParse(iso);
+    if (due == null) return null;
+    return DateTime(
+      due.year,
+      due.month,
+      due.day,
+    ).difference(DateTime(today.year, today.month, today.day)).inDays;
   }
 
   static bool _isCardPosting(PlannedActivity a) =>
@@ -1064,112 +1404,110 @@ class _PlannedRow extends StatelessWidget {
     _ => a.plannedKind.label,
   };
 
-  /// Paraya etkisi ve kaynağı. Kaynak adı ek almadan yazılır
-  /// (`Ziraat vadesiz · Hesaptan ödenecek`).
-  static String? _impact(PlannedActivity a) {
-    final source = a.sourceName;
-    String withSource(String text) => source == null ? text : '$source · $text';
-    if (a.plannedKind == PlannedKind.cardStatement) return 'Kalan ekstre borcu';
-    if (_isCardPosting(a)) return withSource('Karta yansıyacak');
-    if (a.isTax && source == null) return 'Ödeme kaynağı ödemede seçilecek';
-    if (a.plannedKind == PlannedKind.recurringOccurrence) {
-      return a.effect == ActivityEffect.income
-          ? withSource('Hesaba girecek')
-          : withSource('Hesaptan ödenecek');
-    }
-    return a.paymentLabel;
-  }
-
-  static String _actionLabel(PlannedActivity a) {
-    if (a.isTax) return 'Ödedim';
-    return switch (a.plannedKind) {
-      PlannedKind.recurringOccurrence when a.effect == ActivityEffect.income =>
-        'Geliri kaydet',
-      PlannedKind.recurringOccurrence when a.postsToCard => 'Harcamayı kaydet',
-      PlannedKind.recurringOccurrence => 'Ödeme kaydet',
-      PlannedKind.cardStatement => 'Ekstreyi öde',
-      PlannedKind.cardInstallment =>
-        a.isRealizableNow && !a.needsAttention
-            ? 'Karta yansıt'
-            : 'Planı görüntüle',
-      _ => a.actionKind.label,
-    };
-  }
-
-  static IconData _icon(PlannedActivity a) => switch (a.plannedKind) {
-    PlannedKind.recurringOccurrence when a.isTax => Icons.receipt_long_outlined,
+  /// Gecikmede türün kısa adı: alt satır `9 gün gecikti · Ödeme` olarak tek
+  /// satıra sığar.
+  static String _shortKind(PlannedActivity a) => switch (a.plannedKind) {
+    PlannedKind.recurringOccurrence when a.isTax => 'Vergi',
     PlannedKind.recurringOccurrence when a.effect == ActivityEffect.income =>
-      Icons.south_west,
-    PlannedKind.recurringOccurrence => Icons.receipt_outlined,
-    PlannedKind.cardInstallment ||
-    PlannedKind.cardStatement => Icons.credit_card,
-    PlannedKind.debtInstallment ||
-    PlannedKind.receivableInstallment => Icons.handshake_outlined,
-    PlannedKind.payableObligation ||
-    PlannedKind.receivableObligation => Icons.receipt_outlined,
+      'Gelir',
+    PlannedKind.recurringOccurrence when a.postsToCard => 'Harcama',
+    PlannedKind.recurringOccurrence => 'Ödeme',
+    PlannedKind.cardStatement => 'Ekstre',
+    PlannedKind.cardInstallment => 'Taksit',
     PlannedKind.counterpartyPayable ||
-    PlannedKind.counterpartyReceivable => Icons.person_outline,
+    PlannedKind.debtInstallment ||
+    PlannedKind.payableObligation => 'Borç',
+    PlannedKind.counterpartyReceivable ||
+    PlannedKind.receivableInstallment ||
+    PlannedKind.receivableObligation => 'Alacak',
   };
 
-  static AppStatusTone _tone(PlannedActivity a) {
-    if (a.effect == ActivityEffect.income) return AppStatusTone.income;
-    if (_isCardPosting(a) || a.plannedKind == PlannedKind.cardStatement) {
-      return AppStatusTone.neutral;
+  /// Kısa eylem: olayı onaylayan fiil (kullanıcı, 24 Kasım 2026). Uygulama
+  /// parayı göndermez, kaydeder; panelin başlığı ve düğmesi ayrıntıyı söyler.
+  /// 360 dp'de tutarın sütununu genişletmeyecek kadar kısadır.
+  /// Günü gelmemiş kart taksidinde yapılacak bir şey yoktur, yalnız
+  /// bakılır: eylem yazılmaz, satırın tamamı taksit planını açar (24 Kasım
+  /// 2026: aynı kartın taksitlerinde `Planı gör ›` art arda tekrar ediyordu).
+  static String? _actionLabel(PlannedActivity a) => switch (a.plannedKind) {
+    PlannedKind.cardStatement => 'Ekstreyi öde',
+    PlannedKind.cardInstallment =>
+      a.isRealizableNow && !a.needsAttention ? 'Karta yansıt' : null,
+    PlannedKind.recurringOccurrence
+        when !a.isTax && a.effect == ActivityEffect.income =>
+      'Tahsil ettim',
+    PlannedKind.counterpartyReceivable ||
+    PlannedKind.receivableInstallment ||
+    PlannedKind.receivableObligation => 'Tahsil ettim',
+    _ => 'Ödedim',
+  };
+
+  /// Tutarın rengi: gelir ve tahsilat yeşil, karta yansıyan mavi; ödeme
+  /// renksizdir (kırmızı gecikmenin rengidir).
+  static AppMoneyEffect? _effect(PlannedActivity a) {
+    if (_isCardPosting(a)) return AppMoneyEffect.neutral;
+    if (a.plannedKind == PlannedKind.cardStatement) return null;
+    if (a.effect == ActivityEffect.income || !a.isPaymentObligation) {
+      return AppMoneyEffect.income;
     }
-    if (!a.isPaymentObligation) return AppStatusTone.income;
-    return AppStatusTone.expense;
+    return null;
   }
 }
 
-/// Uygulanan tür etiketi: kapsül ve ✕; dokununca tür kalkar, dönem kalır.
-class _ActiveTypeChip extends StatelessWidget {
-  const _ActiveTypeChip({required this.label, required this.onRemove});
-  final String label;
-  final VoidCallback onRemove;
+/// Zaman çizgisi ve nokta: kartın ilk satırında çizgi noktadan başlar,
+/// sonuncusunda noktada biter; bugünün kaydı dolu nokta.
+class _TimelinePainter extends CustomPainter {
+  const _TimelinePainter({
+    required this.first,
+    required this.last,
+    required this.filled,
+    required this.line,
+    required this.ink,
+    required this.fill,
+    this.dot = true,
+  });
+
+  final bool first;
+  final bool last;
+  final bool dot;
+  final bool filled;
+  final Color line;
+  final Color ink;
+  final Color fill;
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final surfaces = AppSurfaces.of(context);
-    return Semantics(
-      button: true,
-      label: '$label filtresini kaldır',
-      excludeSemantics: true,
-      child: Material(
-        color: theme.colorScheme.primaryContainer,
-        shape: const StadiumBorder(),
-        child: InkWell(
-          customBorder: const StadiumBorder(),
-          onTap: onRemove,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 32),
-            child: Padding(
-              padding: const EdgeInsets.only(
-                left: AppSpacing.compact,
-                right: AppSpacing.step6,
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    label,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      fontSize: AppTextSizes.caption,
-                      fontWeight: FontWeight.w600,
-                      height: 1,
-                      color: surfaces.ink,
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.xSmall),
-                  Icon(Icons.close, size: 16, color: surfaces.ink),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
+  void paint(Canvas canvas, Size size) {
+    final x = size.width / 2;
+    // Nokta adın ilk satırının ortasında (10 üst pay + satırın yarısı).
+    const y = 21.0;
+    final stroke = Paint()
+      ..color = line
+      ..strokeWidth = 2;
+    canvas.drawLine(
+      Offset(x, first ? y : 0),
+      Offset(x, last ? y : size.height),
+      stroke,
+    );
+    if (!dot) return;
+    canvas.drawCircle(Offset(x, y), 5, Paint()..color = filled ? ink : fill);
+    canvas.drawCircle(
+      Offset(x, y),
+      5,
+      Paint()
+        ..color = ink
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2,
     );
   }
+
+  @override
+  bool shouldRepaint(_TimelinePainter old) =>
+      old.first != first ||
+      old.last != last ||
+      old.dot != dot ||
+      old.filled != filled ||
+      old.line != line ||
+      old.ink != ink ||
+      old.fill != fill;
 }
 
 /// Filtre paneli (18-02, 18-04, 18-05): tür menüsü ve dönem. Seçimler

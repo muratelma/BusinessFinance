@@ -244,8 +244,8 @@ void main() {
       await _pump(tester, vm, height: 3000);
       expect(find.text('7 günde ödenecek'), findsOneWidget);
       expect(find.textContaining('2 ödeme'), findsNothing);
-      // Aynı günün iki kaydında da tarih yazılır.
-      expect(find.text('11'), findsNWidgets(2));
+      // Gün, günün ilk kaydında bir kez yazılır (24 Kasım 2026, F).
+      expect(find.text('11'), findsOneWidget);
     });
 
     testWidgets(
@@ -1247,6 +1247,9 @@ class _PlannedSource implements ActivityRepositoryContract {
   Future<void> realizePlanned(
     PlannedActivity activity, {
     String? paidOn,
+    String? amount,
+    String? accountId,
+    String? creditCardId,
     bool allowEarlierPending = false,
   }) => throw UnimplementedError();
 }

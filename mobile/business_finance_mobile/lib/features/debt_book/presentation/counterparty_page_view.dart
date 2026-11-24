@@ -150,10 +150,14 @@ class CounterpartyPageView extends StatelessWidget {
                 AppSectionHeader(
                   title: 'Hareketler',
                   padding: EdgeInsets.zero,
-                  trailing: AppTextAction(
-                    label: 'Filtre',
-                    underlined: true,
+                  // Uygulamanın filtre simgesi: kapalıyken kaydırıcı,
+                  // süzgeç açıkken dolu huni (24 Kasım 2026).
+                  trailing: IconButton(
                     onPressed: onFilter,
+                    tooltip: 'Filtre',
+                    icon: Icon(
+                      filterLabels.isEmpty ? Icons.tune : Icons.filter_alt,
+                    ),
                   ),
                 ),
                 if (filterLabels.isNotEmpty) ...[

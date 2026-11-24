@@ -53,6 +53,9 @@ abstract interface class ActivityRepositoryContract {
   Future<void> realizePlanned(
     PlannedActivity activity, {
     String? paidOn,
+    String? amount,
+    String? accountId,
+    String? creditCardId,
     bool allowEarlierPending = false,
   });
 }
@@ -176,6 +179,9 @@ class ActivityRepository implements ActivityRepositoryContract {
   Future<void> realizePlanned(
     PlannedActivity activity, {
     String? paidOn,
+    String? amount,
+    String? accountId,
+    String? creditCardId,
     bool allowEarlierPending = false,
   }) async {
     final target = activity.actionTargetId;
@@ -194,6 +200,9 @@ class ActivityRepository implements ActivityRepositoryContract {
         body: {
           'scheduledDate': activity.dueDate,
           'paidOn': ?paidOn,
+          'amount': ?amount,
+          'accountId': ?accountId,
+          'creditCardId': ?creditCardId,
           if (allowEarlierPending) 'allowEarlierPending': true,
         },
       );
@@ -219,10 +228,16 @@ class ActivityRepository implements ActivityRepositoryContract {
     await _apiClient.post(
       path,
       body:
-          paidOn != null &&
-              activity.plannedKind == PlannedKind.recurringOccurrence
+          activity.plannedKind == PlannedKind.recurringOccurrence &&
+              (paidOn != null ||
+                  amount != null ||
+                  accountId != null ||
+                  creditCardId != null)
           ? {
-              'paidOn': paidOn,
+              'paidOn': ?paidOn,
+              'amount': ?amount,
+              'accountId': ?accountId,
+              'creditCardId': ?creditCardId,
               if (allowEarlierPending) 'allowEarlierPending': true,
             }
           : null,
