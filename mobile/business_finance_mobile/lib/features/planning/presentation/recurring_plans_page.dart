@@ -9,6 +9,7 @@ import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_surfaces.dart';
 import '../../../core/widgets/app_card.dart';
+import '../../../core/widgets/app_dashed_add_box.dart';
 import '../../../core/widgets/app_first_use_view.dart';
 import '../../../core/widgets/app_icon_capsule.dart';
 import '../../../core/widgets/app_money_text.dart';
@@ -285,13 +286,26 @@ class _RecurringPlanListState extends State<RecurringPlanList> {
             ),
           ),
         if (matches.isEmpty && query.isNotEmpty)
-          // Sonuçsuz arama: yazılan adla plan formu açılabilir; yalnız ad
-          // taşınır ve düzenlenebilir (10. pano).
-          AppNoResultsView(
-            reason: AppNoResultsReason.filter,
-            title: '“${_query.trim()}” adında plan yok',
-            actionLabel: '“${_query.trim()}” adıyla plan ekle',
-            onAction: () => _add(name: _query.trim()),
+          // Sonuçsuz arama: aramanın altında Hizmet seç'teki ekleme alanı;
+          // yazılan ad forma taşınır ve düzenlenebilir (26 Kasım 2026).
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppPageInsets.edge,
+              AppSpacing.xSmall,
+              AppPageInsets.edge,
+              0,
+            ),
+            child: AppDashedAddBox(
+              label: widget.subscriptionsOnly
+                  ? '“${_query.trim()}” adıyla abonelik ekle'
+                  : '“${_query.trim()}” adıyla plan ekle',
+              detail: widget.subscriptionsOnly
+                  ? '“${_query.trim()}” adında abonelik yok'
+                  : '“${_query.trim()}” adında plan yok',
+              onTap: widget.controller.isSubmitting
+                  ? null
+                  : () => _add(name: _query.trim()),
+            ),
           )
         else if (matches.isNotEmpty)
           Padding(
@@ -354,7 +368,7 @@ class _RecurringPlanListState extends State<RecurringPlanList> {
   }
 
   Future<void> _add({String? name}) => widget.subscriptionsOnly
-      ? _addSubscription()
+      ? _addSubscription(name: name)
       : showRecurringPlanForm(
           context,
           snapshot: _snapshot,
@@ -362,10 +376,11 @@ class _RecurringPlanListState extends State<RecurringPlanList> {
           initialName: name,
         );
 
-  Future<void> _addSubscription() => openSubscriptionForm(
+  Future<void> _addSubscription({String? name}) => openSubscriptionForm(
     context,
     controller: widget.controller,
     snapshot: _snapshot,
+    name: name,
   );
 
   Future<void> _openSubscriptions() => Navigator.of(context).push(

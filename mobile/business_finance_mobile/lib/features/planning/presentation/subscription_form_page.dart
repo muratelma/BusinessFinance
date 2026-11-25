@@ -14,7 +14,7 @@ import '../../../core/theme/app_surfaces.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/widgets/app_account_field.dart';
 import '../../../core/widgets/app_card.dart';
-import '../../../core/widgets/app_dashed_border.dart';
+import '../../../core/widgets/app_dashed_add_box.dart';
 import '../../../core/widgets/app_date_field.dart';
 import '../../../core/widgets/app_page_bar.dart';
 import '../../../core/widgets/app_pick_field.dart';
@@ -38,6 +38,7 @@ Future<void> openSubscriptionForm(
   RecurringTransactionItem? editing,
   RecurringTransactionItem? toPaid,
   List<String> effectiveDates = const [],
+  String? name,
 }) {
   final plan = editing ?? toPaid;
   if (plan != null) {
@@ -51,6 +52,30 @@ Future<void> openSubscriptionForm(
           editing: editing,
           toPaid: toPaid,
           effectiveDates: effectiveDates,
+        ),
+      ),
+    );
+  }
+  // Abonelikler aramasında yazılan adla: katalogdaki hizmetse onun formu,
+  // değilse listede olmayan hizmet o adla (26 Kasım 2026).
+  final typed = name?.trim() ?? '';
+  if (typed.isNotEmpty) {
+    final key = serviceSearchKey(typed);
+    final service = serviceCatalog
+        .where(
+          (item) => [
+            item.name,
+            ...item.aliases,
+          ].any((alias) => serviceSearchKey(alias) == key),
+        )
+        .firstOrNull;
+    return Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => SubscriptionFormPage(
+          controller: controller,
+          snapshot: snapshot,
+          serviceKey: service?.key ?? customServiceKey,
+          serviceName: service?.name ?? typed,
         ),
       ),
     );
@@ -163,97 +188,18 @@ class _ServiceCatalogPageState extends State<ServiceCatalogPage> {
             height: matches.isEmpty ? AppSpacing.medium : AppSpacing.large,
           ),
           if (matches.isEmpty && _query.trim().isNotEmpty)
-            _CustomServiceBox(
+            AppDashedAddBox(
               label: '“${_query.trim()}” adıyla ekle',
               detail: '“${_query.trim()}” listede yok',
               onTap: () => _open(customServiceKey, _query.trim()),
             )
           else
-            _CustomServiceBox(
+            AppDashedAddBox(
               label: 'Listede olmayan hizmet',
               detail: 'Adını yazarak ekleyin',
               onTap: () => _open(customServiceKey, _query.trim()),
             ),
         ],
-      ),
-    );
-  }
-}
-
-/// Listede olmayan hizmet: listenin en altında, kesik çizgili ortalı alan;
-/// aramada sonuç yoksa aynı alan yazılan adla ekler (kullanıcı kararı,
-/// 26 Kasım 2026; pano `41-listede-olmayan`, A).
-class _CustomServiceBox extends StatelessWidget {
-  const _CustomServiceBox({
-    required this.label,
-    required this.detail,
-    required this.onTap,
-  });
-
-  final String label;
-
-  /// Başlığın altındaki soluk satır (`Adını yazarak ekleyin`).
-  final String detail;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final surfaces = AppSurfaces.of(context);
-    // Köşe ve en küçük boy hizmet kutularıyla aynı: liste tek ölçüyle biter.
-    final radius = BorderRadius.circular(AppRadius.inner + 2);
-    return Semantics(
-      button: true,
-      label: '$label. $detail',
-      excludeSemantics: true,
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: radius,
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: CustomPaint(
-            foregroundPainter: AppDashedBorder(surfaces.borderStrong, radius),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(
-                minHeight: AppSizes.catalogTile,
-              ),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.medium,
-                  vertical: AppSpacing.small,
-                ),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const Icon(Icons.add, size: AppSpacing.step20),
-                        const SizedBox(width: AppSpacing.step6),
-                        Flexible(
-                          child: Text(
-                            label,
-                            textAlign: TextAlign.center,
-                            style: theme.textTheme.titleSmall,
-                          ),
-                        ),
-                      ],
-                    ),
-                    Text(
-                      detail,
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: surfaces.inkMuted,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
       ),
     );
   }

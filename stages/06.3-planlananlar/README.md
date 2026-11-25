@@ -380,6 +380,12 @@ Kullanıcı kararları (panolar `39`–`41`, cihaz kareleri `44`, `45`):
 - **Kendi eklenen hizmet** her ekranda adının baş harfiyle görünür (dolu zemin,
   beyaz harf; pano 40 B). Abonelikler hapındaki üç logo yalnız katalog
   hizmetlerinden seçilmeye devam eder.
+- **Aramada sonuç yoksa** Tekrarlayanlar ve Abonelikler de aynı alanı
+  aramanın hemen altında gösterir (ortadaki boş görünüm kalktı). Kullanıcı
+  ortaya almayı sordu; üstte kaldı: klavye alt yarıyı kapatır, sonuçlar
+  aramanın altında çıkar (kare `46`). Abonelikler'deki ekleme artık adı
+  taşır (önceden kataloğu boş açıyordu): katalogdaki ad o hizmetin formunu,
+  diğeri listede olmayan hizmeti açar.
 
 ## Günlük
 

@@ -2410,7 +2410,9 @@ kareleri `tasarim-onizleme/tekrarlayanlar-uygulama-2026-11-24/`.
   grubunun satırıdır (`Kapsam · Şahsi ›`).
 - **Abonelik:** `Abonelikler` sayfasından ya da `+`tan hizmet kataloğu açılır
   (listede yoksa ad yazılır: listenin altındaki alan ya da aramada sonuç
-  yoksa `“Ad” adıyla ekle`; kendi eklenen hizmet her ekranda adının baş
+  yoksa `“Ad” adıyla ekle`. Abonelikler aramasında sonuç yoksa `“Ad” adıyla
+  abonelik ekle` adı taşır: ad katalogdaki bir hizmetse onun formu, değilse
+  o adla listede olmayan hizmet açılır; kendi eklenen hizmet her ekranda adının baş
   harfiyle görünür). Hatırlatma panelinde seçeneklerin altında hatırlatmanın
   günü yazar; günü geçmişe düşen seçenek listelenmez, deneme bitişi
   değişince geçmişe düşen hatırlatma en erken geçerli güne çekilir. Formda kategori sorulmaz (sunucu "Abonelikler"i

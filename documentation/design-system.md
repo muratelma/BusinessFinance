@@ -2365,9 +2365,13 @@ Kullanıcının emülatör incelemesinden (kararlar `stages/06.3-planlananlar/RE
   lisans yayından önce.
 - **Hizmet seç** (26 Kasım 2026): iki sütun kutu, logo `AppSizes.catalogLogo`
   (32), ad 16 sp, en küçük boy `AppSizes.catalogTile` (60; iki satıra inen ad
-  tam bu boya sığar, kutular eşit kalır). En altta kesik çizgili ortalı alan
-  `+ Listede olmayan hizmet` / `Adını yazarak ekleyin`, aynı köşe ve boy;
-  aramada sonuç yoksa aynı alan `+ “Ad” adıyla ekle` / `“Ad” listede yok`.
+  tam bu boya sığar, kutular eşit kalır). En altta **`AppDashedAddBox`**
+  (`core/widgets/app_dashed_add_box.dart`): kesik çizgili ortalı `+ başlık` ve
+  altında soluk açıklama, köşe ve boy hizmet kutusuyla aynı
+  (`+ Listede olmayan hizmet` / `Adını yazarak ekleyin`). Aramada sonuç yoksa
+  aynı alan aramanın hemen altında durur: Hizmet seç (`“Ad” adıyla ekle`),
+  Tekrarlayanlar (`“Ad” adıyla plan ekle`) ve Abonelikler (`“Ad” adıyla
+  abonelik ekle`); sonuçlar nerede çıkıyorsa ekleme de orada.
 - **`RecurringIdentityCard`**, **`RecurringStrip`**, **`RecurringDueTimeline`**,
   **`RecurringManageRow`**, **`RecurringRowsCard`**, **`RecurringEmptyRow`**
   (`features/planning/presentation/recurring_parts.dart`): ayrıntının kimlik
