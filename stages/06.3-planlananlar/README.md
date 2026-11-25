@@ -351,7 +351,7 @@ Kareler ve panolar `tasarim-onizleme/tekrarlayanlar-test-2026-11-25/`
   36 dp'lik alanda**; **menü boşluğu** yüzey rengiyle dolar.
 - Sunucu: planlanan tekrarlayan satır `serviceKey` taşır (panel logosu).
 
-Sıradaki: Sıklık, Bitiş ve Vade panelleri (pano 23, 24, 27 onaylandı), sonra
+Sıklık, Bitiş ve Vade panelleri uygulandı (pano 23, 24, 27; seçilen aylar Vade paneline taşındı, bitişin ön değeri yok, ayrıntı kartında hücreler eşit — kullanıcı). Sıradaki:
 hatırlatma alanı, hizmet logoları, iptal onayı, arama çubuğu ve özet kartı,
 zaman çizgisi, tutamaç boşluğu; en sonda bütün tasarımların nesnel incelemesi.
 

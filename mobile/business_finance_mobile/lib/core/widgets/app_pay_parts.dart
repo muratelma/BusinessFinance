@@ -624,21 +624,21 @@ class AppPayDayTiles extends StatelessWidget {
           const SizedBox(height: AppSpacing.compact),
           Row(
             children: [
-              _DayTile(
+              AppChoiceTile(
                 top: 'Bugün',
                 bottom: DateText.dayShortMonth(todayIso),
                 selected: value == todayIso,
                 onTap: () => onChanged(todayIso),
               ),
               const SizedBox(width: AppSpacing.small),
-              _DayTile(
+              AppChoiceTile(
                 top: 'Vade günü',
                 bottom: DateText.dayShortMonth(dueDate),
                 selected: value == dueDate,
                 onTap: () => onChanged(dueDate),
               ),
               const SizedBox(width: AppSpacing.small),
-              _DayTile(
+              AppChoiceTile(
                 top: other ? 'Seçilen gün' : null,
                 bottom: other ? DateText.dayShortMonth(value) : 'Başka gün',
                 icon: other ? null : Icons.calendar_month_outlined,
@@ -656,13 +656,18 @@ class AppPayDayTiles extends StatelessWidget {
   }
 }
 
-class _DayTile extends StatelessWidget {
-  const _DayTile({
+/// Seçim kutucuğu (ödeme günü, ilk vade, son vade): üstte küçük etiket ya da
+/// simge, altta kalın değer; seçili beyaz zemin ve koyu çerçeve, diğerleri
+/// gri zemin. Bir satırda eşit genişlikte dizilir ([Expanded]).
+class AppChoiceTile extends StatelessWidget {
+  const AppChoiceTile({
     required this.bottom,
     required this.selected,
     required this.onTap,
+    super.key,
     this.top,
     this.icon,
+    this.height = 60,
   });
 
   final String? top;
@@ -670,6 +675,7 @@ class _DayTile extends StatelessWidget {
   final IconData? icon;
   final bool selected;
   final VoidCallback onTap;
+  final double height;
 
   @override
   Widget build(BuildContext context) {
@@ -695,25 +701,28 @@ class _DayTile extends StatelessWidget {
             borderRadius: radius,
             onTap: onTap,
             child: SizedBox(
-              height: 60,
+              height: height,
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   if (icon != null)
-                    Icon(icon, size: 20, color: surfaces.ink)
+                    Icon(icon, size: 18, color: surfaces.ink)
                   else if (top != null)
                     Text(
                       top!,
                       maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.bodySmall?.copyWith(
                         fontSize: AppTextSizes.micro,
                         color: surfaces.inkMuted,
                       ),
                     ),
-                  const SizedBox(height: AppSpacing.xxSmall),
+                  if (icon != null || top != null)
+                    const SizedBox(height: AppSpacing.xxSmall),
                   Text(
                     bottom,
                     maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.titleSmall?.copyWith(
                       fontSize: AppTextSizes.compact,
                       fontWeight: FontWeight.w700,

@@ -2765,3 +2765,4 @@ kaydı `POST /api/v1/debts` ile açar, kalanın tamamını `/payments` ile kapat
 | Devam niyetli denemede ilk ödeme tek satır (`Deneme bitiyor · ilk ödeme`) | `planned_activity_test` "devam edilecek denemede ilk ödeme tek satırdır" | Flutter |
 | Raporlar sayfası yalnız raporları gösterir; Tekrarlayanlar testleri `RecurringPlansPage` üzerinden | `planning_feature_test` | Eski sayfanın Yaklaşanlar sekmesine ait üç test silindi (davranış `planned_activity_test`te) |
 | Menü: `Raporlar` girişi `/more/reports` | `more_page_test` | |
+| Plan formunda vade kutucuktan, bitiş `Belirli bir vadede bitsin` + `3. ödeme` ile; düzenlemede son vade kutucuktan | `planning_feature_test` "plan formu bitiş tarihini ve vadeyi gönderiyor", "planı vadeden itibaren düzenler ve sona erdirir" | Flutter |

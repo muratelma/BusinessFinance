@@ -2410,3 +2410,24 @@ Kullanıcının emülatör incelemesinden; panolar ve kareler
   taksidi) tutarın sonunda aynı satırda `›` taşır; okun ucu diğer tutarlarla
   aynı kenarda biter. Geçmiş ödeme satırlarının oku yönetim satırlarıyla
   aynı hizada.
+
+## Tekrar panelleri · 25 Kasım 2026
+
+`lib/features/planning/presentation/recurring_repeat_sheets.dart`; panolar
+`tasarim-onizleme/tekrarlayanlar-test-2026-11-25/23`, `24`, `27`.
+
+- **`showRecurringChoiceSheet`**: az seçenekli soru (Sıklık, aboneliğin
+  Yenilenme ve Hatırlatma'sı) seçim menüsünün satırıyla (`AppPickMenuRow`):
+  simge, ad, örnekli alt yazı; seçili gri zemin ve soldaki çubuk; dokununca
+  kapanır, düğme yok.
+- **`RecurringDueSheet`** (Vade): başlık ve tek satır soru, üstte gri zeminde
+  sonuç cümlesi (`Her ayın 25'i · ilk ödeme 25 Kasım`); gün ızgarası gri
+  takvim kutusunda; haftalıkta yedi yuvarlak gün; yıllıkta 4 × 3, seçilen
+  aylarda 6 × 2 (çoklu) ay hapları; 29–31'de `Ayın son günü · O ayı atla`
+  kutucukları; `İlk ödeme` kutucukları; düğme `Vadeyi kaydet`.
+- **`showRecurringEndSheet`** (Bitiş): `Süresiz` ve `Belirli bir vadede
+  bitsin` kartları; ikincisinde planın vadeleri (`1. ödeme` …), beşinciden
+  sonrası `Daha ileri` (ritme uyan vadeler yıl yıl ay hapı); altta sonuç
+  (`toplam N ödeme`); ön değer yok. Düzenlemede yalnız vadeler (`Son vade`).
+- **`AppChoiceTile`** (`app_pay_parts.dart`): ödeme günü, ilk vade ve son vade
+  kutucuğu; seçili beyaz zemin ve koyu çerçeve.

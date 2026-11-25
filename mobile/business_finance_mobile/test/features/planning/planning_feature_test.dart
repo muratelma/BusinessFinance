@@ -596,7 +596,10 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Bitiş'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('15 Ağustos 2026').last);
+    // Son vade paneli: açık vadeler kutucuk; ilki 15 Ağustos.
+    await tester.tap(find.text('15 Ağu').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Son vadeyi kaydet'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Değişiklikleri kaydet'));
     await tester.pumpAndSettle();
@@ -716,17 +719,19 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('5').first);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Seç'));
+    await tester.tap(find.text('Vadeyi kaydet'));
     await tester.pumpAndSettle();
 
+    // Bitiş: "Belirli bir vadede bitsin" planın vadelerini kutucuk açar;
+    // ilk kutucuk ilk ödemedir.
     await tester.ensureVisible(find.text('Bitiş'));
     await tester.tap(find.text('Bitiş'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Son vadeyi seç'));
+    await tester.tap(find.text('Belirli bir vadede bitsin'));
     await tester.pumpAndSettle();
-    // Onay düğmesi yerelleştirmeden gelir; test onu metinle değil türle
-    // buluyor ki dil ayarı değiştiğinde sessizce kırılmasın.
-    await tester.tap(find.byType(TextButton).last);
+    await tester.tap(find.text('3. ödeme'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Bitişi kaydet'));
     await tester.pumpAndSettle();
 
     await tester.ensureVisible(find.text('Planı kaydet'));

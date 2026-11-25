@@ -10,7 +10,6 @@ import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_surfaces.dart';
 import '../../../core/widgets/app_account_field.dart';
-import '../../../core/widgets/app_adaptive_sheet.dart';
 import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/app_date_field.dart';
 import '../../../core/widgets/app_page_bar.dart';
@@ -21,6 +20,7 @@ import '../data/planning_models.dart';
 import '../subscriptions/service_catalog.dart';
 import 'planning_controller.dart';
 import 'recurring_parts.dart';
+import 'recurring_repeat_sheets.dart';
 
 /// Abonelik ekleme, düzenleme ve denemeden ücretliye geçiş (24 Kasım 2026
 /// panoları, `tur-3/04b`, `05`, `06`).
@@ -680,21 +680,67 @@ class _SubscriptionFormPageState extends State<SubscriptionFormPage> {
   }
 
   Future<void> _pickReminder() async {
-    final picked = await _choose<int>(
+    final picked = await showRecurringChoiceSheet<int>(
+      context,
       title: 'Hatırlatma',
-      values: const [0, 1, 3],
+      subtitle: 'Deneme bitmeden ne zaman hatırlatılsın?',
       selected: _reminderDays,
-      labelOf: _reminderLabel,
+      options: const [
+        AppPickOption(
+          value: 0,
+          label: 'Aynı gün',
+          icon: Icons.notifications_none,
+          subtitle: 'Denemenin bittiği gün',
+        ),
+        AppPickOption(
+          value: 1,
+          label: '1 gün önce',
+          icon: Icons.notifications_none,
+          subtitle: 'Bitişten bir gün önce',
+        ),
+        AppPickOption(
+          value: 3,
+          label: '3 gün önce',
+          icon: Icons.notifications_none,
+          subtitle: 'Bitişten üç gün önce',
+        ),
+      ],
     );
     if (picked != null) setState(() => _reminderDays = picked);
   }
 
   Future<void> _pickFrequency() async {
-    final picked = await _choose<String>(
+    final picked = await showRecurringChoiceSheet<String>(
+      context,
       title: 'Yenilenme',
-      values: const ['monthly', 'yearly', 'quarterly', 'weekly'],
+      subtitle: 'Abonelik ne sıklıkla yenileniyor?',
       selected: _frequency,
-      labelOf: _renewalLabel,
+      options: const [
+        AppPickOption(
+          value: 'monthly',
+          label: 'Her ay',
+          icon: Icons.calendar_month_outlined,
+          subtitle: 'Aylık ücret',
+        ),
+        AppPickOption(
+          value: 'yearly',
+          label: 'Her yıl',
+          icon: Icons.event_outlined,
+          subtitle: 'Yıllık ücret',
+        ),
+        AppPickOption(
+          value: 'quarterly',
+          label: 'Üç ayda bir',
+          icon: Icons.date_range_outlined,
+          subtitle: 'Üç aylık ücret',
+        ),
+        AppPickOption(
+          value: 'weekly',
+          label: 'Her hafta',
+          icon: Icons.view_week_outlined,
+          subtitle: 'Haftalık ücret',
+        ),
+      ],
     );
     if (picked != null) setState(() => _frequency = picked);
   }
@@ -708,39 +754,6 @@ class _SubscriptionFormPageState extends State<SubscriptionFormPage> {
     );
     if (picked != null && mounted) setState(() => _firstPayment = picked);
   }
-
-  Future<T?> _choose<T>({
-    required String title,
-    required List<T> values,
-    required T selected,
-    required String Function(T) labelOf,
-  }) => AppAdaptiveSheet.show<T>(
-    context: context,
-    builder: (context) => SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: AppSpacing.medium),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.medium,
-              ),
-              child: Text(title, style: Theme.of(context).textTheme.titleLarge),
-            ),
-            const SizedBox(height: AppSpacing.small),
-            for (final value in values)
-              ListTile(
-                title: Text(labelOf(value)),
-                trailing: value == selected ? const Icon(Icons.check) : null,
-                onTap: () => Navigator.of(context).pop(value),
-              ),
-          ],
-        ),
-      ),
-    ),
-  );
 
   Future<void> _submit() async {
     setState(() => _error = null);

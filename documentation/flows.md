@@ -2457,3 +2457,14 @@ kareleri `tasarim-onizleme/tekrarlayanlar-uygulama-2026-11-24/`.
   açılır.
 - **Abonelik formunda kapsam** ödeme kaynağının altında açılır seçim
   alanıdır (İşletme / Şahsi, alt yazısız).
+
+## Plan formunun tekrar panelleri · 25 Kasım 2026
+
+`Sıklık` seçim menüsü satırlarıyla açılır ve dokununca kapanır. `Vade`
+sıklığa göre gün, haftanın günü ya da ay sorar; üstte seçimin sonucu yazar,
+`İlk ödeme` kutucukla seçilir. **Seçilen aylarda** ayları artık formun
+altında değil Vade panelinde seçilir. `Bitiş` `Süresiz` ya da planın
+vadelerinden biridir (`Daha ileri` ile yıllar sonrası); sıklık ya da vade
+değişince seçilen bitiş sıfırlanır. Düzenlemede `Bitiş` açık vadelerden ve
+ritmin devamından son vadeyi sordurur. Aboneliğin `Yenilenme` ve
+`Hatırlatma` seçimleri de aynı seçim panelidir.
