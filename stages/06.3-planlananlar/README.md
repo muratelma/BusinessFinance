@@ -97,7 +97,7 @@ Her satır: panoda ya da önceki kararda ne yazıyordu, ne yapıldı, neden.
 | S23 | Plan ayrıntısı · ödeme takvimi | `Ödeme takvimi ›` (17) | Yok | Ayrı iş; şimdilik gecikenler ve ilk gelecek vade | — |
 | S24 | Plan ayrıntısı · sil | — | Yalnız hiç ödemesi olmayan planda `Planı sil` | Sunucu ödemesi olan planı zaten reddediyor; çalışmayan eylem gösterilmez | — |
 | S25 | Özet kartı | Siyah kart (07) | Aynen; tutar düz metin | Para bileşeni koyu zeminde görünmüyordu | — |
-| S26 | Düzenle · ritim | Sıklık, ödeme günü, bitiş formda (10. pano) | Tür ve ritim düzenlemede yok | Ritim değişikliği bekleyenleri yeniden kuruyor ve dönemden itibaren değişiklikle birlikte yapılamıyor; ritmi değişecek plan sona erdirilip yenisi açılabilir | Ritim düzenlemesi gerekli mi? |
+| S26 | Düzenle · ritim | Sıklık, ödeme günü, bitiş formda (10. pano) | **26 Kasım 2026'dan beri uygulandı:** tür düzenlemede yok; sıklık ve vade var (abonelikte yenilenme ve sıradaki ödeme) | Ritim değişince dönemden itibaren değişiklik kalkar, ödenmemiş eski vadeler için not çıkar | Kullanıcı: evet (26 Kasım) |
 | S27 | Düzenle / Sona erdir · vade seçenekleri | Planın herhangi bir vadesi | Açık vadeler (bekleyenler ve sıradaki) | İstemci ritmi hesaplamaz; ileri bir vadeden itibaren değişiklik için o vade sıradaki olunca yapılır | — |
 | S28 | Sunucu · şema | — | Yeni tablo ya da kolon yok | D1 önceki dönemleri eski hâliyle üretir, D2 `endDate`'i kullanır | — |
 | S16 | Özet · Yaklaşanlar alt satırı | `7 günde ödenecek · N ödeme` | Satır hep var, `· N ödeme` yalnız görünmeyen ödeme varsa | Senin kararın (22 Kasım) | — |
@@ -361,7 +361,7 @@ Commitler `4a48fcd`, `dc1b7c0`, `6002427` (Daha ileri: dönem gezgini). Pano 37 
 
 ### 26 Kasım 2026 · hizmet seçimi, baş harf, hatırlatma günü
 
-Kullanıcı kararları (panolar `39`–`41`, cihaz kareleri `44`, `45`):
+Kullanıcı kararları (panolar `39`–`41`):
 
 - **Deneme kartı** şimdiki hâliyle kalır (pano 37 reddedildi); hatırlatma
   panelinde seçeneklerin alt yazısı hatırlatmanın günüdür (`1 Aralık Salı`).
@@ -375,6 +375,12 @@ Kullanıcı kararları (panolar `39`–`41`, cihaz kareleri `44`, `45`):
   başlık + açıklama (`Adını yazarak ekleyin`), köşe ve boy hizmet kutusuyla
   aynı (boy telefonda denendi: 44 dp küçük, 66 dp büyük bulundu). Aramada sonuç
   yoksa aynı alan `“Ad” adıyla ekle` / `“Ad” listede yok`.
+- **Düzenlemede ritim** (S26 kapandı): planda Sıklık ve Vade, abonelikte
+  Yenilenme ve Sıradaki ödeme (deneme değilse) ile kendi eklenen hizmetin adı
+  düzenlenir. Yeni ilk vade son ödemeden sonra ve bugünden başlar; ritim
+  değişince `Değişiklik hangi vadeden geçerli` kalkar, yeni ilk vadeden önceki
+  ödenmemiş vadeler için not çıkar. Deneme bilgisinin düzenlenmesi sunucu
+  değişikliği ister; açık kalanlarda.
 - **`Eklediklerim` grubu** önerildi, reddedildi: aynı özel hizmeti yeniden
   açmak nadir, liste kalabalıklaşır.
 - **Kendi eklenen hizmet** her ekranda adının baş harfiyle görünür (dolu zemin,
@@ -383,7 +389,7 @@ Kullanıcı kararları (panolar `39`–`41`, cihaz kareleri `44`, `45`):
 - **Aramada sonuç yoksa** Tekrarlayanlar ve Abonelikler de aynı alanı
   aramanın hemen altında gösterir (ortadaki boş görünüm kalktı). Kullanıcı
   ortaya almayı sordu; üstte kaldı: klavye alt yarıyı kapatır, sonuçlar
-  aramanın altında çıkar (kare `46`). Abonelikler'deki ekleme artık adı
+  aramanın altında çıkar. Abonelikler'deki ekleme artık adı
   taşır (önceden kataloğu boş açıyordu): katalogdaki ad o hizmetin formunu,
   diğeri listede olmayan hizmeti açar.
 

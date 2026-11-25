@@ -16,8 +16,81 @@ import 'package:business_finance_mobile/features/planning/data/planning_reposito
 import 'package:business_finance_mobile/features/planning/presentation/planning_controller.dart';
 import 'package:business_finance_mobile/features/planning/presentation/planning_page.dart';
 import 'package:business_finance_mobile/features/planning/presentation/recurring_plans_page.dart';
+import 'package:business_finance_mobile/features/planning/presentation/recurring_repeat_sheets.dart';
+import 'package:business_finance_mobile/features/planning/presentation/recurring_rhythm_edit.dart';
 
 void main() {
+  group('düzenlemede ritim', () {
+    RecurringOccurrenceItem occurrence(String date, String status) =>
+        RecurringOccurrenceItem(
+          id: 'occ-$date',
+          recurringTransactionId: 'p1',
+          categoryId: 'category',
+          amount: '125.5000',
+          currency: 'TRY',
+          kind: 'expense',
+          scheduledDate: date,
+          description: 'Kira',
+          status: status,
+        );
+    PlanningSnapshot snapshot(List<RecurringOccurrenceItem> items) =>
+        PlanningSnapshot(
+          recurringTransactions: const [],
+          occurrences: items,
+          upcomingPayments: const [],
+          report: AdvancedReport.fromJson(_reportJson),
+          accounts: const [],
+          categories: const [],
+          creditCards: const [],
+        );
+    final plan = _plan(id: 'p1', description: 'Kira');
+    final today = DateTime(2026, 9, 20);
+
+    RecurringRhythmEdit edit(List<RecurringOccurrenceItem> items) =>
+        RecurringRhythmEdit(
+          plan: plan,
+          snapshot: snapshot(items),
+          today: today,
+          openDates: const ['2026-09-15', '2026-10-15'],
+        );
+
+    test('dokunulmamış ritim değişmiş sayılmaz', () {
+      final rhythm = edit(const []);
+      expect(rhythm.original.day, 15);
+      expect(rhythm.original.firstDue, DateTime(2026, 9, 15));
+      expect(rhythm.changed('monthly', rhythm.original), isFalse);
+      expect(rhythm.changed('weekly', rhythm.original), isTrue);
+    });
+
+    test('yeni vade son ödemeden sonra ve bugünden başlar', () {
+      expect(edit(const []).earliest, today);
+      final paidAhead = edit([occurrence('2026-10-15', 'realized')]);
+      expect(paidAhead.earliest, DateTime(2026, 10, 16));
+    });
+
+    test('yeni ilk vadeden önceki ödenmemiş vadeler silinir', () {
+      final rhythm = edit([
+        occurrence('2026-08-15', 'realized'),
+        occurrence('2026-09-15', 'planned'),
+      ]);
+      final moved = DueChoice(day: 25, firstDue: DateTime(2026, 9, 25));
+      expect(rhythm.changed('monthly', moved), isTrue);
+      expect(rhythm.dropped(moved), ['2026-09-15']);
+      expect(
+        RecurringRhythmEdit.droppedNotice(rhythm.dropped(moved)),
+        'Ödenmemiş 15 Eylül vadesi silinir.',
+      );
+      expect(RecurringRhythmEdit.fields('monthly', moved, endDate: null), {
+        'frequency': 'monthly',
+        'startDate': '2026-09-25',
+        'endDate': null,
+        'monthEndBehavior': 'clamp-to-last-day',
+        'dayOfMonth': 25,
+        'months': null,
+      });
+    });
+  });
+
   testWidgets('planlama ekranı erişilebilirlik kapısını geçer', (tester) async {
     await pumpAtLargestTextScale(
       tester,

@@ -16,6 +16,7 @@ import '../../../core/widgets/app_account_field.dart';
 import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/app_dashed_add_box.dart';
 import '../../../core/widgets/app_date_field.dart';
+import '../../../core/widgets/app_inline_notice.dart';
 import '../../../core/widgets/app_page_bar.dart';
 import '../../../core/widgets/app_pick_field.dart';
 import '../../../core/widgets/app_text_action.dart';
@@ -25,6 +26,7 @@ import '../subscriptions/service_catalog.dart';
 import 'planning_controller.dart';
 import 'recurring_parts.dart';
 import 'recurring_repeat_sheets.dart';
+import 'recurring_rhythm_edit.dart';
 
 /// Abonelik ekleme, düzenleme ve denemeden ücretliye geçiş (24 Kasım 2026
 /// panoları, `tur-3/04b`, `05`, `06`).
@@ -357,7 +359,42 @@ class _SubscriptionFormPageState extends State<SubscriptionFormPage> {
   DateTime _initialFirstPayment() {
     final trialEnd = widget.toPaid?.trialEndsOn;
     if (trialEnd != null) return DateTime.parse(trialEnd);
-    return _today;
+    return _rhythm?.original.firstDue ?? _today;
+  }
+
+  /// Düzenlemede (deneme değilse) yenilenme ve sıradaki ödeme de değişir
+  /// (26 Kasım 2026); kural plan formuyla aynı (`RecurringRhythmEdit`).
+  late final RecurringRhythmEdit? _rhythm =
+      widget.editing == null || widget.editing!.isTrial
+      ? null
+      : RecurringRhythmEdit(
+          plan: widget.editing!,
+          snapshot: widget.snapshot,
+          today: _today,
+          openDates: widget.effectiveDates,
+        );
+
+  /// Kullanıcı yenilenmeye ya da sıradaki ödemeye dokundu mu. Dokunulmadıysa
+  /// ritim aynen gider (ayın 31'i gibi kısa ayda kayan gün yanlışlıkla
+  /// değişiklik sayılmaz).
+  bool _rhythmTouched = false;
+
+  DueChoice? get _editDue {
+    final rhythm = _rhythm;
+    if (rhythm == null) return null;
+    if (!_rhythmTouched) return rhythm.original;
+    final first = _firstPayment;
+    return DueChoice(
+      day: _frequency == 'weekly' ? first.weekday : first.day,
+      month: _frequency == 'yearly' ? first.month : null,
+      monthEnd: rhythm.original.monthEnd,
+      firstDue: first,
+    );
+  }
+
+  bool get _rhythmChanged {
+    final due = _editDue;
+    return due != null && _rhythm!.changed(_frequency, due);
   }
 
   @override
@@ -434,7 +471,7 @@ class _SubscriptionFormPageState extends State<SubscriptionFormPage> {
                 : service?.group.label ?? 'Listede olmayan hizmet',
             onChange: _creating ? () => _changeService(context) : null,
           ),
-          if (_creating && _custom) ...[
+          if ((_creating || _editing) && _custom) ...[
             gap(),
             TextField(
               controller: _name,
@@ -555,12 +592,12 @@ class _SubscriptionFormPageState extends State<SubscriptionFormPage> {
           ],
           // Tekrar ayarları ve kapsam tek liste grubunda: her satır kendi
           // seçicisini açar (ayrı başlık ve yüzen çipler yok).
-          if ((_creating && !_trial) || _toPaid) ...[
+          if ((_creating && !_trial) || _toPaid || _rhythm != null) ...[
             gap(AppSpacing.compact),
             RecurringRowsCard(
               indent: RecurringManageRow.dividerIndent,
               children: [
-                if ((_creating && !_trial) || _toPaid) ...[
+                if ((_creating && !_trial) || _toPaid || _rhythm != null) ...[
                   RecurringManageRow(
                     icon: Icons.event_repeat,
                     label: 'Yenilenme',
@@ -579,7 +616,17 @@ class _SubscriptionFormPageState extends State<SubscriptionFormPage> {
               ],
             ),
           ],
-          if (_editing && widget.effectiveDates.isNotEmpty) ...[
+          if (_rhythmChanged)
+            if (RecurringRhythmEdit.droppedNotice(_rhythm!.dropped(_editDue!))
+                case final notice?)
+              AppInlineNotice(
+                message: notice,
+                icon: Icons.event_busy_outlined,
+                margin: const EdgeInsets.only(top: AppSpacing.small),
+              ),
+          if (_editing &&
+              !_rhythmChanged &&
+              widget.effectiveDates.isNotEmpty) ...[
             gap(AppSpacing.compact),
             AppPickField<String>(
               label: 'Değişiklik hangi vadeden geçerli',
@@ -779,17 +826,30 @@ class _SubscriptionFormPageState extends State<SubscriptionFormPage> {
         ),
       ],
     );
-    if (picked != null) setState(() => _frequency = picked);
+    if (picked != null) {
+      setState(() {
+        _frequency = picked;
+        _rhythmTouched = true;
+      });
+    }
   }
 
   Future<void> _pickFirstPayment() async {
+    // Düzenlemede yeni ritim son ödemeden sonra ve bugünden başlar.
+    final earliest =
+        _rhythm?.earliest ?? _today.subtract(const Duration(days: 365));
     final picked = await showDatePicker(
       context: context,
-      initialDate: _firstPayment,
-      firstDate: _today.subtract(const Duration(days: 365)),
+      initialDate: _firstPayment.isBefore(earliest) ? earliest : _firstPayment,
+      firstDate: earliest,
       lastDate: _today.add(const Duration(days: 366)),
     );
-    if (picked != null && mounted) setState(() => _firstPayment = picked);
+    if (picked != null && mounted) {
+      setState(() {
+        _firstPayment = picked;
+        _rhythmTouched = true;
+      });
+    }
   }
 
   Future<void> _submit() async {
@@ -801,7 +861,7 @@ class _SubscriptionFormPageState extends State<SubscriptionFormPage> {
       return;
     }
     final name = (_custom ? _name.text : widget.serviceName).trim();
-    if (_creating && _custom && name.isEmpty) {
+    if (!_toPaid && _custom && name.isEmpty) {
       setState(() => _error = 'Hizmetin adını yazın.');
       return;
     }
@@ -831,18 +891,26 @@ class _SubscriptionFormPageState extends State<SubscriptionFormPage> {
           'categoryId': plan.categoryId,
           'scope': showScope ? scope.apiValue : plan.scope,
           'amount': amount,
-          'frequency': _toPaid ? _frequency : plan.frequency,
-          'startDate': first == null
-              ? plan.startDate
-              : AppDateField.format(first),
-          'endDate': plan.endDate,
-          'monthEndBehavior': plan.monthEndBehavior,
-          'dayOfMonth': first == null
-              ? plan.dayOfMonth
-              : (_frequency == 'weekly' ? null : first.day),
-          'months': plan.months,
-          'description': plan.description,
-          if (_editing && moneyChanged)
+          if (_rhythmChanged)
+            ...RecurringRhythmEdit.fields(
+              _frequency,
+              _editDue!,
+              endDate: _rhythm!.keptEnd(_editDue!),
+            )
+          else ...{
+            'frequency': _toPaid ? _frequency : plan.frequency,
+            'startDate': first == null
+                ? plan.startDate
+                : AppDateField.format(first),
+            'endDate': plan.endDate,
+            'monthEndBehavior': plan.monthEndBehavior,
+            'dayOfMonth': first == null
+                ? plan.dayOfMonth
+                : (_frequency == 'weekly' ? null : first.day),
+            'months': plan.months,
+          },
+          'description': _editing && _custom ? name : plan.description,
+          if (_editing && moneyChanged && !_rhythmChanged)
             'effectiveFrom':
                 _effectiveFrom ?? widget.effectiveDates.firstOrNull,
           if (_toPaid) 'resolveTrial': true,

@@ -2264,6 +2264,17 @@ geçmiş ödemeler aynı kalır; yalnız ad değişirse vade sorulmaz. Yönetimd
 (`15 Kasım vadesindeki ₺1.200,00 ödeme beklemeye devam edecek. 15 Aralık ve
 sonrasında yeni vade oluşmayacak.`); hizmetteki aboneliği iptal etmez.
 
+**26 Kasım 2026 · ritim düzenlemede.** Planın formunda `Sıklık` ve `Vade`,
+aboneliğin formunda (deneme değilse) `Yenilenme` ve `Sıradaki ödeme`
+düzenlemede de açıktır; kendi eklenen hizmetin adı da düzenlenir. Yeni ilk
+vade bugünden ve son ödenen vadenin ertesi gününden önce olamaz. Ritim
+değişince `Değişiklik hangi vadeden geçerli` kalkar (sunucu ikisini birlikte
+kabul etmez), yeni ilk vadeden önceki ödenmemiş vadeler için not çıkar
+(`Ödenmemiş 5 Kasım vadesi silinir.`) ve bitiş yeni ritmin vadelerinden
+seçilir. Sunucu bekleyen vadeleri silip planı yeni ilk vadeden yeniden kurar.
+Deneme bilgisini (bitiş, hatırlatma, niyet) düzenlemek sunucu değişikliği
+ister; henüz yok.
+
 ## Borç ve alacak listesi · 23 Kasım 2026 (Faz 5)
 
 `Diğer` → `Borç ve alacak` (`/more/debt-book`) yeni listeyi açar (ADR 0022).

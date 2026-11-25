@@ -1,5 +1,12 @@
 # Test Kapsam Haritası
 
+### Düzenlemede ritim · 26 Kasım 2026
+
+- `planning_feature_test.dart` (`düzenlemede ritim`): dokunulmamış ritim
+  değişmiş sayılmaz; yeni ilk vade bugünden ve son ödemenin ertesinden önce
+  olamaz; yeni ilk vadeden önceki ödenmemiş vadeler sayılır ve not yazılır;
+  gönderilen ritim alanları.
+
 ### Kendi eklenen hizmetin işareti · 26 Kasım 2026
 
 - `service_mark_test.dart`: baş harf Türkçe büyük harfle (`iCloud+` → `İ`);

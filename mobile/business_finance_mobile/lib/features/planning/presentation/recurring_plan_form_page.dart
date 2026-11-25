@@ -12,6 +12,7 @@ import '../../../core/widgets/app_account_field.dart';
 import '../../../core/widgets/app_adaptive_sheet.dart';
 import '../../../core/widgets/app_category_field.dart';
 import '../../../core/widgets/app_date_field.dart';
+import '../../../core/widgets/app_inline_notice.dart';
 import '../../../core/widgets/app_page_bar.dart';
 import '../../../core/widgets/app_pick_field.dart';
 import '../../../core/widgets/app_segment_rail.dart';
@@ -22,6 +23,7 @@ import '../data/planning_models.dart';
 import 'planning_controller.dart';
 import 'recurring_parts.dart';
 import 'recurring_repeat_sheets.dart';
+import 'recurring_rhythm_edit.dart';
 
 /// Tekrarlayan planın tam sayfa formu (24 Kasım 2026 panoları, `tur-3/04a`
 /// ve `05`): Gider ekle'nin düzeni. Asıl girdiler (ad, tutar, kaynak,
@@ -29,9 +31,10 @@ import 'recurring_repeat_sheets.dart';
 /// `Vade`, `Bitiş`). Vade günü ve ilk vade tek panelde seçilir ve
 /// birbiriyle çelişemez.
 ///
-/// Düzenlemede tür ve ritim değişmez (ritim değişikliği dönemden itibaren
-/// değişiklikle birlikte yapılamaz; ritmi değişecek plan sona erdirilip
-/// yenisi açılır). Bitiş tarihi açık vadelerden seçilir ve planı o vadeden
+/// Düzenlemede tür değişmez. Sıklık ve vade değişebilir (26 Kasım 2026,
+/// `RecurringRhythmEdit`): ritim değişince `Değişiklik hangi vadeden geçerli`
+/// kalkar, yeni ilk vadeden önceki ödenmemiş vadelerin silineceği söylenir.
+/// Ritim aynıysa bitiş tarihi açık vadelerden seçilir ve planı o vadeden
 /// sonra bitirir.
 Future<void> openRecurringPlanForm(
   BuildContext context, {
@@ -112,11 +115,28 @@ class _RecurringPlanFormPageState extends State<RecurringPlanFormPage> {
 
   bool get _editing => widget.editing != null;
 
+  /// Düzenlemede planın bugünkü ritmi ve değişikliğin sonucu.
+  RecurringRhythmEdit? _rhythm;
+
+  bool get _rhythmChanged => _rhythm?.changed(_frequency, _due) ?? false;
+
+  /// Yeni vadenin en erkeni: düzenlemede son ödemeden sonrası.
+  DateTime get _earliest => _rhythm?.earliest ?? _today;
+
   @override
   void initState() {
     super.initState();
     final plan = widget.editing;
     if (plan == null) return;
+    final rhythm = RecurringRhythmEdit(
+      plan: plan,
+      snapshot: widget.snapshot,
+      today: _today,
+      openDates: widget.effectiveDates,
+    );
+    _rhythm = rhythm;
+    _frequency = plan.frequency;
+    _due = rhythm.original;
     _kind = plan.kind == 'income' ? 'income' : 'expense';
     _accountId = plan.accountId;
     _creditCardId = plan.creditCardId;
@@ -231,20 +251,18 @@ class _RecurringPlanFormPageState extends State<RecurringPlanFormPage> {
             RecurringRowsCard(
               indent: RecurringManageRow.dividerIndent,
               children: [
-                if (!_editing) ...[
-                  RecurringManageRow(
-                    icon: Icons.event_repeat,
-                    label: 'Sıklık',
-                    value: frequencyLabel(_frequency),
-                    onTap: _pickFrequency,
-                  ),
-                  RecurringManageRow(
-                    icon: Icons.event_outlined,
-                    label: 'Vade',
-                    value: _due.summary(_frequency),
-                    onTap: _pickDue,
-                  ),
-                ],
+                RecurringManageRow(
+                  icon: Icons.event_repeat,
+                  label: 'Sıklık',
+                  value: frequencyLabel(_frequency),
+                  onTap: _pickFrequency,
+                ),
+                RecurringManageRow(
+                  icon: Icons.event_outlined,
+                  label: 'Vade',
+                  value: _due.summary(_frequency),
+                  onTap: _pickDue,
+                ),
                 RecurringManageRow(
                   icon: Icons.flag_outlined,
                   label: 'Bitiş',
@@ -253,7 +271,17 @@ class _RecurringPlanFormPageState extends State<RecurringPlanFormPage> {
                 ),
               ],
             ),
-            if (_editing && widget.effectiveDates.isNotEmpty) ...[
+            if (_rhythmChanged)
+              if (RecurringRhythmEdit.droppedNotice(_rhythm!.dropped(_due))
+                  case final notice?)
+                AppInlineNotice(
+                  message: notice,
+                  icon: Icons.event_busy_outlined,
+                  margin: const EdgeInsets.only(top: AppSpacing.small),
+                ),
+            if (_editing &&
+                !_rhythmChanged &&
+                widget.effectiveDates.isNotEmpty) ...[
               const SizedBox(height: AppGaps.section),
               AppPickField<String>(
                 label: 'Değişiklik hangi vadeden geçerli',
@@ -352,7 +380,7 @@ class _RecurringPlanFormPageState extends State<RecurringPlanFormPage> {
   }
 
   String _endValue(RecurringTransactionItem? plan) {
-    if (_editing) {
+    if (_editing && !_rhythmChanged) {
       final last = _lastDue ?? plan?.endDate;
       return last == null ? 'Süresiz' : DateText.dayMonthYear(last);
     }
@@ -370,9 +398,11 @@ class _RecurringPlanFormPageState extends State<RecurringPlanFormPage> {
     if (picked == null || !mounted || picked == _frequency) return;
     setState(() {
       _frequency = picked;
-      _due = DueChoice.initial(picked, _today, from: _due);
-      // Ritim değişince seçilen bitiş artık bir vade olmayabilir.
-      _endDate = null;
+      _due = DueChoice.initial(picked, _earliest, from: _due);
+      // Ritim değişince seçilen bitiş artık bir vade olmayabilir; düzenlemede
+      // planın bitişi yeni ilk vadeden sonraysa kalır.
+      _endDate = _rhythm?.keptEnd(_due);
+      _lastDue = null;
     });
   }
 
@@ -382,20 +412,21 @@ class _RecurringPlanFormPageState extends State<RecurringPlanFormPage> {
       builder: (context) => RecurringDueSheet(
         frequency: _frequency,
         initial: _due,
-        today: _today,
+        today: _earliest,
       ),
     );
     if (picked == null || !mounted) return;
     setState(() {
       _due = picked;
-      _endDate = null;
+      _endDate = _rhythm?.keptEnd(_due);
+      _lastDue = null;
     });
   }
 
   /// Bitiş: yeni planda süresiz ya da planın vadelerinden biri; düzenlemede
   /// açık vadelerden ve sonrasından son vade (pano 23, 27).
   Future<void> _pickEnd() async {
-    if (_editing) {
+    if (_editing && !_rhythmChanged) {
       final dates = _editDates();
       if (dates.isEmpty) return;
       final picked = await showRecurringEndSheet(
@@ -526,7 +557,7 @@ class _RecurringPlanFormPageState extends State<RecurringPlanFormPage> {
   Future<void> _submit() async {
     setState(() => _error = null);
     if (!_formKey.currentState!.validate()) return;
-    if (!_editing &&
+    if ((!_editing || _rhythmChanged) &&
         _frequency == 'selected-months' &&
         (_months.isEmpty || !_months.contains(_due.firstDue.month))) {
       setState(() => _error = 'İlk vade seçilen aylardan birinde olmalı.');
@@ -553,21 +584,26 @@ class _RecurringPlanFormPageState extends State<RecurringPlanFormPage> {
           'categoryId': _categoryId,
           'scope': showScope ? scope?.apiValue : plan.scope,
           'amount': amount,
-          // Ritim aynen geri gider; değişirse sunucu dönemden itibaren
-          // değişikliği reddeder.
-          'frequency': plan.frequency,
-          'startDate': plan.startDate,
-          'endDate': plan.endDate,
-          'monthEndBehavior': plan.monthEndBehavior,
-          'dayOfMonth': plan.dayOfMonth,
-          'months': plan.months,
+          // Ritim değişmediyse aynen geri gider. Değiştiyse sunucu bekleyen
+          // vadeleri yeniden kurar; dönemden itibaren değişiklik ve ayrı
+          // bitirme gönderilmez (bitiş ritimle birlikte gider).
+          if (_rhythmChanged)
+            ...RecurringRhythmEdit.fields(_frequency, _due, endDate: _endDate)
+          else ...{
+            'frequency': plan.frequency,
+            'startDate': plan.startDate,
+            'endDate': plan.endDate,
+            'monthEndBehavior': plan.monthEndBehavior,
+            'dayOfMonth': plan.dayOfMonth,
+            'months': plan.months,
+          },
           'description': name.isEmpty ? null : name,
-          if (moneyChanged)
+          if (moneyChanged && !_rhythmChanged)
             'effectiveFrom':
                 _effectiveFrom ?? widget.effectiveDates.firstOrNull,
         });
         if (!updated) return;
-        if (_lastDue != null && _lastDue != plan.endDate) {
+        if (!_rhythmChanged && _lastDue != null && _lastDue != plan.endDate) {
           final ended = await widget.controller.endRecurring(
             plan.id,
             _lastDue!,
