@@ -56,7 +56,13 @@ public sealed record PlannedActivityResponse(
     /// <summary>Plan bir vergiyse türü (<c>social-security-premium</c> …); değilse <c>null</c>.</summary>
     string? TaxKind,
     bool PostsToCard = false,
-    bool IsMixedStatement = false);
+    bool IsMixedStatement = false,
+
+    // Deneme bitişi satırı (`subscription-trial-end`): hizmet, niyet
+    // (`continue` / `cancel`) ve hatırlatma günü. Diğer türlerde boş.
+    string? ServiceKey = null,
+    string? TrialIntent = null,
+    int? TrialReminderDays = null);
 
 /// <summary>
 /// No single total is reported: adding planned income, expenses, statements and neutral

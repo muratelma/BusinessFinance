@@ -105,6 +105,7 @@ internal sealed class EfRecurringTransactionRepository(BusinessFinanceDbContext 
         return await dbContext.RecurringTransactions
             .Where(recurring => recurring.UserId == userId &&
                                 recurring.IsActive &&
+                                recurring.TrialIntent != SubscriptionTrialIntent.Cancel &&
                                 recurring.NextOccurrenceDate != null &&
                                 recurring.NextOccurrenceDate <= throughDate)
             .OrderBy(recurring => recurring.NextOccurrenceDate)
@@ -185,6 +186,26 @@ internal sealed class EfRecurringTransactionRepository(BusinessFinanceDbContext 
         dbContext.RecurringTransactions.Remove(schedule);
         await dbContext.SaveChangesAsync(cancellationToken);
         return RecurringDeletionResult.Deleted;
+    }
+
+    public async Task<bool> DetachRetiredOccurrenceAsync(
+        Guid userId,
+        Guid? transactionId,
+        Guid? chargeId,
+        CancellationToken cancellationToken)
+    {
+        // Silinmiş planın planlarına süzgeç yüzünden bakılamaz; kalem doğrudan,
+        // planı süzgeç kaldırılarak okunur.
+        var occurrence = await dbContext.RecurringTransactionOccurrences
+            .Where(item => item.UserId == userId &&
+                           ((transactionId != null && item.BudgetTransactionId == transactionId) ||
+                            (chargeId != null && item.CreditCardChargeId == chargeId)))
+            .Where(item => dbContext.RecurringTransactions.IgnoreQueryFilters().Any(plan =>
+                plan.Id == item.RecurringTransactionId && plan.DeletedAtUtc != null))
+            .SingleOrDefaultAsync(cancellationToken);
+        if (occurrence is null) return false;
+        dbContext.RecurringTransactionOccurrences.Remove(occurrence);
+        return true;
     }
 
     public Task<bool> IsSchedulePausedAsync(

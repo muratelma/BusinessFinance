@@ -41,6 +41,7 @@ import '../../debt_book/data/debt_book_repository.dart';
 import '../../debt_book/presentation/counterparty_page.dart';
 import '../../debt_book/presentation/debt_record_page.dart';
 import '../../planning/presentation/realize_day_sheet.dart';
+import '../../planning/presentation/recurring_parts.dart';
 import '../../planning/presentation/recurring_pay_sheet.dart';
 import '../../taxes/data/tax_repository.dart';
 import '../../taxes/presentation/tax_controller.dart';
@@ -343,6 +344,13 @@ class _PlannedActivityPageViewState extends State<PlannedActivityPageView> {
   /// Satırın eylemini yürütür. Satırın tamamı ve kısa eylem aynı hedefi
   /// açar; tek dokunuş mali kaydı onaylamaz.
   Future<void> _act(PlannedActivity activity) async {
+    // Deneme bitişi bir ödeme değildir: satır aboneliğin ayrıntısını açar;
+    // sonucu ("Abonelik devam ediyor mu?") orada sorulur.
+    if (activity.isTrialEnd) {
+      final planId = activity.recurringTransactionId;
+      if (planId != null) await context.push('$recurringLocation/$planId');
+      return;
+    }
     // Vergi kalemi tutar, gün ve hesap/kart ister; onları vergi ekranının
     // "Ödedim" paneli sorar (ADR 0018 T4).
     if (activity.isTax) {
@@ -1236,7 +1244,9 @@ class _PlannedRow extends StatelessWidget {
         ? 'Yarın'
         : null;
     final kind = days != null && days < 0 ? _shortKind(a) : _kindLabel(a);
-    final amount = a.amount == null
+    final amount = a.isTrialEnd
+        ? const RecurringTrialTag()
+        : a.amount == null
         ? Text(
             'Tutar bekliyor',
             style: theme.textTheme.titleSmall?.copyWith(
@@ -1258,9 +1268,10 @@ class _PlannedRow extends StatelessWidget {
       label: [
         DateText.dayMonth(a.dueDate),
         a.displayTitle,
-        a.amount == null
-            ? AppUnknownAmount.text
-            : MoneyText.format(a.amount!, a.currency),
+        if (!a.isTrialEnd)
+          a.amount == null
+              ? AppUnknownAmount.text
+              : MoneyText.format(a.amount!, a.currency),
         ?lead,
         kind,
         ?action,
@@ -1401,6 +1412,7 @@ class _PlannedRow extends StatelessWidget {
     PlannedKind.recurringOccurrence => 'Tekrarlayan ödeme',
     PlannedKind.cardStatement =>
       a.isMixedStatement ? 'Kart ekstresi · Karma' : 'Kart ekstresi',
+    PlannedKind.trialEnd => 'Ücretsiz deneme bitiyor',
     _ => a.plannedKind.label,
   };
 
@@ -1420,6 +1432,7 @@ class _PlannedRow extends StatelessWidget {
     PlannedKind.counterpartyReceivable ||
     PlannedKind.receivableInstallment ||
     PlannedKind.receivableObligation => 'Alacak',
+    PlannedKind.trialEnd => 'Deneme',
   };
 
   /// Kısa eylem: olayı onaylayan fiil (kullanıcı, 24 Kasım 2026). Uygulama
@@ -1432,6 +1445,7 @@ class _PlannedRow extends StatelessWidget {
     PlannedKind.cardStatement => 'Ekstreyi öde',
     PlannedKind.cardInstallment =>
       a.isRealizableNow && !a.needsAttention ? 'Karta yansıt' : null,
+    PlannedKind.trialEnd => null,
     PlannedKind.recurringOccurrence
         when !a.isTax && a.effect == ActivityEffect.income =>
       'Tahsil ettim',

@@ -18,7 +18,14 @@ public enum PlannedActivityKind
     /// (<see cref="PlannedActivityQuery.IncludeCounterpartyDues"/>).
     /// </summary>
     CounterpartyPayableDue = 8,
-    CounterpartyReceivableDue = 9
+    CounterpartyReceivableDue = 9,
+
+    /// <summary>
+    /// Aboneliğin ücretsiz denemesinin son günü. Para hareketi değildir:
+    /// tutarı yoktur, hiçbir toplama ve sayaca girmez. Yalnız istemci açıkça
+    /// isterse döner (<see cref="PlannedActivityQuery.IncludeTrialEnds"/>).
+    /// </summary>
+    SubscriptionTrialEnd = 10
 }
 
 public enum PlannedActivityTiming
@@ -62,7 +69,10 @@ public enum PlannedActivityAction
 
     /// <summary>Kişiye ödeme / kişiden tahsilat; hedef kişinin kimliğidir.</summary>
     PayCounterparty = 7,
-    CollectCounterparty = 8
+    CollectCounterparty = 8,
+
+    /// <summary>Denemenin sonucuna bakılır; hedef aboneliğin planıdır.</summary>
+    ReviewTrial = 9
 }
 
 /// <summary>
@@ -132,7 +142,12 @@ public sealed record PlannedActivityDto(
     /// <summary>Plan bir vergiyse türü (ADR 0018 T2); değilse boş.</summary>
     TaxKind? TaxKind = null,
     bool PostsToCard = false,
-    bool IsMixedStatement = false);
+    bool IsMixedStatement = false,
+
+    /// <summary>Deneme bitişi satırında abonelik bilgisi; diğer türlerde boş.</summary>
+    string? ServiceKey = null,
+    SubscriptionTrialIntent? TrialIntent = null,
+    int? TrialReminderDays = null);
 
 public sealed record PlannedActivityQuery(
     DateOnly AsOfDate,
@@ -152,7 +167,11 @@ public sealed record PlannedActivityQuery(
     DateOnly? To = null,
 
     // Aralıkta tür seçimi; liste ve dönem özeti aynı seçimden kurulur.
-    PlannedTypeFilter? Type = null);
+    PlannedTypeFilter? Type = null,
+
+    // Abonelik denemelerinin bitiş günleri (tutarsız satır). Eski istemci yeni
+    // türü tanımadığı için yalnız istenirse döner.
+    bool IncludeTrialEnds = false);
 
 /// Planlananlar'ın tür seçimi. Kişiye ödeme ve tahsilat yönüne göre borç ve
 /// alacak taksitleriyle birliktedir; vergi tekrarlayandan ayrıdır.
@@ -263,6 +282,18 @@ public interface IPlannedActivityRepository
         CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<PlannedActivityDto>>([]);
 
+    /// <summary>
+    /// Sürmekte olan abonelik denemelerinin bitiş günleri, bugünden ufka kadar.
+    /// Geçmiş bitiş satır üretmez: sonucunu abonelik ayrıntısı sorar.
+    /// </summary>
+    Task<IReadOnlyList<PlannedActivityDto>> ListTrialEndsAsync(
+        Guid userId,
+        DateOnly asOfDate,
+        DateOnly horizonDate,
+        TransactionScope? scope,
+        CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<PlannedActivityDto>>([]);
+
     Task<IReadOnlyList<PlannedActivityDto>> ListForRecurringPlanAsync(
         Guid userId,
         Guid recurringTransactionId,
@@ -288,7 +319,8 @@ public static class PlannedActivityRules
     public static bool IsOutgoingOrCardPosting(PlannedActivityDto item)
     {
         ArgumentNullException.ThrowIfNull(item);
-        return item.ActionKind != PlannedActivityAction.CollectDebt &&
+        return IsMoneyMovement(item) &&
+               item.ActionKind != PlannedActivityAction.CollectDebt &&
                item.ActionKind != PlannedActivityAction.CollectObligation &&
                item.ActionKind != PlannedActivityAction.CollectCounterparty &&
                item.Effect != FinancialActivityEffect.Income;
@@ -298,7 +330,13 @@ public static class PlannedActivityRules
     /// Kullanıcıya gelecek para: tekrarlayan gelir, tahsilat, alacak taksidi.
     /// </summary>
     public static bool IsExpectedIncome(PlannedActivityDto item) =>
-        !IsOutgoingOrCardPosting(item);
+        IsMoneyMovement(item) && !IsOutgoingOrCardPosting(item);
+
+    /// <summary>
+    /// Deneme bitişi bir tarihtir, para hareketi değildir; hiçbir toplama girmez.
+    /// </summary>
+    public static bool IsMoneyMovement(PlannedActivityDto item) =>
+        item.PlannedKind != PlannedActivityKind.SubscriptionTrialEnd;
 
     /// <summary>
     /// Karta yansıyacak harcama: kart taksidi ya da kart kaynaklı tekrarlayan
@@ -313,7 +351,8 @@ public static class PlannedActivityRules
         return type switch
         {
             PlannedTypeFilter.Recurring =>
-                item.PlannedKind == PlannedActivityKind.RecurringOccurrence && item.TaxKind is null,
+                (item.PlannedKind == PlannedActivityKind.RecurringOccurrence && item.TaxKind is null) ||
+                item.PlannedKind == PlannedActivityKind.SubscriptionTrialEnd,
             PlannedTypeFilter.Statement => item.PlannedKind == PlannedActivityKind.CardStatement,
             PlannedTypeFilter.Installment => item.PlannedKind == PlannedActivityKind.CardInstallment,
             PlannedTypeFilter.Payable => item.PlannedKind is PlannedActivityKind.DebtInstallment

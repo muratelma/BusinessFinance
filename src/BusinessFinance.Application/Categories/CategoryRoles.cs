@@ -10,6 +10,7 @@ public static class CategoryRoles
         CategoryRole.InterestIncome => "interest-income",
         CategoryRole.CashDifference => "cash-difference",
         CategoryRole.BankFee => "bank-fee",
+        CategoryRole.Subscriptions => "subscriptions",
         _ => null
     };
 
@@ -19,6 +20,7 @@ public static class CategoryRoles
         CategoryRole.InterestIncome => ("Faiz geliri", CategoryType.Income),
         CategoryRole.CashDifference => ("Kasa farkı", CategoryType.Expense),
         CategoryRole.BankFee => ("Banka masrafı", CategoryType.Expense),
+        CategoryRole.Subscriptions => ("Abonelikler", CategoryType.Expense),
         _ => throw new ArgumentOutOfRangeException(nameof(role))
     };
 
@@ -30,6 +32,7 @@ public static class CategoryRoles
             ("faizgeliri", CategoryType.Income) => CategoryRole.InterestIncome,
             ("kasafarki", CategoryType.Expense) => CategoryRole.CashDifference,
             ("bankaveposkomisyonu" or "bankamasrafi", CategoryType.Expense) => CategoryRole.BankFee,
+            ("abonelikler", CategoryType.Expense) => CategoryRole.Subscriptions,
             _ => null
         };
 

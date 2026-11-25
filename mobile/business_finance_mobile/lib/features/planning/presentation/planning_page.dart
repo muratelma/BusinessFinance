@@ -1,31 +1,20 @@
-import '../../../core/formatters/money_math.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:provider/provider.dart';
 
-import '../../../core/widgets/app_pick_field.dart';
 import '../../../core/formatters/date_text.dart';
 import '../../../core/formatters/money_text.dart';
-import '../../../core/models/transaction_scope.dart';
 import '../../../core/presentation/financial_data_changes.dart';
-import '../../../core/presentation/scope_controller.dart';
 import '../../../core/routing/app_locations.dart';
 import '../../../core/theme/app_finance_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/app_card.dart';
-import '../../../core/widgets/app_date_field.dart';
-import '../../../core/widgets/app_category_field.dart';
 import '../../../core/widgets/app_no_results_view.dart';
 import '../../../core/widgets/app_page_bar.dart';
-import '../../categories/presentation/category_create_page.dart';
-import '../../categories/presentation/recent_categories.dart';
 import '../../../core/widgets/app_list_row.dart';
 import '../../../core/widgets/app_money_text.dart';
 import '../../../core/widgets/app_section_header.dart';
-import '../../../core/widgets/app_form_sheet.dart';
-import '../../../core/widgets/app_month_chips.dart';
 import '../../../core/widgets/app_responsive_grid.dart';
 import '../../../core/widgets/app_row_action.dart';
 import '../../../core/widgets/app_state_views.dart';
@@ -36,8 +25,7 @@ import '../data/planning_repository.dart';
 import 'planning_controller.dart';
 import 'recurring_plans_page.dart';
 import 'recurring_pay_sheet.dart';
-import '../../../core/widgets/app_account_field.dart';
-import '../../../features/accounts/presentation/account_directory.dart';
+import 'recurring_plan_form_page.dart';
 
 class PlanningPage extends StatefulWidget {
   const PlanningPage({
@@ -507,39 +495,34 @@ class _PlanningPageState extends State<PlanningPage> {
   }
 }
 
-/// Planı düzenleme formu (D1): alanlar plandan dolu, tür ve ritim gizli;
-/// tutar, kaynak ya da kategori değişirse [effectiveDates]'ten seçilen
-/// vadeden itibaren uygulanır.
+/// Planı düzenleme formu (D1): tam sayfa; tür ve ritim değişmez, tutar,
+/// kaynak ya da kategori [effectiveDates]'ten seçilen vadeden itibaren.
 Future<void> showRecurringPlanEditForm(
   BuildContext context, {
   required PlanningSnapshot snapshot,
   required PlanningController controller,
   required RecurringTransactionItem plan,
   required List<String> effectiveDates,
-}) => AppFormSheet.show<bool>(
-  context: context,
-  builder: (context) => _RecurringForm(
-    snapshot: snapshot,
-    editing: plan,
-    effectiveDates: effectiveDates,
-    onSubmit: (input) => controller.updateRecurring(plan.id, input),
-  ),
+}) => openRecurringPlanForm(
+  context,
+  controller: controller,
+  snapshot: snapshot,
+  editing: plan,
+  effectiveDates: effectiveDates,
 );
 
-/// Yeni tekrarlayan planın formu; Tekrarlayanlar ve Planlama ortak.
-/// [initialName] sonuçsuz aramadan gelir ve yalnız adı doldurur.
+/// Yeni tekrarlayan planın tam sayfa formu; Tekrarlayanlar ve Planlama
+/// ortak. [initialName] sonuçsuz aramadan gelir ve yalnız adı doldurur.
 Future<void> showRecurringPlanForm(
   BuildContext context, {
   required PlanningSnapshot snapshot,
   required PlanningController controller,
   String? initialName,
-}) => AppFormSheet.show<bool>(
-  context: context,
-  builder: (context) => _RecurringForm(
-    snapshot: snapshot,
-    onSubmit: controller.createRecurring,
-    initialName: initialName,
-  ),
+}) => openRecurringPlanForm(
+  context,
+  controller: controller,
+  snapshot: snapshot,
+  initialName: initialName,
 );
 
 class _SummaryGrid extends StatelessWidget {
@@ -826,527 +809,6 @@ class _EmptyNote extends StatelessWidget {
     padding: const EdgeInsets.symmetric(vertical: AppSpacing.small),
     child: Text(message, style: Theme.of(context).textTheme.bodySmall),
   );
-}
-
-class _RecurringForm extends StatefulWidget {
-  const _RecurringForm({
-    required this.snapshot,
-    required this.onSubmit,
-    this.initialName,
-    this.editing,
-    this.effectiveDates = const [],
-  });
-  final PlanningSnapshot snapshot;
-  final String? initialName;
-
-  /// Düzenlenen plan; boşsa yeni plan. Düzenlemede tür ve ritim değişmez
-  /// (ritim değişikliği dönemden itibaren değişiklikle birlikte yapılamaz).
-  final RecurringTransactionItem? editing;
-
-  /// `Hangi vadeden itibaren?` seçenekleri: planın açık vadeleri.
-  final List<String> effectiveDates;
-  final Future<bool> Function(Map<String, Object?>) onSubmit;
-
-  @override
-  State<_RecurringForm> createState() => _RecurringFormState();
-}
-
-class _RecurringFormState extends State<_RecurringForm> {
-  final formKey = GlobalKey<FormState>();
-  final amount = TextEditingController();
-  final occurrenceLimit = TextEditingController();
-  late final description = TextEditingController(text: widget.initialName);
-  String? accountId;
-  String? creditCardId;
-  String? categoryId;
-  late List<PlanningChoice> accounts = widget.snapshot.accounts;
-  late List<PlanningChoice> categories = widget.snapshot.categories;
-
-  /// İki kapsama açık kategorinin menüde seçilen kapsamı. Plan kapsamını
-  /// kurulurken alır ve ürettiği her kayda taşır (ADR 0020 Y4).
-  TransactionScope? categoryScope;
-  String kind = 'expense';
-  String frequency = 'monthly';
-  String monthEndBehavior = 'clamp-to-last-day';
-  DateTime startDate = DateTime.now();
-
-  /// "Seçilen aylarda" ritminin ayları (1–12); başlangıç ayıyla açılır.
-  late Set<int> months = {DateTime.now().month};
-  bool monthsInvalid = false;
-
-  /// `yyyy-MM-dd` veya null. Bitiş tarihi ile tekrar sınırı **birlikte**
-  /// verilebilir; sunucu önce dolanı uygular.
-  String? endDate;
-
-  /// Düzenlemede değişikliğin ilk etkilediği vade.
-  String? effectiveFrom;
-
-  bool get _editing => widget.editing != null;
-
-  @override
-  void initState() {
-    super.initState();
-    final plan = widget.editing;
-    if (plan == null) return;
-    accountId = plan.accountId;
-    creditCardId = plan.creditCardId;
-    categoryId = plan.categoryId;
-    categoryScope = plan.scope == null
-        ? null
-        : TransactionScope.values
-              .where((value) => value.apiValue == plan.scope)
-              .firstOrNull;
-    kind = plan.kind;
-    // Tutar alanları binlik ayırır (`1.200`); başlangıç değeri de öyle.
-    amount.text = MoneyText.field(plan.amount);
-    description.text = plan.description ?? '';
-    effectiveFrom = widget.effectiveDates.firstOrNull;
-  }
-
-  @override
-  void dispose() {
-    amount.dispose();
-    occurrenceLimit.dispose();
-    description.dispose();
-    super.dispose();
-  }
-
-  @override
-  // Teslimle kurulan panel: 16 dp yan boşluk, metin harf aralıksız.
-  Widget build(BuildContext context) => Form(
-    key: formKey,
-    child: AppFormSheet<bool>(
-      title: _editing ? 'Planı düzenle' : 'Tekrarlayan plan ekle',
-      description: _editing
-          ? 'Tutar, kaynak ve kategori seçtiğiniz vadeden itibaren değişir; '
-                'önceki vadeler ve geçmiş ödemeler olduğu gibi kalır.'
-          : 'Plan tek başına para üretmez; kayıt ancak gerçekleştirildiğinde '
-                'bakiyeye ve raporlara girer.',
-      submitLabel: _editing ? 'Değişiklikleri kaydet' : 'Kaydet',
-      onSubmit: _submit,
-      children: [
-        // Income can only land in an account: a card cannot receive money
-        // and card refunds are not modelled. An expense or bill may be
-        // charged to a card, which is how a subscription is really paid.
-        if (kind == 'income')
-          AppAccountField(
-            label: 'Hesap',
-            value: accountId,
-            options: [
-              for (final account in accounts)
-                AccountChoices.of(context).account(
-                  account.id,
-                  account.name,
-                  type: account.type,
-                  scope: account.defaultScope,
-                ),
-            ],
-            onChanged: (value) => setState(() {
-              accountId = value;
-              creditCardId = null;
-            }),
-            onAdd: _addAccount,
-            validator: (value) => value == null ? 'Hesap seçin.' : null,
-          )
-        else
-          AppAccountField(
-            label: 'Kaynak',
-            value: _sourceValue,
-            options: [
-              for (final account in accounts)
-                AccountChoices.of(context)
-                    .account(
-                      account.id,
-                      account.name,
-                      type: account.type,
-                      scope: account.defaultScope,
-                    )
-                    .withId('account:${account.id}'),
-              for (final card in widget.snapshot.creditCards)
-                AccountChoices.of(context)
-                    .card(card.id, card.name, scope: card.defaultScope)
-                    .withId('card:${card.id}'),
-            ],
-            onChanged: (value) => setState(() {
-              if (value == null) return;
-              final isCard = value.startsWith('card:');
-              creditCardId = isCard ? value.substring(5) : null;
-              accountId = isCard ? null : value.substring(8);
-            }),
-            onAdd: _addAccount,
-            validator: (value) => value == null ? 'Kaynak seçin.' : null,
-          ),
-        const SizedBox(height: AppGaps.field),
-        AppCategoryField(
-          options: _categoryOptions,
-          value: _categoryValue,
-          recent: RecentCategories.of(context, _categoryType),
-          showScope: context.watch<ScopeController?>()?.isVisible ?? false,
-          onChanged: (value) => setState(() {
-            categoryId = value?.categoryId;
-            categoryScope = value?.scope;
-          }),
-          onAdd: _addCategory,
-          validator: (value) => value == null ? 'Kategori seçin.' : null,
-        ),
-        const SizedBox(height: AppGaps.field),
-        TextFormField(
-          controller: amount,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          inputFormatters: const [TurkishAmountInputFormatter()],
-          decoration: const InputDecoration(labelText: 'Tutar'),
-          validator: _amountError,
-        ),
-        if (_editing && widget.effectiveDates.isNotEmpty) ...[
-          const SizedBox(height: AppGaps.field),
-          AppPickField<String>(
-            label: 'Hangi vadeden itibaren?',
-            value: effectiveFrom ?? widget.effectiveDates.first,
-            options: [
-              for (final date in widget.effectiveDates)
-                AppPickOption(
-                  value: date,
-                  label: DateText.dayMonthYear(date),
-                  icon: Icons.event_outlined,
-                ),
-            ],
-            onChanged: (value) => setState(() => effectiveFrom = value),
-          ),
-        ],
-        if (_editing) ...[
-          const SizedBox(height: AppGaps.field),
-          TextFormField(
-            controller: description,
-            hintLocales: const [Locale('tr', 'TR')],
-            maxLength: 200,
-            decoration: const InputDecoration(labelText: 'Plan adı'),
-          ),
-        ] else ...[
-          const SizedBox(height: AppGaps.field),
-          AppPickField<String>(
-            label: 'Tür',
-            value: kind,
-            options: [
-              AppPickOption(
-                value: 'income',
-                label: 'Gelir',
-                icon: Icons.south_west,
-                iconColor: AppFinanceColors.of(context).income,
-              ),
-              AppPickOption(
-                value: 'expense',
-                label: 'Gider',
-                icon: Icons.north_east,
-                iconColor: AppFinanceColors.of(context).expense,
-              ),
-              const AppPickOption(
-                value: 'bill-payment',
-                label: 'Fatura / abonelik',
-                icon: Icons.receipt_long_outlined,
-              ),
-            ],
-            onChanged: (value) => setState(() {
-              kind = value;
-              if (!_availableCategories.any(
-                (category) => category.id == categoryId,
-              )) {
-                categoryId = null;
-                categoryScope = null;
-              }
-            }),
-          ),
-          const SizedBox(height: AppGaps.field),
-          AppPickField<String>(
-            label: 'Sıklık',
-            value: frequency,
-            options: const [
-              // Emlak Mayıs ve Kasım, gelir vergisi Mart ve Temmuz gibi
-              // ritimler "6 ayda bir"e sığmıyor (ADR 0018 T2).
-              AppPickOption(
-                value: 'selected-months',
-                label: 'Seçilen aylarda',
-                icon: Icons.calendar_month_outlined,
-              ),
-              AppPickOption(
-                value: 'daily',
-                label: 'Günlük',
-                icon: Icons.today_outlined,
-              ),
-              AppPickOption(
-                value: 'weekly',
-                label: 'Haftalık',
-                icon: Icons.date_range_outlined,
-              ),
-              AppPickOption(
-                value: 'monthly',
-                label: 'Aylık',
-                icon: Icons.calendar_view_month_outlined,
-              ),
-              // Geçici verginin ritmi; aylığın üç adımlık hâli.
-              AppPickOption(
-                value: 'quarterly',
-                label: 'Üç ayda bir',
-                icon: Icons.event_repeat_outlined,
-              ),
-              AppPickOption(
-                value: 'yearly',
-                label: 'Yıllık',
-                icon: Icons.event_outlined,
-              ),
-            ],
-            onChanged: (value) => setState(() => frequency = value),
-          ),
-          if (frequency == 'selected-months') ...[
-            const SizedBox(height: AppSpacing.small),
-            AppMonthChips(
-              selected: months,
-              onChanged: (value) => setState(() {
-                months = value;
-                monthsInvalid = false;
-              }),
-            ),
-            if (monthsInvalid)
-              Padding(
-                padding: const EdgeInsets.only(top: AppSpacing.small),
-                child: Text(
-                  months.isEmpty
-                      ? 'En az bir ay seçin.'
-                      : 'Başlangıç seçilen aylardan birinde olmalı.',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: Theme.of(context).colorScheme.error,
-                  ),
-                ),
-              ),
-          ],
-          const SizedBox(height: AppGaps.field),
-          AppPickField<String>(
-            label: 'Ay sonu davranışı',
-            value: monthEndBehavior,
-            options: const [
-              AppPickOption(
-                value: 'clamp-to-last-day',
-                label: 'Ayın son gününe taşı',
-                icon: Icons.last_page,
-              ),
-              AppPickOption(
-                value: 'skip-invalid-period',
-                label: 'Geçersiz ayı atla',
-                icon: Icons.skip_next_outlined,
-              ),
-            ],
-            onChanged: (value) => setState(() => monthEndBehavior = value),
-          ),
-          const SizedBox(height: AppGaps.field),
-          AppDateField(
-            label: 'Başlangıç',
-            value: _formatDate(startDate),
-            onChanged: (value) => setState(() {
-              startDate = AppDateField.parse(value)!;
-              final end = AppDateField.parse(endDate);
-              if (end != null && end.isBefore(startDate)) endDate = null;
-            }),
-          ),
-          const SizedBox(height: AppGaps.field),
-          AppDateField(
-            label: 'Bitiş tarihi (isteğe bağlı)',
-            value: endDate,
-            firstDate: startDate,
-            helperText: 'Boş bırakırsanız plan süresiz tekrar eder.',
-            onChanged: (value) => setState(() => endDate = value),
-          ),
-          if (endDate != null)
-            Align(
-              alignment: Alignment.centerRight,
-              child: TextButton.icon(
-                onPressed: () => setState(() => endDate = null),
-                icon: const Icon(Icons.clear),
-                label: const Text('Bitiş tarihini kaldır'),
-              ),
-            ),
-          const SizedBox(height: AppGaps.field),
-          TextFormField(
-            controller: occurrenceLimit,
-            keyboardType: TextInputType.number,
-            decoration: const InputDecoration(
-              labelText: 'Toplam tekrar sınırı (isteğe bağlı)',
-              helperText:
-                  'Plan bu sayıda kayıt ürettikten sonra tamamlanır. '
-                  'Bitiş tarihiyle birlikte verilirse önce dolan geçerlidir.',
-            ),
-            validator: (value) {
-              final text = value?.trim() ?? '';
-              if (text.isEmpty) return null;
-              final parsed = int.tryParse(text);
-              return parsed == null || parsed <= 0
-                  ? 'Sıfırdan büyük tam sayı girin.'
-                  : null;
-            },
-          ),
-          const SizedBox(height: AppGaps.field),
-          TextFormField(
-            controller: description,
-            hintLocales: const [Locale('tr', 'TR')],
-            maxLength: 200,
-            decoration: const InputDecoration(
-              labelText: 'Açıklama (isteğe bağlı)',
-            ),
-          ),
-        ],
-      ],
-    ),
-  );
-
-  /// `Hesap ekle`den dönülünce yeni hesap listede ve seçili gelir.
-  Future<void> _addAccount() async {
-    final created = await addAccountFromForm(context);
-    if (created == null || !mounted) return;
-    setState(() {
-      accounts = [
-        ...accounts,
-        PlanningChoice(
-          id: created.id,
-          name: created.name,
-          type: created.type,
-          defaultScope: created.defaultScope,
-        ),
-      ];
-      accountId = created.id;
-      creditCardId = null;
-    });
-  }
-
-  String? get _sourceValue => creditCardId != null
-      ? 'card:$creditCardId'
-      : (accountId == null ? null : 'account:$accountId');
-
-  String get _categoryType => kind == 'income' ? 'income' : 'expense';
-
-  Iterable<PlanningChoice> get _availableCategories => categories.where(
-    (category) => category.type == null || category.type == _categoryType,
-  );
-
-  List<AppCategoryOption> get _categoryOptions => [
-    for (final category in _availableCategories)
-      AppCategoryOption(
-        id: category.id,
-        name: category.name,
-        scope: category.defaultScope,
-      ),
-  ];
-
-  AppCategoryValue? get _categoryValue =>
-      categoryId == null ? null : AppCategoryValue(categoryId!, categoryScope);
-
-  /// `+ "…" ekle`den dönülünce yeni kategori listede ve seçili gelir.
-  Future<void> _addCategory(String name) async {
-    final created = await addCategoryFromForm(
-      context,
-      type: _categoryType,
-      name: name,
-    );
-    if (created == null || !mounted) return;
-    final showScope = context.read<ScopeController?>()?.isVisible ?? false;
-    setState(() {
-      categories = [
-        ...categories,
-        PlanningChoice(
-          id: created.id,
-          name: created.name,
-          type: created.type,
-          defaultScope: created.defaultScope,
-        ),
-      ];
-      categoryId = created.id;
-      categoryScope = showScope ? created.defaultScope : null;
-    });
-  }
-
-  /// Panel yalnız başarıda kapanır. Başarısızlıkta `null` döner ve alanlar
-  /// ekranda kalır; hata mesajını controller banner'da gösterir.
-  Future<bool?> _submit() async {
-    if (!formKey.currentState!.validate()) return null;
-    // Taraf görünmeyen kullanıcıda hiçbir istekte `scope` gitmez.
-    final showScope = context.read<ScopeController?>()?.isVisible ?? false;
-    // İki kapsama açık kategoride kapsamı alan kendisi ister; hesabın ya da
-    // kartın kapsamı ön değer olmaz (kullanıcı kararı D5).
-    final scope = AppCategoryField.scopeOf(_categoryOptions, _categoryValue);
-    final selectedMonths = frequency == 'selected-months';
-    if (selectedMonths &&
-        (months.isEmpty || !months.contains(startDate.month))) {
-      setState(() => monthsInvalid = true);
-      return null;
-    }
-    final normalizedAmount = double.parse(
-      MoneyText.normalizeInput(amount.text) ??
-          amount.text.trim().replaceAll(',', '.'),
-    ).toStringAsFixed(4);
-    final plan = widget.editing;
-    if (plan != null) {
-      final trimmed = description.text.trim();
-      // Yalnız ad değiştiyse vade sorulmaz: ad bütün bekleyenlere geçer.
-      final moneyChanged =
-          normalizedAmount != plan.amount ||
-          accountId != plan.accountId ||
-          creditCardId != plan.creditCardId ||
-          categoryId != plan.categoryId ||
-          scope?.apiValue != plan.scope;
-      final success = await widget.onSubmit({
-        'sourceType': creditCardId == null ? 'account' : 'credit-card',
-        'accountId': accountId,
-        'creditCardId': creditCardId,
-        'categoryId': categoryId,
-        'scope': showScope ? scope?.apiValue : plan.scope,
-        'amount': normalizedAmount,
-        // Ritim aynen geri gider; değişirse sunucu dönemden itibaren
-        // değişikliği reddeder.
-        'frequency': plan.frequency,
-        'startDate': plan.startDate,
-        'endDate': plan.endDate,
-        'monthEndBehavior': plan.monthEndBehavior,
-        'dayOfMonth': plan.dayOfMonth,
-        'months': plan.months,
-        'description': trimmed.isEmpty ? null : trimmed,
-        if (moneyChanged)
-          'effectiveFrom': effectiveFrom ?? widget.effectiveDates.firstOrNull,
-      });
-      return success ? true : null;
-    }
-    final success = await widget.onSubmit({
-      // Sent explicitly so the server never has to infer which source this is.
-      'sourceType': creditCardId == null ? 'account' : 'credit-card',
-      'accountId': accountId,
-      'creditCardId': creditCardId,
-      'categoryId': categoryId,
-      if (showScope) 'scope': scope?.apiValue,
-      'amount': normalizedAmount,
-      'currency': 'TRY',
-      'kind': kind,
-      'frequency': frequency,
-      'startDate': _formatDate(startDate),
-      'endDate': endDate,
-      'occurrenceLimit': occurrenceLimit.text.trim().isEmpty
-          ? null
-          : int.parse(occurrenceLimit.text.trim()),
-      'monthEndBehavior': monthEndBehavior,
-      if (selectedMonths) 'months': (months.toList()..sort()),
-      'description': description.text.trim().isEmpty
-          ? null
-          : description.text.trim(),
-    });
-    return success ? true : null;
-  }
-
-  String? _amountError(String? value) {
-    final normalized =
-        MoneyText.normalizeInput(value ?? '') ??
-        value?.trim().replaceAll(',', '.');
-    final parsed = double.tryParse(normalized ?? '');
-    if (parsed == null || parsed <= 0) return 'Sıfırdan büyük tutar girin.';
-    if (!RegExp(r'^\d+(?:[.,]\d{1,4})?$').hasMatch(value!.trim())) {
-      return 'En fazla dört ondalık basamak kullanın.';
-    }
-    return null;
-  }
 }
 
 String _formatDate(DateTime value) =>

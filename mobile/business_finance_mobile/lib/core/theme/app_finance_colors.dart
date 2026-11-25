@@ -53,6 +53,8 @@ class AppFinanceColors extends ThemeExtension<AppFinanceColors> {
     required this.cancelled,
     required this.cancelledContainer,
     required this.onCancelledContainer,
+    required this.trialContainer,
+    required this.onTrialContainer,
     required this.categorySlices,
     required this.categoryOtherSlice,
   });
@@ -84,6 +86,8 @@ class AppFinanceColors extends ThemeExtension<AppFinanceColors> {
     cancelled: Color(0xFF5F6771),
     cancelledContainer: Color(0xFFDCE0E4),
     onCancelledContainer: Color(0xFF2A2F34),
+    trialContainer: Color(0xFFFFF4E0),
+    onTrialContainer: Color(0xFF8A5300),
     categorySlices: _lightCategorySlices,
     categoryOtherSlice: Color(0xFF8A929B),
   );
@@ -110,6 +114,8 @@ class AppFinanceColors extends ThemeExtension<AppFinanceColors> {
     cancelled: Color(0xFF9BA3AD),
     cancelledContainer: Color(0xFF2C3138),
     onCancelledContainer: Color(0xFFB7BEC6),
+    trialContainer: Color(0xFF3A2C14),
+    onTrialContainer: Color(0xFFF5C77A),
     categorySlices: _darkCategorySlices,
     categoryOtherSlice: Color(0xFFB3BAC3),
   );
@@ -187,6 +193,11 @@ class AppFinanceColors extends ThemeExtension<AppFinanceColors> {
   final Color cancelledContainer;
   final Color onCancelledContainer;
 
+  /// Ücretsiz deneme: para hareketi değil, süresi biten bir durum. Gider
+  /// kırmızısından ayrı, sıcak bir ton (24 Kasım 2026 abonelik panoları).
+  final Color trialContainer;
+  final Color onTrialContainer;
+
   final List<Color> categorySlices;
 
   /// "Diğer" diliminin rengi.
@@ -231,6 +242,8 @@ class AppFinanceColors extends ThemeExtension<AppFinanceColors> {
     Color? cancelled,
     Color? cancelledContainer,
     Color? onCancelledContainer,
+    Color? trialContainer,
+    Color? onTrialContainer,
     List<Color>? categorySlices,
     Color? categoryOtherSlice,
   }) {
@@ -253,6 +266,8 @@ class AppFinanceColors extends ThemeExtension<AppFinanceColors> {
       cancelled: cancelled ?? this.cancelled,
       cancelledContainer: cancelledContainer ?? this.cancelledContainer,
       onCancelledContainer: onCancelledContainer ?? this.onCancelledContainer,
+      trialContainer: trialContainer ?? this.trialContainer,
+      onTrialContainer: onTrialContainer ?? this.onTrialContainer,
       categorySlices: categorySlices ?? this.categorySlices,
       categoryOtherSlice: categoryOtherSlice ?? this.categoryOtherSlice,
     );
@@ -316,6 +331,12 @@ class AppFinanceColors extends ThemeExtension<AppFinanceColors> {
       onCancelledContainer: Color.lerp(
         onCancelledContainer,
         other.onCancelledContainer,
+        t,
+      )!,
+      trialContainer: Color.lerp(trialContainer, other.trialContainer, t)!,
+      onTrialContainer: Color.lerp(
+        onTrialContainer,
+        other.onTrialContainer,
         t,
       )!,
       categorySlices: [

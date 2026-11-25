@@ -277,6 +277,11 @@ class FinancialDataChanges extends ChangeNotifier {
   /// kaleme tutar yazıldı. Para hareket etmedi; yalnız bekleyenler değişti.
   void taxPlansChanged() => _raise(dashboard: true, planning: true);
 
+  /// Tekrarlayan plan ya da abonelik eklendi, düzenlendi, duraklatıldı, iptal
+  /// edildi ya da silindi. Para hareket etmedi; Planlananlar ve Özet'teki
+  /// yaklaşanlar değişti.
+  void recurringPlansChanged() => _raise(dashboard: true, planning: true);
+
   /// Karşı tarafın kendisi eklendi, adı değişti, pasifleşti ya da silindi.
   /// Para hareket etmedi; yalnız kişi listesi değişti.
   void counterpartiesChanged() => _raise(counterparties: true);

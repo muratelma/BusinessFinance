@@ -122,6 +122,8 @@ public static class ServiceCollectionExtensions
         services.AddTransient<ListRecurringTransactionsUseCase>();
         services.AddTransient<SetRecurringActiveUseCase>();
         services.AddTransient<EndRecurringPlanUseCase>();
+        services.AddTransient<EndSubscriptionUseCase>();
+        services.AddTransient<GetSubscriptionSummaryUseCase>();
         services.AddTransient<GenerateRecurringOccurrencesUseCase>();
         services.AddTransient<ListRecurringOccurrencesUseCase>();
         services.AddTransient<DeleteRecurringTransactionUseCase>();

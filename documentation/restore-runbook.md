@@ -1,7 +1,8 @@
 # Backup Restore Runbook
 
-Bu runbook yalnız sentetik yerel veridir. Yazılan şema **v14**; okunabilen
-şemalar **v11, v12, v13 ve v14**. v14 kişinin türünü ve kişiye verilen ya da
+Bu runbook yalnız sentetik yerel veridir. Yazılan şema **v15**; okunabilen
+şemalar **v11, v12, v13, v14 ve v15**. v15 aboneliği ve planın silinme anını
+taşır (aşağıda "Yedek v15"); v14 kişinin türünü ve kişiye verilen ya da
 kişiden alınan borç parayı (`counterpartyLoans`) taşır (aşağıda "Yedek v14").
 v13 borcu tek listede durumuyla (`debtRecords`),
 cari indirimi ve kişinin devreden bakiyesini taşır (aşağıda "Yedek v13").
@@ -627,3 +628,39 @@ tablosunu kurar. `Down`, vazgeçme ya da ödemeye bağlı indirim varsa durur
 test: `AddCounterpartyWriteOffsAndRemainderDiscounts_AddsAnEmptyTableAndANullableLink`.
 Hesap silme indirimleri artık ödemelerden önce siler (indirim ödemeye bağlı).
 `BusinessFinanceApiSqlTests` hedefi 17 Kasım'da dört migration'la yükseltildi.
+
+## Yedek v15 — 24 Kasım 2026 (Aşama 06.3, Tekrarlayanlar ve abonelik)
+
+**Yazılan sürüm v15; v11–v14 okunmaya devam eder.** Tekrarlayan planın
+(`recurringTransactions[]`) dört abonelik alanı ve silinme anı eklendi:
+
+- `serviceKey`, `trialEndsOn`, `trialIntent`, `trialReminderDays` — abonelik
+  ve ücretsiz deneme. Sıradan planda boştur. Ücreti girilmemiş deneme
+  (`trialIntent` iptal) tutarsız ve kaynaksız geri gelir.
+- `deletedAtUtc` — geçmişi olan ve silinmiş plan. Plan ödenmiş kalemleriyle
+  birlikte yedeğe girer (yedek sorgu süzgecini kaldırarak okur) ve silinmiş
+  olarak geri gelir; listelerde görünmez, ödemeleri İşlemler'de kalır.
+- **v14 ve öncesi:** abonelik rolü (`CategoryRole.Subscriptions`, 5) yoktu.
+  v12–v14 dosyasında rolsüz "Abonelikler" gider kategorisi geri yüklemede bu
+  role bağlanır ve iki kapsama açılır (göçteki eşlemenin aynısı; aynı adlı
+  birden çoksa biri). v15 dosyasında rol olduğu gibi okunur.
+
+Eski bir hata da düzeldi: sona erdirilen planın silinen bekleyen kalemleri
+sayaçtan düşülmüyordu; sayaç kalem sayısını tutmadığı için böyle bir planın
+yedeği geri yüklenemiyordu (`ForgetPendingOccurrences`).
+
+`AddSubscriptionsAndPlanRetirement` migration'ı **veri kaybettirmez**: beş
+kolon nullable eklenir ve doldurulmaz (eski planın abonelik olup olmadığı
+bilinmiyor), CHECK'ler (`CK_RecurringTransactions_Subscription`,
+`CK_RecurringTransactions_Trial`, genişleyen `_Amount` / `_Source`,
+`CK_Categories_Role` 1–5) kolonlardan sonra gelir. `Down`, silinmiş ya da
+abonelik bilgisi taşıyan plan varsa durur (`THROW 50027`).
+`AdoptSubscriptionCategories` yalnız veri yazar: kullanıcıda rol 5 yoksa
+NameKey'i `abonelikler` olan rolsüz gider kategorisini (aktif ve en eski
+kimlikli olanı) role bağlar ve `DefaultScope`'unu boşaltır (kategorinin
+kapsamı yalnız genişler, ADR 0020 İ6); kayıtların kapsamı değişmez. `Down`
+rolü kaldırır, açılan kapsamı geri daraltmaz. Kalıcı testler:
+`AddSubscriptionsAndPlanRetirement_AddsNullableColumnsBeforeTheirChecks`,
+`AdoptSubscriptionCategories_OnlyAdoptsAnUnroledExpenseCategory`,
+`BackupV15_CarriesSubscriptionsTrialsAndDeletedPlans`,
+`BackupV14_AdoptsTheUnroledSubscriptionsCategory`.

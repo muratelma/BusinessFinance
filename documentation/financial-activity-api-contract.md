@@ -1328,3 +1328,54 @@ Kısmi ödeme kalanı azaltır. Kapanmış borcun kapsamı yeni borca taşınmaz
   `endDate` = son vade olur ve sıradaki vade kalmazsa tamamlanır (duraklatılmış
   sayılmaz). Vade ritme düşmeli ve son ödenenden önce olmamalı; aksi
   `400 recurring.last_due_invalid`. Şema değişmedi.
+
+## Abonelik ve planın silinmesi · 24 Kasım 2026
+
+Abonelik ayrı bir kayıt değildir: tekrarlayan planın boş bırakılabilir
+alanlarıdır (`stages/06.3-planlananlar/README.md`, K1).
+
+- `POST /api/v1/recurring-transactions` isteğine isteğe bağlı `serviceKey`
+  (katalog anahtarı, küçük harf/rakam/tire, en çok 40; listede olmayan hizmet
+  `custom`), `trialEndsOn` (yyyy-MM-dd), `trialIntent` (`continue` /
+  `cancel`) ve `trialReminderDays` (0–7) eklendi. Abonelik yalnız gider
+  planıdır ve vergi türü taşımaz. Deneme ya bütünüyle vardır (bitiş + niyet)
+  ya hiç yoktur; hatırlatma yalnız denemede. **`cancel` niyetli denemede
+  tutar ve kaynak boş olabilir**: plan ücret üretmez (vade yazmaz).
+  Abonelikte `categoryId` boş (sıfır kimlik) gelirse sunucu "Abonelikler"
+  rolündeki kategoriyi bulur, yoksa açar (iki kapsama açık). Hatalar:
+  `400 recurring.invalid_trial_intent`, `400 recurring.trial_end_invalid`.
+- `PUT /api/v1/recurring-transactions/{id}` isteğine `resolveTrial` eklendi:
+  `true` ise aynı yazmada deneme kalkar ("Ücretli devam ediyor"); tutar ve
+  kaynak bu istekte yazılır.
+- Yanıt (`RecurringTransactionResponse`) aynı dört alanı taşır; sıradan
+  planda dördü de `null`'dır.
+- `POST /api/v1/recurring-transactions/{id}/end-subscription` (gövdesiz):
+  "Aboneliği iptal ettim". Bugünden sonraki bekleyen vadeler silinir, plan
+  biter; ödenmiş ve vadesi geçmiş kalemler kalır. Abonelik olmayan planda
+  `400 recurring.not_subscription`; başkasının planı `404 recurring.not_found`.
+- `GET /api/v1/recurring-transactions/subscription-summary`:
+  `{ monthlyTotal, currency, count, trialCount, nextTrialEndsOn }`.
+  Aylık pay sunucudadır (yıllık /12, üç aylık /3, haftalık ×52/12, günlük
+  ×365/12); denemedeki ve duraklatılmış abonelik toplama girmez. İstemci
+  toplamaz.
+- **Geçmişi olan plan da silinir** (`DELETE /api/v1/recurring-transactions/{id}`;
+  kullanıcı kararı, 24 Kasım 2026). Eski `409 recurring.has_realized_history`
+  kalktı. Geçmişi yoksa plan ve bekleyenleri fiziksel silinir; varsa plan
+  **yumuşak silinir** (`DeletedAtUtc`), bekleyen vadeleri silinir, ödenmiş
+  kayıtları İşlemler'de kalır. Silinmiş planın kalemi `origin: recurring`
+  taşımaz (`manual` görünür) ve `canCancel: true` olur; iptali kalemi aynı
+  yazmada plandan ayırır (§4'ün kilidi yalnız silinmemiş plan için geçerlidir).
+  Silinmiş plan hiçbir listede, planlanan görünümde ve özet uçta yoktur.
+- **Deneme bitişi satırı** (`includeTrialEnds=true`, 25 Kasım 2026):
+  `GET /api/v1/financial-activities/planned` sürmekte olan denemelerin son
+  gününü `plannedKind: subscription-trial-end`, `effect: neutral`,
+  `actionKind: review-trial`, `amount: null` ile döner; `recurringTransactionId`
+  ve `actionTargetId` planın kimliğidir, satır ayrıca `serviceKey`,
+  `trialIntent` ve `trialReminderDays` taşır. Yalnız bugün ve sonrasındaki
+  bitişler gelir (geçmiş bitişin sonucunu abonelik ayrıntısı sorar);
+  iptal edilen ya da ücretliye geçen abonelikte satır kalkar. **Para hareketi
+  değildir**: hiçbir toplama ve sayaca girmez (`IsMoneyMovement`; ödeme,
+  beklenen giriş, karta yansıyan, tutarı bilinmeyen sayısı), `isPaymentObligation`
+  `false`'tur. `type=recurring` seçimi onu da kapsar. Eski istemci yeni türü
+  tanımadığı için yalnız istenirse döner; Planlananlar ve hatırlatmalar ister,
+  Özet'in Yaklaşanlar okuması istemez.

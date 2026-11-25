@@ -113,7 +113,7 @@ public sealed class DefaultCategorySetTests
         Assert.All(
             DefaultCategorySets.PersonalSet,
             item => Assert.Equal(item.Role is null ? TransactionScope.Personal : (TransactionScope?)null, item.Scope));
-        Assert.Equal(4, DefaultCategorySets.PersonalSet.Count(item => item.Role is not null));
+        Assert.Equal(5, DefaultCategorySets.PersonalSet.Count(item => item.Role is not null));
     }
 
     /// <summary>

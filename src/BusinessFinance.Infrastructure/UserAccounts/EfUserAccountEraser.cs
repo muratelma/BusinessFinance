@@ -91,7 +91,7 @@ internal sealed class EfUserAccountEraser(
                 .Where(item => item.UserId == userId).ExecuteDeleteAsync(cancellationToken);
             await dbContext.RecurringTransactionOccurrences
                 .Where(item => item.UserId == userId).ExecuteDeleteAsync(cancellationToken);
-            await dbContext.RecurringTransactions
+            await dbContext.RecurringTransactions.IgnoreQueryFilters()
                 .Where(item => item.UserId == userId).ExecuteDeleteAsync(cancellationToken);
             await dbContext.InstallmentItems
                 .Where(item => item.UserId == userId).ExecuteDeleteAsync(cancellationToken);

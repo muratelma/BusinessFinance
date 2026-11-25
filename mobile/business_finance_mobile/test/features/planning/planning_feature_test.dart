@@ -412,12 +412,13 @@ void main() {
       findsOneWidget,
     );
     expect(repository.realizedDue, isEmpty);
-    // Onaydan vazgeçmek paneli kapatmaz; panel kendi `Vazgeç`iyle kapanır.
+    // Onaydan vazgeçmek paneli kapatmaz; panel aşağı çekilerek ya da
+    // dışına dokunarak kapanır (tek, tam genişlik düğmeli panel).
     await tester.tap(find.text('Vazgeç').last);
     await tester.pumpAndSettle();
     expect(repository.realizedDue, isEmpty);
     expect(find.textContaining('daha önceki bir kalem'), findsNothing);
-    await tester.tap(find.text('Vazgeç'));
+    await tester.tapAt(const Offset(10, 10));
     await tester.pumpAndSettle();
 
     await _tapActionOf(tester, 'Kira');
@@ -722,21 +723,24 @@ void main() {
     await tester.tap(find.text('Kira'));
     await tester.pumpAndSettle();
 
-    expect(find.text("Her ayın 15'i"), findsOneWidget);
+    expect(find.textContaining("her ayın 15'i"), findsOneWidget);
     expect(find.text('Açık vadeler'), findsOneWidget);
-    // Bekleyen 15 Ağustos gecikmiş; sıradaki 15 Eylül de görünür.
-    expect(find.text('15 Ağustos'), findsOneWidget);
-    expect(find.text('Gecikti'), findsWidgets);
-    expect(find.text('15 Eylül'), findsOneWidget);
-    // Geçmişte son ikisi ve Tümü; geçmişi olan plan silinemez.
+    // Bekleyen Ağustos vadesi gecikmiş; sıradaki Eylül de görünür.
+    expect(find.text('Ağustos vadesi'), findsOneWidget);
+    expect(find.textContaining('gün gecikti'), findsWidgets);
+    expect(find.text('Eylül vadesi'), findsOneWidget);
+    expect(find.text('Ödedim ›'), findsWidgets);
+    // Geçmişte son ikisi ve Tümü; geçmişi olan plan da silinebilir
+    // (kayıtları İşlemler'de kalır, 24 Kasım 2026).
     expect(find.text('15 Temmuz 2026'), findsOneWidget);
     expect(find.text('15 Haziran 2026'), findsOneWidget);
     expect(find.text('15 Mayıs 2026'), findsNothing);
     expect(find.text('Tümü'), findsOneWidget);
-    expect(find.text('Planı sil'), findsNothing);
+    expect(find.text('Planı sil'), findsOneWidget);
     expect(find.text('Planı duraklat'), findsOneWidget);
+    expect(find.text('Planı sona erdir'), findsNothing);
 
-    await tester.tap(find.text('15 Ağustos'));
+    await tester.tap(find.text('Ağustos vadesi'));
     await tester.pumpAndSettle();
     await tester.tap(
       find.textContaining(RegExp(r'^(Ödemeyi|Geliri|Harcamayı) kaydet$')),
@@ -784,7 +788,7 @@ void main() {
     await tester.tap(find.text('Düzenle'));
     await tester.pumpAndSettle();
     expect(find.text('Planı düzenle'), findsOneWidget);
-    expect(find.text('Hangi vadeden itibaren?'), findsOneWidget);
+    expect(find.text('Değişiklik hangi vadeden geçerli'), findsOneWidget);
     await tester.enterText(find.widgetWithText(TextFormField, 'Tutar'), '150');
     await tester.tap(find.text('Değişiklikleri kaydet'));
     await tester.pumpAndSettle();
@@ -793,10 +797,15 @@ void main() {
     expect(update.$2['effectiveFrom'], '2026-08-15');
     expect(update.$2['frequency'], 'monthly');
 
-    await tester.tap(find.text('Planı sona erdir'));
+    // Bitiş Düzenle'dedir: son vade açık vadelerden seçilir ve plan o
+    // vadeden sonra biter ("Planı sona erdir" ayrı eylem değildir).
+    await tester.tap(find.text('Düzenle'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('beklemeye devam'), findsOneWidget);
-    await tester.tap(find.widgetWithText(FilledButton, 'Planı sona erdir'));
+    await tester.tap(find.text('Bitiş'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('15 Ağustos 2026').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Değişiklikleri kaydet'));
     await tester.pumpAndSettle();
     expect(repository.ends.single, ('p1', '2026-08-15'));
   });
@@ -877,72 +886,69 @@ void main() {
     expect(balance.effect, isNull);
   });
 
-  /// Bitiş tarihi ile tekrar sınırı **iki ayrı sınırdır** ve birlikte
-  /// verilebilir. Form yalnız sayacı gönderip tarihi sabit `null` bırakırken
-  /// "31 Aralık'ta bitsin" diyen kullanıcı planı elle kapatmak zorunda kalıyordu.
-  testWidgets(
-    'plan formu bitiş tarihini ve tekrar sınırını birlikte gönderiyor',
-    (tester) async {
-      tester.view.physicalSize = const Size(900, 2400);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
-      final repository = _FakePlanningRepository(
-        accounts: const [PlanningChoice(id: 'account', name: 'Banka')],
-        categories: const [
-          PlanningChoice(id: 'category', name: 'Kira', type: 'expense'),
-        ],
-      );
+  /// Bitiş tarihi formun `Tekrar` grubundadır; seçilince plan o gün biter.
+  /// Vade günü ve ilk vade tek panelde seçilir ve birbiriyle çelişemez.
+  testWidgets('plan formu bitiş tarihini ve vadeyi gönderiyor', (tester) async {
+    tester.view.physicalSize = const Size(900, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final repository = _FakePlanningRepository(
+      accounts: const [PlanningChoice(id: 'account', name: 'Banka')],
+      categories: const [
+        PlanningChoice(id: 'category', name: 'Kira', type: 'expense'),
+      ],
+    );
 
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: AppTheme.light(),
-          home: PlanningPage(repository: repository),
-        ),
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Tekrarlayan plan ekle'));
-      await tester.pumpAndSettle();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: PlanningPage(repository: repository),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Tekrarlayan plan ekle'));
+    await tester.pumpAndSettle();
 
-      await tester.enterText(
-        find.widgetWithText(TextFormField, 'Tutar'),
-        '4500',
-      );
-      await tester.tap(find.text('Kaynak'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Banka').last);
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Kategori'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Kira').last);
-      await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextFormField, 'Tutar'), '4500');
+    await tester.tap(find.text('Ödeme kaynağı'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Banka').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Kategori'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Kira').last);
+    await tester.pumpAndSettle();
 
-      await tester.ensureVisible(find.text('Bitiş tarihi (isteğe bağlı)'));
-      await tester.tap(find.text('Bitiş tarihi (isteğe bağlı)'));
-      await tester.pumpAndSettle();
-      // Onay düğmesi yerelleştirmeden gelir; test onu metinle değil türle
-      // buluyor ki dil ayarı değiştiğinde sessizce kırılmasın.
-      await tester.tap(find.byType(TextButton).last);
-      await tester.pumpAndSettle();
+    // Vade: ayın 5'i; ilk vade o günün sıradaki tarihlerinden seçilir.
+    await tester.tap(find.text('Vade'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('5').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Seç'));
+    await tester.pumpAndSettle();
 
-      await tester.enterText(
-        find.widgetWithText(
-          TextFormField,
-          'Toplam tekrar sınırı (isteğe bağlı)',
-        ),
-        '12',
-      );
-      await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('Kaydet'));
-      await tester.tap(find.text('Kaydet'));
-      await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Bitiş'));
+    await tester.tap(find.text('Bitiş'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Son vadeyi seç'));
+    await tester.pumpAndSettle();
+    // Onay düğmesi yerelleştirmeden gelir; test onu metinle değil türle
+    // buluyor ki dil ayarı değiştiğinde sessizce kırılmasın.
+    await tester.tap(find.byType(TextButton).last);
+    await tester.pumpAndSettle();
 
-      final created = repository.createdRecurring;
-      expect(created, isNotNull);
-      expect(created!['occurrenceLimit'], 12);
-      expect(created['endDate'], isNotNull);
-      expect(created['endDate'], isA<String>());
-    },
-  );
+    await tester.ensureVisible(find.text('Planı kaydet'));
+    await tester.tap(find.text('Planı kaydet'));
+    await tester.pumpAndSettle();
+
+    final created = repository.createdRecurring;
+    expect(created, isNotNull);
+    expect(created!['dayOfMonth'], 5);
+    expect((created['startDate'] as String).endsWith('-05'), isTrue);
+    expect(created['endDate'], isNotNull);
+    expect(created['endDate'], isA<String>());
+    expect(created.containsKey('occurrenceLimit'), isFalse);
+  });
 }
 
 Object _responseFor(String path) => switch (path) {
@@ -1273,6 +1279,13 @@ class _FakePlanningRepository implements PlanningRepositoryContract {
   @override
   Future<void> deleteRecurring(String id) async {
     deletedPlans.add(id);
+  }
+
+  final List<String> endedSubscriptions = [];
+
+  @override
+  Future<void> endSubscription(String id) async {
+    endedSubscriptions.add(id);
   }
 
   @override

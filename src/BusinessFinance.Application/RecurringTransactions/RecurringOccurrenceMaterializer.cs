@@ -67,7 +67,7 @@ public sealed class RecurringOccurrenceMaterializer(IRecurringTransactionReposit
             }
 
             var generated = new List<RecurringTransactionOccurrence>();
-            while (plan.IsActive &&
+            while (plan.GeneratesOccurrences &&
                    plan.NextOccurrenceDate is DateOnly next &&
                    next <= scheduledDate)
             {

@@ -91,6 +91,7 @@ class _DesignFeed extends Fake implements ActivityRepositoryContract {
     required PlannedHorizon horizon,
     DateTime? today,
     TransactionScope? scope,
+    bool includeTrialEnds = false,
   }) async => const PlannedActivityPage(
     asOfDate: '2026-09-25',
     daysAhead: 30,

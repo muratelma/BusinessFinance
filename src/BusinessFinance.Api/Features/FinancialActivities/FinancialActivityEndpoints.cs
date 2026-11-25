@@ -91,7 +91,8 @@ public static class FinancialActivityEndpoints
         bool includeScopedStatements = false,
         string? from = null,
         string? to = null,
-        string? type = null)
+        string? type = null,
+        bool includeTrialEnds = false)
     {
         if (!FinanceContract.TryParseDate(asOfDate, out var parsedAsOfDate))
         {
@@ -153,7 +154,8 @@ public static class FinancialActivityEndpoints
                 includeScopedStatements,
                 parsedFrom,
                 parsedTo,
-                parsedType),
+                parsedType,
+                includeTrialEnds),
             cancellationToken);
         if (!result.IsSuccess)
         {
@@ -216,7 +218,15 @@ public static class FinancialActivityEndpoints
         item.RecurringTransactionId,
         Taxes.TaxContractValues.OptionalTaxKindValue(item.TaxKind),
         item.PostsToCard || item.PlannedKind == PlannedActivityKind.CardInstallment,
-        item.IsMixedStatement);
+        item.IsMixedStatement,
+        item.ServiceKey,
+        item.TrialIntent switch
+        {
+            SubscriptionTrialIntent.Continue => "continue",
+            SubscriptionTrialIntent.Cancel => "cancel",
+            _ => null
+        },
+        item.TrialReminderDays);
 
     internal static readonly Dictionary<PlannedActivityKind, string> PlannedKindValues = new()
     {
@@ -228,7 +238,8 @@ public static class FinancialActivityEndpoints
         [PlannedActivityKind.PayableObligation] = "payable-obligation",
         [PlannedActivityKind.ReceivableObligation] = "receivable-obligation",
         [PlannedActivityKind.CounterpartyPayableDue] = "counterparty-payable-due",
-        [PlannedActivityKind.CounterpartyReceivableDue] = "counterparty-receivable-due"
+        [PlannedActivityKind.CounterpartyReceivableDue] = "counterparty-receivable-due",
+        [PlannedActivityKind.SubscriptionTrialEnd] = "subscription-trial-end"
     };
 
     internal static readonly Dictionary<PlannedActivityTiming, string> TimingValues = new()
@@ -261,7 +272,8 @@ public static class FinancialActivityEndpoints
         [PlannedActivityAction.PayObligation] = "pay-obligation",
         [PlannedActivityAction.CollectObligation] = "collect-obligation",
         [PlannedActivityAction.PayCounterparty] = "pay-counterparty",
-        [PlannedActivityAction.CollectCounterparty] = "collect-counterparty"
+        [PlannedActivityAction.CollectCounterparty] = "collect-counterparty",
+        [PlannedActivityAction.ReviewTrial] = "review-trial"
     };
 
     private static async Task<IResult> ListAsync(

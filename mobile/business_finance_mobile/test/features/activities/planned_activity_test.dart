@@ -356,6 +356,43 @@ void main() {
       expect(find.text('Ödedim ›'), findsOneWidget);
     });
 
+    testWidgets('deneme bitişi tutarsız satırdır, Deneme etiketi taşır', (
+      tester,
+    ) async {
+      await _pumpPageWith(
+        tester,
+        _FakeRepository(
+          page: _page([
+            PlannedActivity.fromJson({
+              'plannedActivityId': 'plan-1',
+              'plannedKind': 'subscription-trial-end',
+              'effect': 'neutral',
+              'timing': 'upcoming',
+              'readiness': 'ready',
+              'actionKind': 'review-trial',
+              'dueDate': '2026-08-20',
+              'amount': null,
+              'currency': 'TRY',
+              'title': 'ChatGPT',
+              'isProjected': false,
+              'isPaymentObligation': false,
+              'actionTargetId': 'plan-1',
+              'recurringTransactionId': 'plan-1',
+              'serviceKey': 'chatgpt',
+              'trialIntent': 'cancel',
+              'trialReminderDays': 1,
+            }),
+          ]),
+        ),
+      );
+
+      expect(find.text('ChatGPT'), findsOneWidget);
+      expect(find.text('Ücretsiz deneme bitiyor'), findsOneWidget);
+      expect(find.text('Deneme'), findsOneWidget);
+      expect(find.text('Tutar bekliyor'), findsNothing);
+      expect(find.textContaining('Ödedim'), findsNothing);
+    });
+
     testWidgets('adresi olmayan kişi vadesi bilgi satırıdır', (tester) async {
       await _pumpPageWith(
         tester,
@@ -632,6 +669,7 @@ class _FakeRepository implements ActivityRepositoryContract {
     required PlannedHorizon horizon,
     DateTime? today,
     TransactionScope? scope,
+    bool includeTrialEnds = false,
   }) => throw UnimplementedError();
 
   @override

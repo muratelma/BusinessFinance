@@ -68,6 +68,10 @@ public sealed class CancelTransactionUseCase(
         // yazar.
         var closed = await recurringRepository.ListClosedByAsync(
             userId, transaction.Id, null, cancellationToken);
+        // Silinmiş planın ödemesi sıradan bir kayıt gibi iptal edilir; onu
+        // taşıyan kalem de gider, yoksa iptal edilmiş kayda bağlı kalırdı.
+        await recurringRepository.DetachRetiredOccurrenceAsync(
+            userId, transaction.Id, null, cancellationToken);
         transaction.Cancel(timeProvider.GetUtcNow());
         foreach (var occurrence in closed) occurrence.Reopen();
         await repository.UpdateOwnedAsync(transaction, userId, cancellationToken);

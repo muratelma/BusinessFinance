@@ -33,7 +33,17 @@ public sealed record CreateRecurringTransactionRequest(
     int? OccurrenceLimit = null,
     string? TaxKind = null,
     int? DayOfMonth = null,
-    IReadOnlyList<int>? Months = null);
+    IReadOnlyList<int>? Months = null,
+
+    // Abonelik: hizmetin katalog anahtarı (`netflix`, listede yoksa `custom`).
+    // Kategori boş (sıfır kimlik) gelirse "Abonelikler" kategorisi kullanılır.
+    string? ServiceKey = null,
+
+    // Ücretsiz deneme: son gün (yyyy-MM-dd) ve niyet (`continue` / `cancel`).
+    // `cancel` niyetinde tutar ve kaynak boş olabilir; plan ücret üretmez.
+    string? TrialEndsOn = null,
+    string? TrialIntent = null,
+    int? TrialReminderDays = null);
 
 /// <summary>
 /// Planın tam güncel hâli (ADR 0018 T2: vergi düzenlenir). Tür, vergi türü ve
@@ -57,7 +67,10 @@ public sealed record UpdateRecurringTransactionRequest(
     IReadOnlyList<int>? Months = null,
 
     // Değişikliğin ilk etkilediği vade (yyyy-MM-dd); boşsa bütün bekleyenler.
-    string? EffectiveFrom = null);
+    string? EffectiveFrom = null,
+
+    // Denemenin sonucu "ücretli devam ediyor": aynı yazmada deneme kalkar.
+    bool? ResolveTrial = null);
 
 public sealed record SetRecurringActiveRequest(bool IsActive);
 
@@ -126,7 +139,22 @@ public sealed record RecurringTransactionResponse(
     bool IsActive,
     string? TaxKind,
     int? DayOfMonth,
-    IReadOnlyList<int>? Months);
+    IReadOnlyList<int>? Months,
+    string? ServiceKey = null,
+    string? TrialEndsOn = null,
+    string? TrialIntent = null,
+    int? TrialReminderDays = null);
+
+/// <summary>
+/// Aboneliklere ayda giden para (yıllık ücret aya bölünür; deneme ve duraklatılmış
+/// sayılmaz), abonelik ve deneme sayısı, en yakın deneme bitişi.
+/// </summary>
+public sealed record SubscriptionSummaryResponse(
+    string MonthlyTotal,
+    string Currency,
+    int Count,
+    int TrialCount,
+    string? NextTrialEndsOn);
 
 public sealed record RecurringTransactionListResponse(
     IReadOnlyList<RecurringTransactionResponse> Items);

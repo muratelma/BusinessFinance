@@ -76,27 +76,45 @@ class PlanningController extends ChangeNotifier {
     await load();
   }
 
-  Future<bool> createRecurring(Map<String, Object?> input) =>
-      _submit(() => _repository.createRecurring(input), 'Plan oluşturuldu.');
+  Future<bool> createRecurring(Map<String, Object?> input) => _planChange(
+    () => _repository.createRecurring(input),
+    'Plan oluşturuldu.',
+  );
 
   Future<bool> updateRecurring(String id, Map<String, Object?> input) =>
-      _submit(
+      _planChange(
         () => _repository.updateRecurring(id, input),
         'Plan güncellendi.',
       );
 
-  Future<bool> endRecurring(String id, String lastDueDate) => _submit(
+  Future<bool> endRecurring(String id, String lastDueDate) => _planChange(
     () => _repository.endRecurring(id, lastDueDate),
     'Plan sona erdirildi.',
   );
 
-  Future<bool> setRecurringActive(String id, bool isActive) => _submit(
+  Future<bool> setRecurringActive(String id, bool isActive) => _planChange(
     () => _repository.setRecurringActive(id, isActive),
     isActive ? 'Plan etkinleştirildi.' : 'Plan duraklatıldı.',
   );
 
   Future<bool> deleteRecurring(String id) =>
-      _submit(() => _repository.deleteRecurring(id), 'Plan silindi.');
+      _planChange(() => _repository.deleteRecurring(id), 'Plan silindi.');
+
+  Future<bool> endSubscription(String id) => _planChange(
+    () => _repository.endSubscription(id),
+    'Abonelik iptal edildi.',
+  );
+
+  /// Plan değişikliği para taşımaz ama Planlananlar ve Özet'in bekleyenlerini
+  /// değiştirir; başarıda onlara haber verilir.
+  Future<bool> _planChange(
+    Future<void> Function() action,
+    String success,
+  ) async {
+    final done = await _submit(action, success);
+    if (done) financialDataChanges?.recurringPlansChanged();
+    return done;
+  }
 
   /// Son gerçekleştirme isteği, planın daha önceki bir kalemi beklediği için
   /// onay istedi. Hata değildir ve hata olarak gösterilmez: ekran sorar ve

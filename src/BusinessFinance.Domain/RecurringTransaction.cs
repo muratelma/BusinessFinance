@@ -87,6 +87,46 @@ public sealed class RecurringTransaction
 
     public bool IsTax => TaxKind is not null;
 
+    public const int MaximumServiceKeyLength = 40;
+    public const int MaximumTrialReminderDays = 7;
+
+    /// <summary>
+    /// Doluysa plan bir aboneliktir: hizmetin katalog anahtarı (<c>netflix</c>)
+    /// ya da listede olmayan hizmet için <see cref="CustomServiceKey"/>. Adı
+    /// <see cref="Description"/> taşır; anahtar yalnız logoyu ve kataloğu bulur.
+    /// Bu ayrımdan önce kurulmuş planlarda boştur ve uydurulmaz.
+    /// </summary>
+    public string? ServiceKey { get; private set; }
+
+    public const string CustomServiceKey = "custom";
+
+    /// <summary>Ücretsiz denemenin son günü; yalnız denemedeki abonelikte dolu.</summary>
+    public DateOnly? TrialEndsOn { get; private set; }
+
+    public SubscriptionTrialIntent? TrialIntent { get; private set; }
+
+    /// <summary>Deneme bitişinden kaç gün önce hatırlatılır (0 = aynı gün).</summary>
+    public int? TrialReminderDays { get; private set; }
+
+    /// <summary>
+    /// Geçmişi olan plan silindi: listelerden düşer, ürettiği kayıtlar kalır.
+    /// Geçmişi olmayan plan bu alana uğramadan gerçekten silinir.
+    /// </summary>
+    public DateTime? DeletedAtUtc { get; private set; }
+
+    public bool IsSubscription => ServiceKey is not null;
+
+    public bool IsTrial => TrialEndsOn is not null;
+
+    /// <summary>
+    /// Deneme sonunda iptal edilecek abonelik ücret üretmez; tutarı ve kaynağı
+    /// boş olabilir (ADR 0018'deki tutarsız vergi gibi, uydurulmaz).
+    /// </summary>
+    public bool HoldsForTrial => TrialIntent == SubscriptionTrialIntent.Cancel;
+
+    /// <summary>Plan kendiliğinden vade üretir mi (duraklatma ve deneme niyeti dahil).</summary>
+    public bool GeneratesOccurrences => IsActive && !HoldsForTrial && DeletedAtUtc is null;
+
     private RecurringTransaction()
     {
     }
@@ -111,7 +151,8 @@ public sealed class RecurringTransaction
         int? occurrenceLimit = null,
         TaxKind? taxKind = null,
         int? dayOfMonth = null,
-        int? selectedMonths = null)
+        int? selectedMonths = null,
+        SubscriptionTerms? subscription = null)
         : this(
             id,
             userId,
@@ -131,7 +172,8 @@ public sealed class RecurringTransaction
             occurrenceLimit,
             taxKind,
             dayOfMonth,
-            selectedMonths)
+            selectedMonths,
+            subscription)
     {
     }
 
@@ -156,7 +198,8 @@ public sealed class RecurringTransaction
         int? occurrenceLimit = null,
         TaxKind? taxKind = null,
         int? dayOfMonth = null,
-        int? selectedMonths = null)
+        int? selectedMonths = null,
+        SubscriptionTerms? subscription = null)
         : this(
             id,
             userId,
@@ -176,7 +219,47 @@ public sealed class RecurringTransaction
             occurrenceLimit,
             taxKind,
             dayOfMonth,
-            selectedMonths)
+            selectedMonths,
+            subscription)
+    {
+    }
+
+    /// <summary>
+    /// Deneme sonunda iptal edilecek aboneliği kurar: ücret üretmeyeceği için
+    /// tutarı ve kaynağı boş kalabilir. Ücretliye geçerken ikisi de yazılır.
+    /// </summary>
+    public RecurringTransaction(
+        Guid id,
+        Guid userId,
+        Category category,
+        TransactionScope scope,
+        RecurrenceFrequency frequency,
+        DateOnly startDate,
+        SubscriptionTerms subscription,
+        string? description = null,
+        int? dayOfMonth = null,
+        MonthEndBehavior monthEndBehavior = MonthEndBehavior.ClampToLastDay)
+        : this(
+            id,
+            userId,
+            null,
+            null,
+            null,
+            ValidateUnsourcedCategory(category, userId),
+            null,
+            CurrencyCode.TRY,
+            RecurringTransactionKind.Expense,
+            scope,
+            frequency,
+            startDate,
+            null,
+            monthEndBehavior,
+            description,
+            null,
+            null,
+            dayOfMonth,
+            null,
+            subscription)
     {
     }
 
@@ -316,7 +399,8 @@ public sealed class RecurringTransaction
         int? occurrenceLimit,
         TaxKind? taxKind,
         int? dayOfMonth,
-        int? selectedMonths)
+        int? selectedMonths,
+        SubscriptionTerms? subscription = null)
     {
         if (id == Guid.Empty) throw new ArgumentException("Recurring transaction id cannot be empty.", nameof(id));
         if (userId == Guid.Empty) throw new ArgumentException("User id cannot be empty.", nameof(userId));
@@ -344,8 +428,10 @@ public sealed class RecurringTransaction
         }
 
         ValidateTaxKind(taxKind, kind);
-        ValidateSource(sourceType, accountId, creditCardId, taxKind);
-        ValidateAmount(amount, currency, taxKind);
+        var holdsForTrial = subscription?.TrialIntent == SubscriptionTrialIntent.Cancel;
+        ValidateSubscription(subscription, kind, taxKind, sourceType);
+        ValidateSource(sourceType, accountId, creditCardId, taxKind, holdsForTrial);
+        ValidateAmount(amount, currency, taxKind, holdsForTrial);
         ValidateRhythm(frequency, startDate, endDate, monthEndBehavior, dayOfMonth, selectedMonths);
 
         Id = id;
@@ -370,6 +456,7 @@ public sealed class RecurringTransaction
         MonthEndBehavior = monthEndBehavior;
         Description = NormalizeDescription(description, taxKind);
         IsActive = true;
+        ApplySubscription(subscription);
     }
 
     /// <summary>
@@ -401,7 +488,9 @@ public sealed class RecurringTransaction
         int? selectedMonths,
         int generatedOccurrenceCount,
         DateOnly? nextOccurrenceDate,
-        bool isActive)
+        bool isActive,
+        SubscriptionTerms? subscription = null,
+        DateTime? deletedAtUtc = null)
     {
         ArgumentNullException.ThrowIfNull(category);
         if (account is not null && creditCard is not null)
@@ -442,8 +531,10 @@ public sealed class RecurringTransaction
 
         var currency = account?.Currency ?? creditCard?.Limit.Currency ?? CurrencyCode.TRY;
         ValidateTaxKind(taxKind, kind);
-        ValidateSource(sourceType, account?.Id, creditCard?.Id, taxKind);
-        ValidateAmount(amount, currency, taxKind);
+        var holdsForTrial = subscription?.TrialIntent == SubscriptionTrialIntent.Cancel;
+        ValidateSubscription(subscription, kind, taxKind, sourceType);
+        ValidateSource(sourceType, account?.Id, creditCard?.Id, taxKind, holdsForTrial);
+        ValidateAmount(amount, currency, taxKind, holdsForTrial);
         ValidateRhythm(frequency, startDate, endDate, monthEndBehavior, dayOfMonth, selectedMonths);
 
         if (nextOccurrenceDate is DateOnly next && next < startDate)
@@ -456,7 +547,12 @@ public sealed class RecurringTransaction
             throw new ArgumentException("A completed schedule cannot be active.", nameof(isActive));
         }
 
-        return new RecurringTransaction(
+        if (deletedAtUtc is not null && isActive)
+        {
+            throw new ArgumentException("A deleted plan cannot be active.", nameof(deletedAtUtc));
+        }
+
+        var restored = new RecurringTransaction(
             id,
             userId,
             sourceType,
@@ -479,6 +575,9 @@ public sealed class RecurringTransaction
             monthEndBehavior,
             NormalizeDescription(description, taxKind),
             isActive);
+        restored.ApplySubscription(subscription);
+        restored.DeletedAtUtc = deletedAtUtc;
+        return restored;
     }
 
     private RecurringTransaction(
@@ -597,8 +696,8 @@ public sealed class RecurringTransaction
         var sourceType = account is not null
             ? RecurringSourceType.Account
             : creditCard is not null ? RecurringSourceType.CreditCard : (RecurringSourceType?)null;
-        ValidateSource(sourceType, account?.Id, creditCard?.Id, TaxKind);
-        ValidateAmount(amount, Currency, TaxKind);
+        ValidateSource(sourceType, account?.Id, creditCard?.Id, TaxKind, HoldsForTrial);
+        ValidateAmount(amount, Currency, TaxKind, HoldsForTrial);
         var normalizedDescription = NormalizeDescription(description, TaxKind);
 
         CategoryId = category.Id;
@@ -726,6 +825,80 @@ public sealed class RecurringTransaction
         }
     }
 
+    /// <summary>
+    /// Denemenin sonucu verildi ("Ücretli devam ediyor"): abonelik artık
+    /// sıradan bir aboneliktir. Tutarı ve kaynağı önce yazılmış olmalıdır.
+    /// </summary>
+    public void ResolveTrial()
+    {
+        if (!IsTrial)
+        {
+            throw new InvalidOperationException("Only a subscription in trial can be resolved.");
+        }
+
+        if (AmountValue is null || SourceType is null)
+        {
+            throw new InvalidOperationException("A paid subscription requires an amount and a source.");
+        }
+
+        TrialEndsOn = null;
+        TrialIntent = null;
+        TrialReminderDays = null;
+    }
+
+    /// <summary>
+    /// Kullanıcı aboneliği (ya da denemeyi) sağlayıcıda iptal etti. Plan biter:
+    /// sıradaki günü kalmaz. Bugünden sonraki bekleyen vadeleri silmek
+    /// çağıranın işidir; vadesi gelmiş bekleyenler ödenebilir kalır.
+    /// </summary>
+    public void EndSubscription(DateOnly today)
+    {
+        if (!IsSubscription)
+        {
+            throw new InvalidOperationException("Only a subscription can be cancelled.");
+        }
+
+        if (today >= StartDate && (EndDate is null || EndDate > today))
+        {
+            EndDate = today;
+        }
+
+        NextOccurrenceDate = null;
+        IsActive = false;
+        TrialIntent = TrialIntent is null ? null : SubscriptionTrialIntent.Cancel;
+    }
+
+    /// <summary>
+    /// Geçmişi olan planı listelerden kaldırır: ürettiği kayıtlar ve ödenmiş
+    /// kalemler kalır, plan bir daha vade üretmez. Bekleyen kalemleri silmek
+    /// çağıranın işidir.
+    /// </summary>
+    public void MarkDeleted(DateTime utcNow)
+    {
+        if (utcNow.Kind != DateTimeKind.Utc)
+        {
+            throw new ArgumentException("Deletion time must be UTC.", nameof(utcNow));
+        }
+
+        DeletedAtUtc ??= utcNow;
+        NextOccurrenceDate = null;
+        IsActive = false;
+    }
+
+    /// <summary>
+    /// Silinen bekleyen kalemleri sayaçtan düşer. Sayaç planın kalem geçmişidir;
+    /// yedek onu kalem sayısıyla karşılaştırır ve silinen tahminler sayılmaz.
+    /// </summary>
+    public void ForgetPendingOccurrences(int removedCount)
+    {
+        if (removedCount < 0 || removedCount > GeneratedOccurrenceCount)
+        {
+            throw new ArgumentOutOfRangeException(nameof(removedCount), "Removed count is out of range.");
+        }
+
+        GeneratedOccurrenceCount -= removedCount;
+    }
+
     public void Activate()
     {
         if (NextOccurrenceDate is null)
@@ -832,6 +1005,41 @@ public sealed class RecurringTransaction
 
     public static bool IsMonthSelected(int mask, int month) => (mask & (1 << (month - 1))) != 0;
 
+    private static void ValidateSubscription(
+        SubscriptionTerms? subscription,
+        RecurringTransactionKind kind,
+        TaxKind? taxKind,
+        RecurringSourceType? sourceType)
+    {
+        if (subscription is null) return;
+        if (taxKind is not null)
+        {
+            throw new ArgumentException("A tax plan cannot be a subscription.", nameof(subscription));
+        }
+
+        // Abonelik bir giderdir; gelir planı abonelik olamaz.
+        if (kind != RecurringTransactionKind.Expense)
+        {
+            throw new ArgumentException("A subscription must be an expense.", nameof(subscription));
+        }
+
+        if (sourceType is null && subscription.TrialIntent != SubscriptionTrialIntent.Cancel)
+        {
+            throw new ArgumentException(
+                "Only a trial that will be cancelled can leave the source empty.",
+                nameof(subscription));
+        }
+    }
+
+    private void ApplySubscription(SubscriptionTerms? subscription)
+    {
+        if (subscription is null) return;
+        ServiceKey = subscription.ServiceKey;
+        TrialEndsOn = subscription.TrialEndsOn;
+        TrialIntent = subscription.TrialIntent;
+        TrialReminderDays = subscription.TrialReminderDays;
+    }
+
     private static void ValidateTaxKind(TaxKind? taxKind, RecurringTransactionKind kind)
     {
         if (taxKind is null) return;
@@ -852,13 +1060,14 @@ public sealed class RecurringTransaction
         RecurringSourceType? sourceType,
         Guid? accountId,
         Guid? creditCardId,
-        TaxKind? taxKind)
+        TaxKind? taxKind,
+        bool holdsForTrial = false)
     {
         var valid = sourceType switch
         {
             RecurringSourceType.Account => accountId is not null && creditCardId is null,
             RecurringSourceType.CreditCard => creditCardId is not null && accountId is null,
-            null => taxKind is not null && accountId is null && creditCardId is null,
+            null => (taxKind is not null || holdsForTrial) && accountId is null && creditCardId is null,
             _ => false
         };
 
@@ -872,11 +1081,15 @@ public sealed class RecurringTransaction
         }
     }
 
-    private static void ValidateAmount(Money? amount, CurrencyCode currency, TaxKind? taxKind)
+    private static void ValidateAmount(
+        Money? amount,
+        CurrencyCode currency,
+        TaxKind? taxKind,
+        bool holdsForTrial = false)
     {
         if (amount is null)
         {
-            if (taxKind is null)
+            if (taxKind is null && !holdsForTrial)
             {
                 throw new ArgumentException("A recurring transaction that is not a tax requires an amount.", nameof(amount));
             }

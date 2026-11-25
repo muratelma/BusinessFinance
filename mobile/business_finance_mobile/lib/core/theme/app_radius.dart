@@ -19,6 +19,10 @@ abstract final class AppRadius {
 
   /// Chip ve etiket: tam yuvarlak uç.
   static const double chip = 999;
+
+  /// Hizmet logosunun köşesi, kenarının oranı olarak (uygulama simgesi
+  /// biçimi; 40 dp'de ~10, 48 dp'de ~12).
+  static const double logoRatio = 0.24;
 }
 
 /// Dokunulan öğelerin boyları. Düğme yüksekliği temadan gelir; bu adlar

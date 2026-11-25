@@ -89,6 +89,9 @@ flutter:
     - assets/brand/nomiva_isaret_koyu_zemin.svg
     - assets/brand/nomiva_isaret_acik_zemin.svg
     - assets/brand/nomiva_isaret_acilis.png
+    # Abonelik kataloğunun hizmet simgeleri (App Store simgeleri; ticari
+    # kullanım ve lisans yayından önce ayrıca incelenecek, 24 Kasım 2026).
+    - assets/services/
     - assets/fonts/figtree/OFL.txt
 
   # Figtree yalnız giriş akışında kullanılır (kullanıcı kararı, 7 Kasım

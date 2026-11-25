@@ -45,15 +45,30 @@ internal sealed class FakeRecurringRepository : IRecurringTransactionRepository
     public List<RecurringTransactionOccurrence> Removed { get; } = [];
     public int SaveCount { get; private set; }
 
+    // Gerçek depo gibi silinmiş planı göstermez (sorgu süzgeci).
     public Task<RecurringTransaction?> FindOwnedByIdAsync(
         Guid recurringTransactionId, Guid userId, bool track, CancellationToken cancellationToken) =>
         Task.FromResult(Recurring.SingleOrDefault(item =>
-            item.Id == recurringTransactionId && item.UserId == userId));
+            item.Id == recurringTransactionId && item.UserId == userId && item.DeletedAtUtc is null));
 
     public Task<IReadOnlyList<RecurringTransaction>> ListAsync(
         Guid userId, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<RecurringTransaction>>(
-            Recurring.Where(item => item.UserId == userId).ToArray());
+            Recurring.Where(item => item.UserId == userId && item.DeletedAtUtc is null).ToArray());
+
+    public Task<bool> DetachRetiredOccurrenceAsync(
+        Guid userId, Guid? transactionId, Guid? chargeId, CancellationToken cancellationToken)
+    {
+        var occurrence = Occurrences.SingleOrDefault(item =>
+            item.UserId == userId &&
+            ((transactionId != null && item.BudgetTransactionId == transactionId) ||
+             (chargeId != null && item.CreditCardChargeId == chargeId)) &&
+            Recurring.Any(plan => plan.Id == item.RecurringTransactionId && plan.DeletedAtUtc is not null));
+        if (occurrence is null) return Task.FromResult(false);
+        Occurrences.Remove(occurrence);
+        Removed.Add(occurrence);
+        return Task.FromResult(true);
+    }
 
     public Task<IReadOnlyList<RecurringTransactionOccurrence>> ListPlanOccurrencesAsync(
         Guid recurringTransactionId, Guid userId, CancellationToken cancellationToken) =>
@@ -92,7 +107,7 @@ internal sealed class FakeRecurringRepository : IRecurringTransactionRepository
     public Task<IReadOnlyList<RecurringTransaction>> ListDueAsync(
         Guid userId, DateOnly throughDate, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<RecurringTransaction>>(Recurring.Where(item =>
-            item.UserId == userId && item.IsActive &&
+            item.UserId == userId && item.IsActive && !item.HoldsForTrial && item.DeletedAtUtc is null &&
             item.NextOccurrenceDate is DateOnly next && next <= throughDate).ToArray());
 
     public Task AddAsync(RecurringTransaction recurring, CancellationToken cancellationToken)
@@ -256,13 +271,25 @@ internal sealed class FakeAccountRepository(params Account[] accounts) : IAccoun
 
 internal sealed class FakeCategoryRepository(params Category[] categories) : ICategoryRepository
 {
+    private readonly List<Category> items = [.. categories];
+
+    public IReadOnlyList<Category> Items => items;
+
     public Task<Category?> FindOwnedByIdAsync(
         Guid categoryId, Guid userId, CancellationToken cancellationToken) =>
-        Task.FromResult(categories.SingleOrDefault(item => item.Id == categoryId && item.UserId == userId));
+        Task.FromResult(items.SingleOrDefault(item => item.Id == categoryId && item.UserId == userId));
     public Task EnsureDefaultsAsync(Guid userId, CancellationToken cancellationToken) => throw new NotSupportedException();
-    public Task AddAsync(Category category, CancellationToken cancellationToken) => throw new NotSupportedException();
+    public Task AddAsync(Category category, CancellationToken cancellationToken)
+    {
+        items.Add(category);
+        return Task.CompletedTask;
+    }
     public Task<bool> ExistsByNameAndTypeAsync(Guid userId, string name, CategoryType type, CancellationToken cancellationToken) => throw new NotSupportedException();
-    public Task<IReadOnlyList<Category>> ListAsync(Guid userId, CategoryType? type, bool? isActive, CancellationToken cancellationToken) => throw new NotSupportedException();
+    public Task<IReadOnlyList<Category>> ListAsync(Guid userId, CategoryType? type, bool? isActive, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<Category>>(items
+            .Where(item => item.UserId == userId && (type == null || item.Type == type) &&
+                           (isActive == null || item.IsActive == isActive))
+            .ToArray());
     public Task UpdateOwnedAsync(Category category, Guid userId, CancellationToken cancellationToken) => throw new NotSupportedException();
 }
 

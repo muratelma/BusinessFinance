@@ -28,7 +28,28 @@ public sealed record RecurringTransactionDto(
     bool IsActive,
     TaxKind? TaxKind = null,
     int? DayOfMonth = null,
-    int? SelectedMonths = null);
+    int? SelectedMonths = null,
+    string? ServiceKey = null,
+    DateOnly? TrialEndsOn = null,
+    SubscriptionTrialIntent? TrialIntent = null,
+    int? TrialReminderDays = null);
+
+/// <summary>
+/// Aboneliklere ayda giden para: yıllık ve üç aylık ücretler aya bölünür,
+/// denemedeki ve duraklatılmış abonelik sayılmaz. İstemci toplama yapmaz.
+/// </summary>
+public sealed record SubscriptionSummaryDto(
+    decimal MonthlyTotal,
+    CurrencyCode Currency,
+    int Count,
+    int TrialCount,
+    DateOnly? NextTrialEndsOn);
+
+/// <summary>
+/// Kullanıcı aboneliği ya da denemeyi sağlayıcıda iptal etti: bugünden sonraki
+/// vadeler beklenmez, vadesi gelmiş bekleyen ödenebilir kalır.
+/// </summary>
+public sealed record EndSubscriptionCommand(Guid RecurringTransactionId);
 
 /// <param name="Amount">Bu dönemin tutarı; bilinmiyorsa boştur.</param>
 /// <param name="ClosedByTransactionId">
@@ -84,7 +105,14 @@ public sealed record CreateRecurringTransactionCommand(
     int? OccurrenceLimit = null,
     TaxKind? TaxKind = null,
     int? DayOfMonth = null,
-    int? SelectedMonths = null);
+    int? SelectedMonths = null,
+
+    // Doluysa plan bir aboneliktir. Kategori boş gelirse abonelik kategorisi
+    // (rolüyle bulunur ya da açılır) kullanılır.
+    string? ServiceKey = null,
+    DateOnly? TrialEndsOn = null,
+    SubscriptionTrialIntent? TrialIntent = null,
+    int? TrialReminderDays = null);
 
 /// <summary>
 /// Bir planın tam güncel hâli. Ritim alanlarından biri değişirse plan yeni
@@ -110,7 +138,10 @@ public sealed record UpdateRecurringTransactionCommand(
     // Değişikliğin ilk etkilediği vade (D1, 22 Kasım 2026). Verilirse daha
     // önceki dönemler eski tutar ve kaynakla kalır; ritim değişikliğiyle
     // birlikte verilemez.
-    DateOnly? EffectiveFrom = null);
+    DateOnly? EffectiveFrom = null,
+
+    // Denemenin sonucu "ücretli devam ediyor": aynı yazmada deneme kalkar.
+    bool ResolveTrial = false);
 
 /// <summary>
 /// Planı bir vadeden sonra bitirir (D2): o vadeye kadarki dönemler bekler,
@@ -265,6 +296,16 @@ public interface IRecurringTransactionRepository
     /// aynı sınırda bekleyene dönerler.
     /// </summary>
     Task<IReadOnlyList<RecurringTransactionOccurrence>> ListClosedByAsync(
+        Guid userId,
+        Guid? transactionId,
+        Guid? chargeId,
+        CancellationToken cancellationToken);
+    /// <summary>
+    /// Silinmiş bir planın ödemesi İşlemler'den iptal edilirken o ödemeyi
+    /// taşıyan kalemi izlenen değişikliklere silinmek üzere ekler (yazmaz);
+    /// kayıt silinmiş bir plana ait değilse <see langword="false"/>.
+    /// </summary>
+    Task<bool> DetachRetiredOccurrenceAsync(
         Guid userId,
         Guid? transactionId,
         Guid? chargeId,

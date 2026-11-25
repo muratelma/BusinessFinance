@@ -23,6 +23,10 @@ abstract interface class PlanningRepositoryContract {
   /// 409 when it did, so history is never orphaned.
   Future<void> deleteRecurring(String id);
 
+  /// "Aboneliği iptal ettim" / "Denemeyi iptal ettim": bugünden sonraki
+  /// vadeler beklenmez, vadesi gelmiş bekleyen ödenebilir kalır.
+  Future<void> endSubscription(String id);
+
   /// [paidOn] kaydın yazılacağı gündür; verilirse vadesi gelmemiş kalem de
   /// gerçekleşir. Verilmezse kayıt vade gününe yazılır. [allowEarlierPending]
   /// sıra atlamanın açık onayıdır; onaysız istek, önceki bir kalem bekliyorsa
@@ -73,6 +77,8 @@ class PlanningRepository implements PlanningRepositoryContract {
         'daysAhead': '$daysAhead',
       },
     ).query;
+    // Özet ayrı okunur: okunamazsa ekran özetsiz çizilir, liste düşmez.
+    final summary = _loadSummary(asOfDate);
     final responses = await Future.wait([
       _client.get('/api/v1/recurring-transactions'),
       _client.get('/api/v1/recurring-transactions/occurrences'),
@@ -132,8 +138,50 @@ class PlanningRepository implements PlanningRepositoryContract {
           .where((card) => card['isActive'] == true)
           .map(PlanningChoice.fromJson)
           .toList(growable: false),
+      recurringSummary: await summary,
     );
   }
+
+  /// Bu ayın tekrarlayan toplamları Planlananlar'ın dönem özetinden (aynı
+  /// sorgu, tür `recurring`), abonelik toplamı kendi ucundan okunur.
+  Future<RecurringSummary?> _loadSummary(String asOfDate) async {
+    try {
+      final today = DateTime.parse(asOfDate);
+      String iso(DateTime d) =>
+          '${d.year}-${d.month.toString().padLeft(2, '0')}-'
+          '${d.day.toString().padLeft(2, '0')}';
+      final from = DateTime(today.year, today.month);
+      final to = DateTime(today.year, today.month + 1, 0);
+      final responses = await Future.wait([
+        _client.get(
+          Uri(
+            path: '/api/v1/financial-activities/planned',
+            queryParameters: {
+              'asOfDate': asOfDate,
+              'from': iso(from),
+              'to': iso(to),
+              'type': 'recurring',
+            },
+          ).toString(),
+        ),
+        _client.get('/api/v1/recurring-transactions/subscription-summary'),
+      ]);
+      final planned = responses[0].requireObject();
+      final period = planned['period'];
+      if (period is! Map<String, dynamic>) return null;
+      return RecurringSummary.fromJson(
+        month: today.month,
+        period: period,
+        subscriptions: responses[1].requireObject(),
+      );
+    } on Object {
+      return null;
+    }
+  }
+
+  @override
+  Future<void> endSubscription(String id) async =>
+      _client.post('/api/v1/recurring-transactions/$id/end-subscription');
 
   @override
   Future<void> createRecurring(Map<String, Object?> input) async =>

@@ -136,6 +136,7 @@ class DesignActivities extends Fake implements ActivityRepositoryContract {
     required PlannedHorizon horizon,
     DateTime? today,
     TransactionScope? scope,
+    bool includeTrialEnds = false,
   }) async {
     final data = _scopeData(scope);
     return PlannedActivityPage(

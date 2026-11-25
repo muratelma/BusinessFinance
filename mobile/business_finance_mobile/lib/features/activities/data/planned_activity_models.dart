@@ -9,7 +9,11 @@ enum PlannedKind {
   payableObligation('payable-obligation'),
   receivableObligation('receivable-obligation'),
   counterpartyPayable('counterparty-payable-due'),
-  counterpartyReceivable('counterparty-receivable-due');
+  counterpartyReceivable('counterparty-receivable-due'),
+
+  /// Aboneliğin ücretsiz denemesinin son günü: tutarsız, para hareketi
+  /// değildir; yalnız istenirse gelir (`includeTrialEnds`).
+  trialEnd('subscription-trial-end');
 
   const PlannedKind(this.apiValue);
   final String apiValue;
@@ -24,6 +28,7 @@ enum PlannedKind {
     'receivable-obligation' => receivableObligation,
     'counterparty-payable-due' => counterpartyPayable,
     'counterparty-receivable-due' => counterpartyReceivable,
+    'subscription-trial-end' => trialEnd,
     _ => throw FormatException('Bilinmeyen planlanan tür: $value'),
   };
 
@@ -37,6 +42,7 @@ enum PlannedKind {
     receivableObligation => 'Tahsil edilecek',
     counterpartyPayable => 'Kişiye ödeme',
     counterpartyReceivable => 'Kişiden tahsilat',
+    trialEnd => 'Deneme bitişi',
   };
 }
 
@@ -115,7 +121,8 @@ enum PlannedAction {
   payObligation('pay-obligation'),
   collectObligation('collect-obligation'),
   payCounterparty('pay-counterparty'),
-  collectCounterparty('collect-counterparty');
+  collectCounterparty('collect-counterparty'),
+  reviewTrial('review-trial');
 
   const PlannedAction(this.apiValue);
   final String apiValue;
@@ -129,6 +136,7 @@ enum PlannedAction {
     'collect-obligation' => collectObligation,
     'pay-counterparty' => payCounterparty,
     'collect-counterparty' => collectCounterparty,
+    'review-trial' => reviewTrial,
     _ => throw FormatException('Bilinmeyen eylem: $value'),
   };
 
@@ -141,6 +149,7 @@ enum PlannedAction {
     collectObligation => 'Tahsil et',
     payCounterparty => 'Öde',
     collectCounterparty => 'Tahsil et',
+    reviewTrial => 'Aboneliği aç',
   };
 }
 
@@ -170,6 +179,9 @@ class PlannedActivity {
     this.categoryName,
     this.recurringTransactionId,
     this.taxKind,
+    this.serviceKey,
+    this.trialIntent,
+    this.trialReminderDays,
   });
 
   factory PlannedActivity.fromJson(Map<String, dynamic> json) =>
@@ -200,6 +212,9 @@ class PlannedActivity {
         actionSequence: json['actionSequence'] as int?,
         recurringTransactionId: json['recurringTransactionId'] as String?,
         taxKind: json['taxKind'] as String?,
+        serviceKey: json['serviceKey'] as String?,
+        trialIntent: json['trialIntent'] as String?,
+        trialReminderDays: json['trialReminderDays'] as int?,
       );
 
   final String plannedActivityId;
@@ -263,6 +278,14 @@ class PlannedActivity {
 
   bool get isTax => taxKind != null;
 
+  /// Deneme bitişi satırında hizmet, niyet (`continue` / `cancel`) ve
+  /// hatırlatmanın kaç gün önce olacağı; diğer türlerde boş.
+  final String? serviceKey;
+  final String? trialIntent;
+  final int? trialReminderDays;
+
+  bool get isTrialEnd => plannedKind == PlannedKind.trialEnd;
+
   /// Aynı kalem, bu dönem için yazılmış tutarla ("Tutarı gir"). Sunucudan
   /// yeni okuma gelene kadar açık panel eski tutarı göstermesin diye.
   PlannedActivity withAmount(String value) => PlannedActivity(
@@ -290,6 +313,9 @@ class PlannedActivity {
     taxKind: taxKind,
     postsToCard: postsToCard,
     isMixedStatement: isMixedStatement,
+    serviceKey: serviceKey,
+    trialIntent: trialIntent,
+    trialReminderDays: trialReminderDays,
   );
 
   bool get needsAttention => readiness == PlannedReadiness.needsAttention;

@@ -55,7 +55,7 @@ internal sealed class EfUnusedAccountDeletion(BusinessFinanceDbContext dbContext
                await dbContext.CreditCardPayments.AnyAsync(
                    item => item.UserId == userId && item.AccountId == accountId,
                    cancellationToken) ||
-               await dbContext.RecurringTransactions.AnyAsync(
+               await dbContext.RecurringTransactions.IgnoreQueryFilters().AnyAsync(
                    item => item.UserId == userId && item.AccountId == accountId,
                    cancellationToken) ||
                await dbContext.RecurringTransactionOccurrences.AnyAsync(

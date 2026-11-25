@@ -56,7 +56,9 @@ public sealed class MigrationHistoryTests
         "AddCounterpartyScopeAndLoans",
         "AddCounterpartyPaidNow",
         "AddCounterpartyCardPayments",
-        "AddCounterpartyWriteOffsAndRemainderDiscounts"
+        "AddCounterpartyWriteOffsAndRemainderDiscounts",
+        "AddSubscriptionsAndPlanRetirement",
+        "AdoptSubscriptionCategories"
     ];
 
     [Fact]
@@ -1339,6 +1341,59 @@ public sealed class MigrationHistoryTests
 
             var guard = Assert.IsType<SqlOperation>(migration.Migration.DownOperations[0]);
             Assert.Contains("THROW 50026", guard.Sql, StringComparison.Ordinal);
+        }
+    }
+
+    /// <summary>
+    /// Abonelik ve deneme bilgisi, silinme anı yenidir: eski plan için
+    /// bilinmez, kolonlar nullable eklenir ve doldurulmaz. CHECK'ler
+    /// kolonlardan sonra gelir. Geri dönüş silinmiş ya da abonelik bilgisi
+    /// taşıyan plan varsa durur.
+    /// </summary>
+    [Fact]
+    public void AddSubscriptionsAndPlanRetirement_AddsNullableColumnsBeforeTheirChecks()
+    {
+        var migration = LoadMigrations(out var context).Single(entry =>
+            entry.Id.EndsWith("_AddSubscriptionsAndPlanRetirement", StringComparison.Ordinal));
+        using (context)
+        {
+            var up = migration.Migration.UpOperations.ToList();
+            var columns = up.OfType<AddColumnOperation>().ToList();
+            Assert.Equal(
+                ["DeletedAtUtc", "ServiceKey", "TrialEndsOn", "TrialIntent", "TrialReminderDays"],
+                columns.Select(column => column.Name).Order(StringComparer.Ordinal).ToArray());
+            Assert.All(columns, column =>
+            {
+                Assert.Equal("RecurringTransactions", column.Table);
+                Assert.True(column.IsNullable);
+                Assert.Null(column.DefaultValue);
+            });
+            Assert.Empty(up.OfType<SqlOperation>());
+
+            var lastColumn = columns.Max(column => up.IndexOf(column));
+            Assert.All(up.OfType<AddCheckConstraintOperation>(), check =>
+                Assert.True(lastColumn < up.IndexOf(check), check.Name));
+
+            var guard = Assert.IsType<SqlOperation>(migration.Migration.DownOperations[0]);
+            Assert.Contains("THROW 50027", guard.Sql, StringComparison.Ordinal);
+        }
+    }
+
+    /// <summary>
+    /// Varsayılan setin eski "Abonelikler" kategorisi abonelik rolünü alır;
+    /// rolü olan kullanıcıya dokunulmaz, yalnız gider kategorisi seçilir.
+    /// </summary>
+    [Fact]
+    public void AdoptSubscriptionCategories_OnlyAdoptsAnUnroledExpenseCategory()
+    {
+        var migration = LoadMigrations(out var context).Single(entry =>
+            entry.Id.EndsWith("_AdoptSubscriptionCategories", StringComparison.Ordinal));
+        using (context)
+        {
+            var sql = Assert.IsType<SqlOperation>(Assert.Single(migration.Migration.UpOperations)).Sql;
+            Assert.Contains("[Type] = 2 AND c.[Role] IS NULL", sql, StringComparison.Ordinal);
+            Assert.Contains("o.[Role] = 5", sql, StringComparison.Ordinal);
+            Assert.Contains("[Rank] = 1", sql, StringComparison.Ordinal);
         }
     }
 

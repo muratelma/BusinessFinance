@@ -807,6 +807,7 @@ class _FakeRepository implements ActivityRepositoryContract {
     required PlannedHorizon horizon,
     DateTime? today,
     TransactionScope? scope,
+    bool includeTrialEnds = false,
   }) async =>
       plannedPage ??
       const PlannedActivityPage(

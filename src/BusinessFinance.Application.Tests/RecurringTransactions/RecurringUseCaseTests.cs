@@ -455,7 +455,8 @@ public sealed class RecurringUseCaseTests
         var (recurring, _, _) = CreateRecurring(UserId, new DateOnly(2026, 8, 1));
         var repository = new FakeRecurringRepository(recurring);
         var useCase = new DeleteRecurringTransactionUseCase(
-            new FakeCurrentUser(UserId), repository);
+            new FakeCurrentUser(UserId), repository,
+            new FixedTimeProvider(new DateTimeOffset(2026, 11, 24, 10, 0, 0, TimeSpan.Zero)));
 
         var result = await useCase.ExecuteAsync(
             new DeleteRecurringTransactionCommand(recurring.Id));
@@ -466,11 +467,12 @@ public sealed class RecurringUseCaseTests
     }
 
     /// <summary>
-    /// Once a plan produced real movements, deleting it would strand them: the
-    /// feed reads their origin and cancel lock from this link.
+    /// Geçmişi olan plan da silinir (kullanıcı kararı, 24 Kasım 2026): plan
+    /// listelerden kalkar, bekleyen tahminleri gider, ödenmiş kalemleri ve
+    /// kayıtları kalır. Plan gerçekten silinmez; geçmiş ona bağlıdır.
     /// </summary>
     [Fact]
-    public async Task Delete_WhenThePlanAlreadyProducedMovements_IsRefused()
+    public async Task Delete_WhenThePlanAlreadyProducedMovements_RetiresItAndDropsPendingItems()
     {
         var (recurring, _, _) = CreateRecurring(UserId, new DateOnly(2026, 8, 1));
         var repository = new FakeRecurringRepository(recurring)
@@ -478,15 +480,24 @@ public sealed class RecurringUseCaseTests
             DeletionResult = RecurringDeletionResult.HasRealizedHistory,
         };
         var useCase = new DeleteRecurringTransactionUseCase(
-            new FakeCurrentUser(UserId), repository);
+            new FakeCurrentUser(UserId), repository,
+            new FixedTimeProvider(new DateTimeOffset(2026, 11, 24, 10, 0, 0, TimeSpan.Zero)));
+
+        var pending = RecurringTransactionOccurrence.Create(Guid.NewGuid(), recurring, new DateOnly(2026, 8, 1));
+        recurring.AdvanceAfter(new DateOnly(2026, 8, 1));
+        repository.Occurrences.Add(pending);
 
         var result = await useCase.ExecuteAsync(
             new DeleteRecurringTransactionCommand(recurring.Id));
 
-        Assert.False(result.IsSuccess);
-        Assert.Equal("recurring.has_realized_history", result.Error.Code);
-        Assert.Equal(ApplicationErrorType.Conflict, result.Error.Type);
+        Assert.True(result.IsSuccess);
+        Assert.NotNull(recurring.DeletedAtUtc);
+        Assert.False(recurring.GeneratesOccurrences);
+        Assert.Null(recurring.NextOccurrenceDate);
+        Assert.Equal(0, recurring.GeneratedOccurrenceCount);
+        Assert.Equal([pending], repository.Removed);
         Assert.Single(repository.Recurring);
+        Assert.Empty(await repository.ListAsync(UserId, CancellationToken.None));
     }
 
     [Fact]
@@ -494,7 +505,7 @@ public sealed class RecurringUseCaseTests
     {
         var repository = new FakeRecurringRepository();
         var useCase = new DeleteRecurringTransactionUseCase(
-            new FakeCurrentUser(null), repository);
+            new FakeCurrentUser(null), repository, TimeProvider.System);
 
         var result = await useCase.ExecuteAsync(
             new DeleteRecurringTransactionCommand(Guid.NewGuid()));

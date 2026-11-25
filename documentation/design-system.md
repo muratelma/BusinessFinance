@@ -2352,3 +2352,22 @@ Kullanıcının emülatör incelemesinden (kararlar `stages/06.3-planlananlar/RE
   boş bütçe yazısı tek satır. Yaklaşanlar satırı 56 dp. Kategori kartında iki
   başlık 13 sp, çizgi Varlık durumu tonunda, toplam ve fark 18 sp;
   karşılaştırma yoksa aynı düzende `Gider yoktu`; geçmiş ayda `Ekim toplamı`.
+
+## Tekrarlayanlar ve abonelik parçaları · 24 Kasım 2026
+
+- **`ServiceMark`** (`features/planning/subscriptions/service_catalog.dart`):
+  hizmet logosu ya da ad baş harfli yedek; köşe `AppRadius.logoRatio` ile
+  boyuta oranlıdır. Katalog ve logolar tek yerde (`assets/services/`,
+  `service_catalog.dart`); App Store simgeleri şimdilik, lisans yayından önce.
+- **`RecurringIdentityCard`**, **`RecurringStrip`**, **`RecurringDueTimeline`**,
+  **`RecurringManageRow`**, **`RecurringRowsCard`**, **`RecurringEmptyRow`**
+  (`features/planning/presentation/recurring_parts.dart`): ayrıntının kimlik
+  kartı ve şeridi, açık vadelerin zaman çizelgesi (gün yaprağı ve nokta; tek
+  satırda nokta çizilmez), yönetim satırı.
+- **`AppFormSheet`**: `header` (panelin başlık parçası, örn. logolu başlık) ve
+  `fullWidthSubmit` (tam genişlik düğme) eklendi.
+- **`AppFirstUseView.secondaryLabel`**: iki düğmeli ilk kullanım.
+- **`RecurringTrialTag`** (`recurring_parts.dart`): `Deneme` etiketi;
+  Tekrarlayanlar satırı ve Planlananlar'ın deneme bitişi satırı kullanır.
+- Renk: `AppFinanceColors.trialContainer` / `onTrialContainer` (deneme
+  etiketi ve şeridi). Tarih: `DateText.dayShortMonthYear`.

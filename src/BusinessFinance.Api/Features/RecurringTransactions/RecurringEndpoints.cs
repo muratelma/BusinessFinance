@@ -42,6 +42,16 @@ public static class RecurringEndpoints
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status404NotFound);
+        group.MapPost("/{recurringTransactionId:guid}/end-subscription", EndSubscriptionAsync)
+            .WithName("EndSubscription")
+            .Produces<RecurringTransactionResponse>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+        group.MapGet("/subscription-summary", SubscriptionSummaryAsync)
+            .WithName("GetSubscriptionSummary")
+            .Produces<SubscriptionSummaryResponse>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status401Unauthorized);
         group.MapDelete("/{recurringTransactionId:guid}", DeleteAsync)
             .WithName("DeleteRecurringTransaction")
             .Produces(StatusCodes.Status204NoContent)
@@ -130,7 +140,39 @@ public static class RecurringEndpoints
             return false;
         }
 
-        if (!TryParsePlanAmount(request.Amount, taxKind is not null, httpContext, out var amount, out error))
+        SubscriptionTrialIntent? trialIntent = request.TrialIntent switch
+        {
+            null => null,
+            "continue" => SubscriptionTrialIntent.Continue,
+            "cancel" => SubscriptionTrialIntent.Cancel,
+            _ => (SubscriptionTrialIntent)0
+        };
+        if (trialIntent == (SubscriptionTrialIntent)0)
+        {
+            error = ApiProblemResults.Validation(
+                httpContext, "Trial intent must be continue or cancel.", "recurring.invalid_trial_intent");
+            return false;
+        }
+
+        DateOnly? trialEndsOn = null;
+        if (request.TrialEndsOn is not null)
+        {
+            if (!FinanceContract.TryParseDate(request.TrialEndsOn, out var parsedTrialEnd))
+            {
+                error = ApiProblemResults.Validation(
+                    httpContext, "Trial end must use the yyyy-MM-dd format.", "recurring.trial_end_invalid");
+                return false;
+            }
+
+            trialEndsOn = parsedTrialEnd;
+        }
+
+        if (!TryParsePlanAmount(
+                request.Amount,
+                taxKind is not null || trialIntent == SubscriptionTrialIntent.Cancel,
+                httpContext,
+                out var amount,
+                out error))
         {
             return false;
         }
@@ -199,7 +241,11 @@ public static class RecurringEndpoints
             request.OccurrenceLimit,
             taxKind,
             request.DayOfMonth,
-            rhythm.SelectedMonths);
+            rhythm.SelectedMonths,
+            request.ServiceKey,
+            trialEndsOn,
+            trialIntent,
+            request.TrialReminderDays);
         error = null;
         return true;
     }
@@ -276,7 +322,8 @@ public static class RecurringEndpoints
             rhythm.MonthEndBehavior,
             request.DayOfMonth,
             rhythm.SelectedMonths,
-            effectiveFrom), cancellationToken);
+            effectiveFrom,
+            request.ResolveTrial ?? false), cancellationToken);
         return result.IsSuccess
             ? Results.Ok(ToResponse(result.Value))
             : result.Error.ToProblemResult(httpContext);
@@ -313,6 +360,35 @@ public static class RecurringEndpoints
         return result.IsSuccess
             ? Results.Ok(ToResponse(result.Value))
             : result.Error.ToProblemResult(httpContext);
+    }
+
+    private static async Task<IResult> EndSubscriptionAsync(
+        Guid recurringTransactionId,
+        EndSubscriptionUseCase useCase,
+        HttpContext httpContext,
+        CancellationToken cancellationToken)
+    {
+        var result = await useCase.ExecuteAsync(
+            new EndSubscriptionCommand(recurringTransactionId), cancellationToken);
+        return result.IsSuccess
+            ? Results.Ok(ToResponse(result.Value))
+            : result.Error.ToProblemResult(httpContext);
+    }
+
+    private static async Task<IResult> SubscriptionSummaryAsync(
+        GetSubscriptionSummaryUseCase useCase,
+        HttpContext httpContext,
+        CancellationToken cancellationToken)
+    {
+        var result = await useCase.ExecuteAsync(cancellationToken);
+        if (!result.IsSuccess) return result.Error.ToProblemResult(httpContext);
+        var summary = result.Value;
+        return Results.Ok(new SubscriptionSummaryResponse(
+            FinanceContract.Money(summary.MonthlyTotal),
+            summary.Currency.ToString(),
+            summary.Count,
+            summary.TrialCount,
+            summary.NextTrialEndsOn is DateOnly next ? FinanceContract.Date(next) : null));
     }
 
     private static async Task<IResult> SetActiveAsync(
@@ -517,7 +593,16 @@ public static class RecurringEndpoints
         recurring.IsActive,
         TaxContractValues.OptionalTaxKindValue(recurring.TaxKind),
         recurring.DayOfMonth,
-        TaxContractValues.MonthsValue(recurring.SelectedMonths));
+        TaxContractValues.MonthsValue(recurring.SelectedMonths),
+        recurring.ServiceKey,
+        recurring.TrialEndsOn is DateOnly trialEnd ? FinanceContract.Date(trialEnd) : null,
+        recurring.TrialIntent switch
+        {
+            SubscriptionTrialIntent.Continue => "continue",
+            SubscriptionTrialIntent.Cancel => "cancel",
+            _ => null
+        },
+        recurring.TrialReminderDays);
 
     internal static RecurringOccurrenceResponse ToResponse(RecurringOccurrenceDto occurrence) => new(
         occurrence.Id,

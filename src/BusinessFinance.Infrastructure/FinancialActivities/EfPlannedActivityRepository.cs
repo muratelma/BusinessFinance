@@ -229,6 +229,7 @@ internal sealed class EfPlannedActivityRepository(BusinessFinanceDbContext dbCon
             .Where(recurring => recurring.UserId == userId &&
                                 (scheduleId == null || recurring.Id == scheduleId) &&
                                 recurring.IsActive &&
+                                recurring.TrialIntent != SubscriptionTrialIntent.Cancel &&
                                 (scope == null || recurring.Scope == scope) &&
                                 recurring.NextOccurrenceDate != null &&
                                 recurring.NextOccurrenceDate <= horizonDate)
@@ -403,6 +404,64 @@ internal sealed class EfPlannedActivityRepository(BusinessFinanceDbContext dbCon
             scheduleId,
             taxKind,
             PostsToCard: sourceType == RecurringSourceType.CreditCard);
+    }
+
+    /// <summary>
+    /// Sürmekte olan denemelerin bitiş günleri: tutarsız, "nötr" satırlar.
+    /// Silinmiş plan sorgu süzgeciyle, iptal edilen ya da ücretliye geçen
+    /// abonelik (deneme kalkar ya da plan pasifleşir) koşulla düşer.
+    /// </summary>
+    public async Task<IReadOnlyList<PlannedActivityDto>> ListTrialEndsAsync(
+        Guid userId,
+        DateOnly asOfDate,
+        DateOnly horizonDate,
+        TransactionScope? scope,
+        CancellationToken cancellationToken)
+    {
+        var plans = await dbContext.RecurringTransactions.AsNoTracking()
+            .Where(plan => plan.UserId == userId && plan.IsActive &&
+                           plan.TrialEndsOn != null &&
+                           plan.TrialEndsOn >= asOfDate && plan.TrialEndsOn <= horizonDate &&
+                           (scope == null || plan.Scope == scope))
+            .ToArrayAsync(cancellationToken);
+        if (plans.Length == 0) return [];
+
+        var categoryIds = plans.Select(plan => plan.CategoryId).Distinct().ToArray();
+        var categories = await dbContext.Categories.AsNoTracking()
+            .Where(category => category.UserId == userId && categoryIds.Contains(category.Id))
+            .ToDictionaryAsync(category => category.Id, category => category.Name, cancellationToken);
+        return
+        [
+            .. plans.Select(plan =>
+            {
+                var categoryName = categories.GetValueOrDefault(plan.CategoryId);
+                var endsOn = plan.TrialEndsOn!.Value;
+                return new PlannedActivityDto(
+                    plan.Id,
+                    PlannedActivityKind.SubscriptionTrialEnd,
+                    FinancialActivityEffect.Neutral,
+                    PlannedActivityRules.Classify(endsOn, asOfDate),
+                    PlannedActivityReadiness.Ready,
+                    null,
+                    PlannedActivityAction.ReviewTrial,
+                    endsOn,
+                    null,
+                    plan.Currency,
+                    plan.Description ?? categoryName ?? string.Empty,
+                    plan.Description,
+                    plan.AccountId ?? plan.CreditCardId,
+                    null,
+                    plan.CategoryId,
+                    categoryName,
+                    false,
+                    plan.Id,
+                    null,
+                    plan.Id,
+                    ServiceKey: plan.ServiceKey,
+                    TrialIntent: plan.TrialIntent,
+                    TrialReminderDays: plan.TrialReminderDays);
+            })
+        ];
     }
 
     private async Task<IReadOnlyList<PlannedActivityDto>> ListInstallmentsAsync(
@@ -715,7 +774,7 @@ internal sealed class EfPlannedActivityRepository(BusinessFinanceDbContext dbCon
     {
         var rows = await (
                 from obligation in dbContext.Obligations.AsNoTracking()
-                // Devredilmiş faturanın kategorisi yoktur; vadesi yine planlanır.
+                    // Devredilmiş faturanın kategorisi yoktur; vadesi yine planlanır.
                 join category in dbContext.Categories.AsNoTracking()
                     on new { obligation.UserId, Id = obligation.CategoryId }
                     equals new { category.UserId, Id = (Guid?)category.Id }

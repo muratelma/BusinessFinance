@@ -17,7 +17,8 @@ internal sealed class RecurringTransactionConfiguration : IEntityTypeConfigurati
             // NULL > 0 UNKNOWN'dur ve CHECK UNKNOWN'u geçirir.
             table.HasCheckConstraint(
                 "CK_RecurringTransactions_Amount",
-                "([Amount] IS NULL AND [TaxKind] IS NOT NULL) OR ([Amount] IS NOT NULL AND [Amount] > 0)");
+                "([Amount] IS NULL AND ([TaxKind] IS NOT NULL OR ([TrialIntent] IS NOT NULL AND [TrialIntent] = 2))) OR " +
+                "([Amount] IS NOT NULL AND [Amount] > 0)");
             table.HasCheckConstraint("CK_RecurringTransactions_Currency", "[Currency] = 1");
             table.HasCheckConstraint("CK_RecurringTransactions_Kind", "[Kind] IN (1, 2, 3)");
             table.HasCheckConstraint("CK_RecurringTransactions_Scope", "[Scope] IN (1, 2)");
@@ -56,8 +57,20 @@ internal sealed class RecurringTransactionConfiguration : IEntityTypeConfigurati
                 "CK_RecurringTransactions_Source",
                 "([SourceType] IS NOT NULL AND [SourceType] = 1 AND [AccountId] IS NOT NULL AND [CreditCardId] IS NULL) OR " +
                 "([SourceType] IS NOT NULL AND [SourceType] = 2 AND [AccountId] IS NULL AND [CreditCardId] IS NOT NULL) OR " +
-                "([SourceType] IS NULL AND [TaxKind] IS NOT NULL AND " +
+                "([SourceType] IS NULL AND ([TaxKind] IS NOT NULL OR ([TrialIntent] IS NOT NULL AND [TrialIntent] = 2)) AND " +
                 "[AccountId] IS NULL AND [CreditCardId] IS NULL)");
+
+            // Abonelik bir giderdir ve vergi değildir; deneme ya bütünüyle vardır
+            // (bitiş + niyet) ya hiç yoktur ve yalnız abonelikte olur.
+            table.HasCheckConstraint(
+                "CK_RecurringTransactions_Subscription",
+                "[ServiceKey] IS NULL OR ([Kind] = 2 AND [TaxKind] IS NULL)");
+            table.HasCheckConstraint(
+                "CK_RecurringTransactions_Trial",
+                "([TrialEndsOn] IS NULL AND [TrialIntent] IS NULL AND [TrialReminderDays] IS NULL) OR " +
+                "([TrialEndsOn] IS NOT NULL AND [TrialIntent] IS NOT NULL AND [TrialIntent] IN (1, 2) AND " +
+                "[ServiceKey] IS NOT NULL AND " +
+                "([TrialReminderDays] IS NULL OR [TrialReminderDays] BETWEEN 0 AND 7))");
 
             // A card cannot receive income; recurring income must be account sourced.
             table.HasCheckConstraint(
@@ -85,6 +98,21 @@ internal sealed class RecurringTransactionConfiguration : IEntityTypeConfigurati
         builder.Property(recurring => recurring.Currency).HasConversion<byte>().HasColumnType("tinyint");
         builder.Ignore(recurring => recurring.Amount);
         builder.Ignore(recurring => recurring.IsTax);
+        builder.Property(recurring => recurring.ServiceKey)
+            .HasMaxLength(RecurringTransaction.MaximumServiceKeyLength)
+            .IsUnicode(false);
+        builder.Property(recurring => recurring.TrialEndsOn).HasColumnType("date");
+        builder.Property(recurring => recurring.TrialIntent).HasConversion<byte?>().HasColumnType("tinyint");
+        builder.Property(recurring => recurring.TrialReminderDays).HasConversion<byte?>().HasColumnType("tinyint");
+        builder.Property(recurring => recurring.DeletedAtUtc).HasColumnType("datetime2");
+        builder.Ignore(recurring => recurring.IsSubscription);
+        builder.Ignore(recurring => recurring.IsTrial);
+        builder.Ignore(recurring => recurring.HoldsForTrial);
+        builder.Ignore(recurring => recurring.GeneratesOccurrences);
+
+        // Silinmiş plan (geçmişi olan) hiçbir okumada görünmez; yedek ve hesap
+        // silme bu süzgeci açıkça kaldırır.
+        builder.HasQueryFilter(recurring => recurring.DeletedAtUtc == null);
 
         builder.HasIndex(recurring => new
         {

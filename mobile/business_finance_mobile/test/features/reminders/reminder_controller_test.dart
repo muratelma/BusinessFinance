@@ -234,6 +234,7 @@ class _FakeActivityRepository implements ActivityRepositoryContract {
     required PlannedHorizon horizon,
     DateTime? today,
     TransactionScope? scope,
+    bool includeTrialEnds = false,
   }) async {
     plannedReads++;
     horizons.add(horizon);

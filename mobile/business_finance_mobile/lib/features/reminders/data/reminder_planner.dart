@@ -52,8 +52,63 @@ class ReminderPlanner {
           title: 'Bugün vadesi gelenler',
           body: _body(byDate[at]!),
         ),
+      ..._trialReminders(items, settings, now),
     ];
   }
+
+  /// Abonelik denemesinin hatırlatması: kullanıcının aboneliğe yazdığı
+  /// günde (bitişten [PlannedActivity.trialReminderDays] gün önce), kendi
+  /// metniyle ve ayrı bildirim olarak. Hatırlatma günü seçilmemiş denemede
+  /// bildirim kurulmaz; tür kovalarına bağlı değildir, çünkü kullanıcı onu
+  /// o abonelikte açıkça istedi.
+  List<ScheduledReminder> _trialReminders(
+    List<PlannedActivity> items,
+    ReminderSettings settings,
+    DateTime now,
+  ) {
+    final perDay = <int, int>{};
+    final result = <ScheduledReminder>[];
+    for (final item in items) {
+      final days = item.trialReminderDays;
+      final end = _parseDate(item.dueDate);
+      if (!item.isTrialEnd || days == null || end == null) continue;
+      final day = end.subtract(Duration(days: days));
+      final at = DateTime(
+        day.year,
+        day.month,
+        day.day,
+        settings.hour,
+        settings.minute,
+      );
+      if (!at.isAfter(now)) continue;
+      final index = perDay.update(
+        _idOf(at),
+        (value) => value + 1,
+        ifAbsent: () => 0,
+      );
+      result.add(
+        ScheduledReminder(
+          id: trialReminderIdBase + (_idOf(at) % 1000000) * 100 + index,
+          at: at,
+          title: '${item.title} denemesi ${_whenEnds(days)} bitiyor',
+          body: item.trialIntent == 'cancel'
+              ? 'İptal edecekseniz ücret başlamadan iptal edin.'
+              : 'Devam ederseniz ücretli dönem başlar.',
+        ),
+      );
+    }
+    return result;
+  }
+
+  /// Günlük bildirimlerin kimliği `yyyyMMdd`; deneme hatırlatmaları onlarla
+  /// çakışmayan ayrı bir aralıkta durur.
+  static const trialReminderIdBase = 1000000000;
+
+  String _whenEnds(int days) => switch (days) {
+    0 => 'bugün',
+    1 => 'yarın',
+    _ => '$days gün sonra',
+  };
 
   ReminderKind? _kindOf(PlannedActivity item, Set<ReminderKind> selected) {
     for (final kind in ReminderKind.values) {

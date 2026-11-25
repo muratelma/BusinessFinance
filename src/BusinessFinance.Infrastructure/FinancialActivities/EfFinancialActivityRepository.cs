@@ -562,7 +562,8 @@ internal sealed class EfFinancialActivityRepository(BusinessFinanceDbContext dbC
 
         if (await dbContext.RecurringTransactionOccurrences.AsNoTracking().AnyAsync(
                 occurrence => occurrence.UserId == userId &&
-                              occurrence.BudgetTransactionId == transactionId,
+                              occurrence.BudgetTransactionId == transactionId &&
+                              dbContext.RecurringTransactions.Any(plan => plan.Id == occurrence.RecurringTransactionId),
                 cancellationToken))
         {
             return FinancialActivityOrigin.Recurring;
@@ -597,7 +598,8 @@ internal sealed class EfFinancialActivityRepository(BusinessFinanceDbContext dbC
     {
         if (await dbContext.RecurringTransactionOccurrences.AsNoTracking().AnyAsync(
                 occurrence => occurrence.UserId == userId &&
-                              occurrence.CreditCardChargeId == creditCardChargeId,
+                              occurrence.CreditCardChargeId == creditCardChargeId &&
+                              dbContext.RecurringTransactions.Any(plan => plan.Id == occurrence.RecurringTransactionId),
                 cancellationToken))
         {
             return FinancialActivityOrigin.Recurring;
@@ -675,7 +677,8 @@ internal sealed class EfFinancialActivityRepository(BusinessFinanceDbContext dbC
                     ? (int)FinancialActivityOrigin.CsvImport
                     : dbContext.RecurringTransactionOccurrences.Any(occurrence =>
                         occurrence.UserId == userId &&
-                        occurrence.BudgetTransactionId == transaction.Id)
+                        occurrence.BudgetTransactionId == transaction.Id &&
+                        dbContext.RecurringTransactions.Any(plan => plan.Id == occurrence.RecurringTransactionId))
                         ? (int)FinancialActivityOrigin.Recurring
                         : transaction.DayCloseId != null
                             ? (int)FinancialActivityOrigin.DayClose
@@ -798,7 +801,8 @@ internal sealed class EfFinancialActivityRepository(BusinessFinanceDbContext dbC
                 SourceGroup = (int)FinancialActivitySourceGroup.CreditCard,
                 Origin = dbContext.RecurringTransactionOccurrences.Any(occurrence =>
                         occurrence.UserId == userId &&
-                        occurrence.CreditCardChargeId == charge.Id)
+                        occurrence.CreditCardChargeId == charge.Id &&
+                        dbContext.RecurringTransactions.Any(plan => plan.Id == occurrence.RecurringTransactionId))
                     ? (int)FinancialActivityOrigin.Recurring
                     : dbContext.InstallmentItems.Any(item =>
                         item.UserId == userId && item.CreditCardChargeId == charge.Id)

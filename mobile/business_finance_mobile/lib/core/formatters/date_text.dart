@@ -68,6 +68,13 @@ class DateText {
   /// İki günün kısa aralığı: aynı ayda `15–17 Eyl`, ay değişiyorsa
   /// `28 Eyl – 2 Eki` (iki uç birer kelime grubu; boşluksuz tire okunmuyordu,
   /// kart hareketleri teslimi), aynı günse `15 Eyl`.
+  /// `5 Ara 2026`: kısa ay ve yıl (vade seçiminin çipleri).
+  static String dayShortMonthYear(String isoDate) {
+    final parsed = DateTime.tryParse(isoDate);
+    if (parsed == null) return isoDate;
+    return '${parsed.day} ${shortMonths[parsed.month - 1]} ${parsed.year}';
+  }
+
   static String dayRangeShort(String firstIso, String lastIso) {
     final first = _parse(firstIso);
     final last = _parse(lastIso);

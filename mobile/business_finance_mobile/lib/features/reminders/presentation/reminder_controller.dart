@@ -114,7 +114,10 @@ class ReminderController extends ChangeNotifier {
     _isBusy = true;
     notifyListeners();
     try {
-      final page = await _activityRepository.listPlanned(horizon: horizon);
+      final page = await _activityRepository.listPlanned(
+        horizon: horizon,
+        includeTrialEnds: true,
+      );
       final reminders = _planner.plan(
         items: page.items,
         settings: _settings,

@@ -1215,6 +1215,7 @@ class _PlannedSource implements ActivityRepositoryContract {
     required PlannedHorizon horizon,
     DateTime? today,
     TransactionScope? scope,
+    bool includeTrialEnds = false,
   }) async {
     final loaded = items;
     if (loaded == null) throw Exception('planlanan okunamadı');

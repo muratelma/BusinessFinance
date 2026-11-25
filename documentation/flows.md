@@ -2389,3 +2389,49 @@ sinyaliyle yenilenir (aynı vade iki kez yazılmaz). Dönem ve tür sağ üsttek
 filtre simgesinin panelinden, kapsam dönem kartının sağındaki menüden seçilir;
 seçili tür kartın başlığında `Yalnız … ✕` olarak durur ve oradan kaldırılır. Plan ayrıntısı ve Planlama da aynı tekrarlayan ödeme panelini
 açar.
+
+## Tekrarlayanlar ve abonelikler · 24 Kasım 2026
+
+Kararlar `stages/06.3-planlananlar/README.md` ve `research/DEVIR-2026-11-26.md`;
+panolar `tasarim-onizleme/tekrarlayanlar-inceleme-2026-11-24/tur-3/`, cihaz
+kareleri `tasarim-onizleme/tekrarlayanlar-uygulama-2026-11-24/`.
+
+- **Liste:** üstte özet kartı (`Kasım'da ödenecek` Planlananlar'ın dönem
+  özetinden, `Aboneliklere aylık` abonelik özeti ucundan; istemci toplamaz),
+  aramanın yanında logolu `Abonelikler ›` düğmesi. Abonelik satırı hizmetin
+  logosunu, denemedeki abonelik `Deneme` etiketini taşır. `+` önce `Ne eklemek
+  istiyorsunuz?` sorar (plan ya da abonelik). Hiç plan yokken ilk kullanım
+  ekranı iki düğmelidir.
+- **Plan formu** tam sayfadır. Tek `Vade` satırı tek bir panel açar: ayda ayın
+  günü ızgarası (29–31'de `Ayın son günü` / `O ayı atla`) ve altında `İlk vade`
+  çipleri (seçilen günün sıradaki üç tarihi); haftalıkta haftanın günü,
+  yıllıkta ay ve gün, günlükte yalnız ilk vade. Bitiş isteğe bağlıdır; eski
+  `tekrar sınırı` alanı yoktur. Tarafı kategori belirler; kapsam formda liste
+  grubunun satırıdır (`Kapsam · Şahsi ›`).
+- **Abonelik:** `Abonelikler` sayfasından ya da `+`tan hizmet kataloğu açılır
+  (listede yoksa ad yazılır). Formda kategori sorulmaz (sunucu "Abonelikler"i
+  rolüyle bulur ya da açar). `Ücretsiz deneme sürümündeyim` anahtarı açılınca
+  deneme bitişi, hatırlatma ve `Deneme bitince` altında `Devam edeceğim` /
+  `İptal edeceğim`; ücret ve kaynak yalnız devamda sorulur. İptal niyetli deneme
+  ücretsiz kaydedilir, ödeme beklemez.
+- **Ayrıntı:** kimlik kartı (logo, ad, ritim, tutar; deneme şeridi), açık
+  vadeler zaman çizelgesi, geçmiş ödemeler, yönetim satırları. Plan: `Planı
+  duraklat` / `Planı sürdür` ve `Planı sil`; bitiş `Düzenle`nin `Bitiş`
+  satırından (açık vadelerden son vade). Abonelik: `Aboneliği iptal ettim`
+  (bugünden sonraki vadeler silinir) ve `Aboneliği sil`; denemede `Denemeyi
+  iptal ettim`. Abonelikte duraklatma yoktur. Deneme bitişi geçmişse ayrıntı
+  `Abonelik devam ediyor mu?` diye sorar: `Ücretli devam ediyor` → `Ücretliye
+  geç` formu (ücret ve kaynak; deneme kalkar), `İptal ettim`, `Henüz bakmadım`
+  (soru durur).
+- **Silme:** geçmişi olan plan da silinir; listelerden kalkar, ödenmiş
+  kayıtları İşlemler'de kalır ve oradan sıradaki kayıt gibi iptal edilir.
+- **Ödeme paneli:** logolu başlık, durum, `Plan ›` / `Abonelik ›` bağlantısı,
+  tutar ve gün kısayol çipleri (gecikmiş vadede `Bugün` / `Vade günü`), tam
+  genişlik düğme (`Harcamayı kaydet`).
+- **Deneme bitişi:** Planlananlar'da kendi gününde tutarsız satır (`Ücretsiz
+  deneme bitiyor`, `Deneme` etiketi, kısa eylem yok); dokununca aboneliğin
+  ayrıntısı açılır. Hatırlatmalar açıksa abonelikte seçilen gün kadar önce
+  ayrı bir bildirim kurulur (`ChatGPT denemesi yarın bitiyor`; iptal niyetinde
+  `İptal edecekseniz ücret başlamadan iptal edin.`, devamda `Devam ederseniz
+  ücretli dönem başlar.`). Tür kovalarına bağlı değildir.
+- **Henüz yok:** deneme bilgisini sonradan düzenleme.

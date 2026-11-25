@@ -280,6 +280,122 @@ public sealed class FinancialActivityEndpointTests
             problem!["code"]!.GetValue<string>());
     }
 
+    /// <summary>
+    /// Geçmişi olan plan da silinir (24 Kasım 2026): plan listelerden kalkar,
+    /// ödemesi İşlemler'de kalır ve artık sıradan bir kayıt gibi iptal edilir;
+    /// onu taşıyan kalem de aynı yazmada gider.
+    /// </summary>
+    [Fact]
+    public async Task DeletePlan_WithHistory_KeepsItsPaymentAndUnlocksItsCancel()
+    {
+        await using var factory = new BusinessFinanceApiFactory();
+        using var client = await CreateClientAsync(factory, "activity-api-retired@example.test");
+        var account = await CreateAccountAsync(client, "Bank");
+        var category = await GetCategoryAsync(client, "expense");
+
+        using var planResponse = await client.PostAsJsonAsync(
+            "/api/v1/recurring-transactions",
+            new CreateRecurringTransactionRequest(
+                account.Id, category.Id, "100.0000", "TRY", "bill-payment", "business", "monthly",
+                "2026-08-01", null, "clamp-to-last-day", "Rent"));
+        planResponse.EnsureSuccessStatusCode();
+        var plan = await planResponse.Content.ReadFromJsonAsync<RecurringTransactionResponse>();
+
+        using var generate = await client.PostAsJsonAsync(
+            "/api/v1/recurring-transactions/occurrences/generate",
+            new GenerateRecurringOccurrencesRequest("2026-08-01"));
+        generate.EnsureSuccessStatusCode();
+        var generated = await generate.Content
+            .ReadFromJsonAsync<GenerateRecurringOccurrencesResponse>();
+        var occurrence = Assert.Single(generated!.GeneratedOccurrences);
+        using var realize = await client.PostAsync(
+            $"/api/v1/recurring-transactions/occurrences/{occurrence.Id}/realize", null);
+        realize.EnsureSuccessStatusCode();
+        var realized = await realize.Content
+            .ReadFromJsonAsync<RealizeRecurringOccurrenceResponse>();
+        var transactionId = realized!.Transaction!.Id;
+
+        using var delete = await client.DeleteAsync($"/api/v1/recurring-transactions/{plan!.Id}");
+        Assert.Equal(HttpStatusCode.NoContent, delete.StatusCode);
+
+        var plans = await client.GetFromJsonAsync<RecurringTransactionListResponse>(
+            "/api/v1/recurring-transactions");
+        Assert.DoesNotContain(plans!.Items, item => item.Id == plan.Id);
+        var feed = await client.GetFromJsonAsync<FinancialActivityListResponse>(
+            "/api/v1/financial-activities");
+        var activity = Assert.Single(feed!.Items, item => item.ActivityId == transactionId);
+        Assert.Equal("manual", activity.Origin);
+        Assert.True(activity.CanCancel);
+
+        using var cancel = await client.DeleteAsync($"/api/v1/transactions/{transactionId}");
+        Assert.True(cancel.IsSuccessStatusCode);
+    }
+
+    /// <summary>
+    /// Deneme bitişi Planlananlar'da kendi gününde, tutarsız bir satırdır ve
+    /// yalnız istenirse döner; ne toplama ne sayaca girer, tekrarlayan türüyle
+    /// birlikte süzülür.
+    /// </summary>
+    [Fact]
+    public async Task PlannedView_ShowsATrialEndOnlyWhenAsked_AndNeverCountsIt()
+    {
+        await using var factory = new BusinessFinanceApiFactory();
+        using var client = await CreateClientAsync(factory, "activity-api-trial@example.test");
+        var account = await CreateAccountAsync(client, "Bank");
+        var category = await GetCategoryAsync(client, "expense");
+
+        using var rent = await client.PostAsJsonAsync(
+            "/api/v1/recurring-transactions",
+            new CreateRecurringTransactionRequest(
+                account.Id, category.Id, "100.0000", "TRY", "expense", null, "monthly",
+                "2026-09-05", null, "clamp-to-last-day", "Rent"));
+        rent.EnsureSuccessStatusCode();
+        using var trial = await client.PostAsJsonAsync(
+            "/api/v1/recurring-transactions",
+            new CreateRecurringTransactionRequest(
+                null, Guid.Empty, null, "TRY", "expense", "personal", "monthly",
+                "2026-09-10", null, "clamp-to-last-day", "ChatGPT",
+                ServiceKey: "chatgpt", TrialEndsOn: "2026-09-10", TrialIntent: "cancel",
+                TrialReminderDays: 1));
+        trial.EnsureSuccessStatusCode();
+        var plan = await trial.Content.ReadFromJsonAsync<RecurringTransactionResponse>();
+
+        const string Window = "/api/v1/financial-activities/planned?asOfDate=2026-08-25&daysAhead=30";
+        var without = await client.GetFromJsonAsync<PlannedActivityListResponse>(Window);
+        var with = await client.GetFromJsonAsync<PlannedActivityListResponse>(Window + "&includeTrialEnds=true");
+        Assert.DoesNotContain(without!.Items, item => item.PlannedKind == "subscription-trial-end");
+        var row = Assert.Single(with!.Items, item => item.PlannedKind == "subscription-trial-end");
+        Assert.Equal("2026-09-10", row.DueDate);
+        Assert.Null(row.Amount);
+        Assert.Equal("neutral", row.Effect);
+        Assert.Equal("review-trial", row.ActionKind);
+        Assert.False(row.IsPaymentObligation);
+        Assert.Equal(plan!.Id, row.RecurringTransactionId);
+        Assert.Equal("chatgpt", row.ServiceKey);
+        Assert.Equal("cancel", row.TrialIntent);
+        Assert.Equal(1, row.TrialReminderDays);
+        Assert.Equal(without.UpcomingOutgoingTotal, with.UpcomingOutgoingTotal);
+        Assert.Equal(without.UnknownAmountCount, with.UnknownAmountCount);
+        Assert.Equal(without.UpcomingPaymentCount, with.UpcomingPaymentCount);
+
+        const string Range = "/api/v1/financial-activities/planned?asOfDate=2026-08-25" +
+            "&from=2026-09-01&to=2026-09-30&type=recurring";
+        var rangeWithout = await client.GetFromJsonAsync<PlannedActivityListResponse>(Range);
+        var rangeWith = await client.GetFromJsonAsync<PlannedActivityListResponse>(Range + "&includeTrialEnds=true");
+        Assert.Contains(rangeWith!.Items, item => item.PlannedKind == "subscription-trial-end");
+        Assert.Equal(rangeWithout!.Period!.PaymentCount, rangeWith.Period!.PaymentCount);
+        Assert.Equal(rangeWithout.Period.UnknownAmountCount, rangeWith.Period.UnknownAmountCount);
+        Assert.Equal(rangeWithout.Period.IncomingCount, rangeWith.Period.IncomingCount);
+        Assert.Equal(rangeWithout.Period.CardPostingCount, rangeWith.Period.CardPostingCount);
+
+        // Deneme iptal edilince satır kalkar.
+        using var end = await client.PostAsync(
+            $"/api/v1/recurring-transactions/{plan.Id}/end-subscription", null);
+        end.EnsureSuccessStatusCode();
+        var after = await client.GetFromJsonAsync<PlannedActivityListResponse>(Window + "&includeTrialEnds=true");
+        Assert.DoesNotContain(after!.Items, item => item.PlannedKind == "subscription-trial-end");
+    }
+
     [Fact]
     public async Task CancelCardCharge_ForInstallmentResult_IsRejectedAndReportedByTheFeed()
     {

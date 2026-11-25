@@ -850,6 +850,7 @@ class _ActivityRepository implements ActivityRepositoryContract {
     required PlannedHorizon horizon,
     DateTime? today,
     TransactionScope? scope,
+    bool includeTrialEnds = false,
   }) async => const PlannedActivityPage(
     asOfDate: '2026-10-13',
     daysAhead: 30,

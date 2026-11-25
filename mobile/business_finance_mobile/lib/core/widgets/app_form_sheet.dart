@@ -49,7 +49,20 @@ class AppFormSheet<T> extends StatelessWidget {
     this.onSecondary,
     this.errorMessage,
     this.headerAction,
+    this.header,
+    this.fullWidthSubmit = false,
   });
+
+  /// Başlık bloğunun yerine çizilen özel başlık: bir kaydın ödemesini
+  /// onaylayan panelde kimin (logo ya da simge), hangi vadenin olduğu ve
+  /// sağda kaydın sayfasına bağlantı (24 Kasım 2026 ödeme panelleri).
+  /// Verilirse [title] yalnız erişilebilirlik içindir.
+  final Widget? header;
+
+  /// Tek, tam genişlik gönderim düğmesi; `Vazgeç` yoktur (panel aşağı
+  /// çekilerek ya da geri ile kapanır). Bir olayı onaylayan panellerde
+  /// düğme olayı söyler: `Ödemeyi kaydet`.
+  final bool fullWidthSubmit;
 
   /// Kaydın reddi. Eylem satırının hemen üstünde, kaydırılan gövdenin
   /// dışında durur: gövde nerede olursa olsun `Kaydet`e basan onu görür.
@@ -111,45 +124,50 @@ class AppFormSheet<T> extends StatelessWidget {
       children: [
         Padding(
           padding: AppSheetInsets.header(context),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (leading == null && trailing == null)
-                Text(title, style: theme.textTheme.titleLarge)
-              else
-                Row(
+          child: header != null
+              ? Semantics(label: title, container: true, child: header)
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    if (leading != null) ...[
-                      AppSheetHeaderSlot(child: leading!),
-                      const SizedBox(width: AppSpacing.small),
-                    ],
-                    Expanded(
-                      child: Text(title, style: theme.textTheme.titleLarge),
-                    ),
-                    if (trailing != null) ...[
-                      const SizedBox(width: AppSpacing.step10),
-                      AppSheetHeaderSlot(child: trailing!),
-                    ],
+                    if (leading == null && trailing == null)
+                      Text(title, style: theme.textTheme.titleLarge)
+                    else
+                      Row(
+                        children: [
+                          if (leading != null) ...[
+                            AppSheetHeaderSlot(child: leading!),
+                            const SizedBox(width: AppSpacing.small),
+                          ],
+                          Expanded(
+                            child: Text(
+                              title,
+                              style: theme.textTheme.titleLarge,
+                            ),
+                          ),
+                          if (trailing != null) ...[
+                            const SizedBox(width: AppSpacing.step10),
+                            AppSheetHeaderSlot(child: trailing!),
+                          ],
+                        ],
+                      ),
+                    if (description != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: AppSpacing.xSmall),
+                        child: Text(
+                          description!,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                    if (headerAction != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: AppSpacing.xSmall),
+                        child: headerAction!,
+                      ),
                   ],
                 ),
-              if (description != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: AppSpacing.xSmall),
-                  child: Text(
-                    description!,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-              if (headerAction != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: AppSpacing.xSmall),
-                  child: headerAction!,
-                ),
-            ],
-          ),
         ),
         Flexible(
           child: _FittedBody(
@@ -170,49 +188,67 @@ class AppFormSheet<T> extends StatelessWidget {
             padding: AppSheetInsets.error,
             child: AppFormError(message: errorMessage!),
           ),
-        Container(
-          decoration: BoxDecoration(border: Border(top: surfaces.cardBorder)),
-          padding: AppSheetInsets.actions,
-          // `Row` değil `OverflowBar`: 2.0× yazı ölçeğinde üç buton tek satıra
-          // sığmıyor ve sığdırılmaya çalışılınca eylem satırı sağdan taşıyordu
-          // (ölçülen 334 px). `OverflowBar` sığdığında yatay dizer, sığmadığında
-          // alt alta geçer; eylemler hiçbir ölçekte ekran dışında kalmaz.
-          child: OverflowBar(
-            alignment: MainAxisAlignment.end,
-            overflowAlignment: OverflowBarAlignment.end,
-            spacing: AppSpacing.small,
-            overflowSpacing: AppSpacing.small,
-            children: [
-              if (secondaryLabel != null && onSecondary != null)
-                TextButton(
-                  onPressed: () async {
-                    final result = await onSecondary!();
-                    if (result == null || !context.mounted) return;
-                    Navigator.of(context).pop(result);
-                  },
-                  child: Text(secondaryLabel!),
-                ),
-              if (showCancel)
-                TextButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  child: Text(cancelLabel),
-                ),
-              AppSubmitButton(
+        if (fullWidthSubmit)
+          Padding(
+            padding: AppSheetInsets.actions,
+            child: SizedBox(
+              width: double.infinity,
+              child: AppSubmitButton(
                 label: submitLabel,
                 onSubmit: onSubmit == null
                     ? null
                     : () async {
                         final result = await onSubmit!();
-                        // Doğrulama düştüyse sonuç yoktur ve panel açık
-                        // kalır; kullanıcının düzeltmesi gereken alan hâlâ
-                        // ekrandadır.
                         if (result == null || !context.mounted) return;
                         Navigator.of(context).pop(result);
                       },
               ),
-            ],
+            ),
+          )
+        else
+          Container(
+            decoration: BoxDecoration(border: Border(top: surfaces.cardBorder)),
+            padding: AppSheetInsets.actions,
+            // `Row` değil `OverflowBar`: 2.0× yazı ölçeğinde üç buton tek satıra
+            // sığmıyor ve sığdırılmaya çalışılınca eylem satırı sağdan taşıyordu
+            // (ölçülen 334 px). `OverflowBar` sığdığında yatay dizer, sığmadığında
+            // alt alta geçer; eylemler hiçbir ölçekte ekran dışında kalmaz.
+            child: OverflowBar(
+              alignment: MainAxisAlignment.end,
+              overflowAlignment: OverflowBarAlignment.end,
+              spacing: AppSpacing.small,
+              overflowSpacing: AppSpacing.small,
+              children: [
+                if (secondaryLabel != null && onSecondary != null)
+                  TextButton(
+                    onPressed: () async {
+                      final result = await onSecondary!();
+                      if (result == null || !context.mounted) return;
+                      Navigator.of(context).pop(result);
+                    },
+                    child: Text(secondaryLabel!),
+                  ),
+                if (showCancel)
+                  TextButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    child: Text(cancelLabel),
+                  ),
+                AppSubmitButton(
+                  label: submitLabel,
+                  onSubmit: onSubmit == null
+                      ? null
+                      : () async {
+                          final result = await onSubmit!();
+                          // Doğrulama düştüyse sonuç yoktur ve panel açık
+                          // kalır; kullanıcının düzeltmesi gereken alan hâlâ
+                          // ekrandadır.
+                          if (result == null || !context.mounted) return;
+                          Navigator.of(context).pop(result);
+                        },
+                ),
+              ],
+            ),
           ),
-        ),
       ],
     );
   }

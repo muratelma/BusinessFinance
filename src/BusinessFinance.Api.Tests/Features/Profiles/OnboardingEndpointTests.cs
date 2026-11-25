@@ -50,7 +50,7 @@ public sealed class OnboardingEndpointTests
         Assert.Contains(categories!.Items, item => item.Name == "Maaş");
         Assert.DoesNotContain(categories.Items, item => item.Name == "Satış geliri");
         Assert.All(categories.Items, item => Assert.Equal(item.Role is null ? "personal" : null, item.DefaultScope));
-        Assert.Equal(4, categories.Items.Count(item => item.Role is not null));
+        Assert.Equal(5, categories.Items.Count(item => item.Role is not null));
     }
 
     /// <summary>

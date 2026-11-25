@@ -50,13 +50,37 @@ public sealed class CreateRecurringTransactionUseCase(
         CancellationToken cancellationToken)
     {
         var isTax = command.TaxKind is not null;
+        SubscriptionTerms? subscription;
+        try
+        {
+            subscription = command.ServiceKey is null
+                ? null
+                : new SubscriptionTerms(
+                    command.ServiceKey,
+                    command.TrialEndsOn,
+                    command.TrialIntent,
+                    command.TrialReminderDays);
+        }
+        catch (ArgumentException exception)
+        {
+            return new BuiltPlan(null, RecurringErrors.Validation(exception.Message));
+        }
+
+        if (command.ServiceKey is null && (command.TrialEndsOn is not null || command.TrialIntent is not null))
+        {
+            return new BuiltPlan(null, RecurringErrors.Validation("Only a subscription can have a trial."));
+        }
+
+        // Deneme sonunda iptal edilecek abonelik ücret üretmez: tutarı ve
+        // kaynağı sorulmaz, boş kalabilir.
+        var holdsForTrial = subscription?.TrialIntent == SubscriptionTrialIntent.Cancel;
         var source = await RecurringSources.LoadAsync(
             userId,
             command.SourceType,
             command.AccountId,
             command.CreditCardId,
             command.Kind,
-            isTax,
+            isTax || holdsForTrial,
             requireActive: true,
             accountRepository,
             cardRepository,
@@ -66,13 +90,16 @@ public sealed class CreateRecurringTransactionUseCase(
             return new BuiltPlan(null, source.Error);
         }
 
-        if (command.Amount is null && !isTax)
+        if (command.Amount is null && !isTax && !holdsForTrial)
         {
             return new BuiltPlan(null, RecurringErrors.Validation("Amount is required."));
         }
 
-        var category = await categoryRepository.FindOwnedByIdAsync(
-            command.CategoryId, userId, cancellationToken);
+        // Aboneliğin rapor kategorisi "Abonelikler"dir; istemci göndermezse
+        // rolüyle bulunur, yoksa açılır (aynı adlı özel kategoriye dokunulmaz).
+        var category = subscription is not null && command.CategoryId == Guid.Empty
+            ? await categoryRepository.FindOrOpenAsync(userId, CategoryRole.Subscriptions, cancellationToken)
+            : await categoryRepository.FindOwnedByIdAsync(command.CategoryId, userId, cancellationToken);
         if (category is null || !category.IsActive)
         {
             return new BuiltPlan(null, RecurringErrors.CategoryUnavailable);
@@ -110,12 +137,15 @@ public sealed class CreateRecurringTransactionUseCase(
                     id, userId, card, category, amount, command.Kind, resolvedScope,
                     command.Frequency, command.StartDate, command.EndDate, command.MonthEndBehavior,
                     command.Description, command.OccurrenceLimit, command.TaxKind,
-                    command.DayOfMonth, command.SelectedMonths),
+                    command.DayOfMonth, command.SelectedMonths, subscription),
                 { Account: Account account } => new RecurringTransaction(
                     id, userId, account, category, amount, command.Kind, resolvedScope,
                     command.Frequency, command.StartDate, command.EndDate, command.MonthEndBehavior,
                     command.Description, command.OccurrenceLimit, command.TaxKind,
-                    command.DayOfMonth, command.SelectedMonths),
+                    command.DayOfMonth, command.SelectedMonths, subscription),
+                _ when subscription is not null => new RecurringTransaction(
+                    id, userId, category, resolvedScope, command.Frequency, command.StartDate,
+                    subscription, command.Description, command.DayOfMonth, command.MonthEndBehavior),
                 _ => new RecurringTransaction(
                     id, userId, category, amount, command.TaxKind!.Value, resolvedScope,
                     command.Frequency, command.StartDate, command.EndDate, command.MonthEndBehavior,
@@ -171,7 +201,11 @@ public sealed class CreateRecurringTransactionUseCase(
         recurring.IsActive,
         recurring.TaxKind,
         recurring.DayOfMonth,
-        recurring.SelectedMonths);
+        recurring.SelectedMonths,
+        recurring.ServiceKey,
+        recurring.TrialEndsOn,
+        recurring.TrialIntent,
+        recurring.TrialReminderDays);
 }
 
 /// <summary>
@@ -284,7 +318,7 @@ public sealed class UpdateRecurringTransactionUseCase(
             command.AccountId,
             command.CreditCardId,
             recurring.Kind,
-            recurring.IsTax,
+            recurring.IsTax || (recurring.HoldsForTrial && !command.ResolveTrial),
             requireActive: false,
             accountRepository,
             cardRepository,
@@ -414,6 +448,11 @@ public sealed class UpdateRecurringTransactionUseCase(
                 }
             }
 
+            if (command.ResolveTrial)
+            {
+                recurring.ResolveTrial();
+            }
+
             await repository.SaveEditAsync(recurring, removed, cancellationToken, generated);
             return ApplicationResult<RecurringTransactionDto>.Success(
                 CreateRecurringTransactionUseCase.ToDto(recurring));
@@ -428,6 +467,103 @@ public sealed class UpdateRecurringTransactionUseCase(
             return ApplicationResult<RecurringTransactionDto>.Failure(
                 RecurringErrors.Validation(exception.Message));
         }
+    }
+}
+
+/// <summary>
+/// Aboneliği ya da denemeyi bitirir ("Aboneliği iptal ettim"). Bugünden
+/// sonraki bekleyen vadeler silinir; vadesi gelmiş bekleyen ödenebilir kalır.
+/// Plan bitenler arasında görünür; geçmişi kalır.
+/// </summary>
+public sealed class EndSubscriptionUseCase(
+    ICurrentUser currentUser,
+    IRecurringTransactionRepository repository,
+    TimeProvider timeProvider)
+{
+    public async Task<ApplicationResult<RecurringTransactionDto>> ExecuteAsync(
+        EndSubscriptionCommand command,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        if (currentUser.UserId is not Guid userId || userId == Guid.Empty)
+        {
+            return ApplicationResult<RecurringTransactionDto>.Failure(RecurringErrors.AuthenticationRequired);
+        }
+
+        var recurring = await repository.FindOwnedByIdAsync(
+            command.RecurringTransactionId, userId, track: true, cancellationToken);
+        if (recurring is null)
+        {
+            return ApplicationResult<RecurringTransactionDto>.Failure(
+                RecurringErrors.NotFound(command.RecurringTransactionId));
+        }
+
+        if (!recurring.IsSubscription)
+        {
+            return ApplicationResult<RecurringTransactionDto>.Failure(RecurringErrors.NotSubscription);
+        }
+
+        var today = LocalDay.Today(timeProvider.GetUtcNow());
+        var occurrences = await repository.ListPlanOccurrencesAsync(recurring.Id, userId, cancellationToken);
+        var removed = occurrences
+            .Where(occurrence =>
+                occurrence.Status == RecurringOccurrenceStatus.Planned &&
+                occurrence.ScheduledDate > today)
+            .ToArray();
+        recurring.EndSubscription(today);
+        recurring.ForgetPendingOccurrences(removed.Length);
+        await repository.SaveEditAsync(recurring, removed, cancellationToken);
+        return ApplicationResult<RecurringTransactionDto>.Success(
+            CreateRecurringTransactionUseCase.ToDto(recurring));
+    }
+}
+
+/// <summary>Aboneliklere ayda giden para ve sayılar (Abonelikler özeti).</summary>
+public sealed class GetSubscriptionSummaryUseCase(
+    ICurrentUser currentUser,
+    IRecurringTransactionRepository repository)
+{
+    public async Task<ApplicationResult<SubscriptionSummaryDto>> ExecuteAsync(
+        CancellationToken cancellationToken = default)
+    {
+        if (currentUser.UserId is not Guid userId || userId == Guid.Empty)
+        {
+            return ApplicationResult<SubscriptionSummaryDto>.Failure(RecurringErrors.AuthenticationRequired);
+        }
+
+        var plans = await repository.ListAsync(userId, cancellationToken);
+        var running = plans
+            .Where(plan => plan.IsSubscription && plan.IsActive)
+            .ToArray();
+        var paid = running.Where(plan => !plan.IsTrial && plan.AmountValue is not null);
+        var monthly = paid.Sum(plan => MonthlyShare(plan));
+        var trials = running.Where(plan => plan.IsTrial).ToArray();
+        return ApplicationResult<SubscriptionSummaryDto>.Success(new SubscriptionSummaryDto(
+            decimal.Round(monthly, 4, MidpointRounding.AwayFromZero),
+            CurrencyCode.TRY,
+            running.Length,
+            trials.Length,
+            trials.Select(plan => plan.TrialEndsOn).Min()));
+    }
+
+    /// <summary>
+    /// Bir dönem ücretinin aya düşen payı: yıllık on ikiye, üç aylık üçe
+    /// bölünür; haftalık ve günlük yılın ortalamasıyla aya çevrilir.
+    /// </summary>
+    internal static decimal MonthlyShare(RecurringTransaction plan)
+    {
+        var amount = plan.AmountValue ?? 0m;
+        return plan.Frequency switch
+        {
+            RecurrenceFrequency.Monthly => amount,
+            RecurrenceFrequency.Quarterly => amount / 3m,
+            RecurrenceFrequency.Yearly => amount / 12m,
+            RecurrenceFrequency.Weekly => amount * 52m / 12m,
+            RecurrenceFrequency.Daily => amount * 365m / 12m,
+            RecurrenceFrequency.SelectedMonths =>
+                amount * System.Numerics.BitOperations.PopCount((uint)(plan.SelectedMonths ?? 0)) / 12m,
+            _ => amount
+        };
     }
 }
 
@@ -513,6 +649,9 @@ public sealed class EndRecurringPlanUseCase(
                 occurrence.Status == RecurringOccurrenceStatus.Planned &&
                 occurrence.ScheduledDate > last)
             .ToArray();
+        // Silinen tahminler sayaçtan düşer; yoksa yedek sayaç ile kalemleri
+        // karşılaştırırken planı reddederdi.
+        recurring.ForgetPendingOccurrences(removed.Length);
         await repository.SaveEditAsync(recurring, removed, cancellationToken, generated);
         return ApplicationResult<RecurringTransactionDto>.Success(
             CreateRecurringTransactionUseCase.ToDto(recurring));
@@ -619,7 +758,7 @@ public sealed class GenerateRecurringOccurrencesUseCase(
 
         foreach (var schedule in schedules)
         {
-            while (schedule.IsActive &&
+            while (schedule.GeneratesOccurrences &&
                    schedule.NextOccurrenceDate is DateOnly nextDate &&
                    nextDate <= throughDate)
             {
@@ -994,9 +1133,16 @@ public sealed class RealizeRecurringOccurrenceUseCase(
     }
 }
 
+/// <summary>
+/// Planı siler. Geçmişi olmayan plan bekleyen kalemleriyle gerçekten silinir;
+/// geçmişi olan plan listelerden kalkar (kullanıcı kararı, 24 Kasım 2026):
+/// ödenmiş kalemleri ve ürettiği kayıtlar İşlemler'de kalır, bekleyenleri
+/// silinir ve bir daha vade üretmez. Para kaydı silinmez; silinen bir niyettir.
+/// </summary>
 public sealed class DeleteRecurringTransactionUseCase(
     ICurrentUser currentUser,
-    IRecurringTransactionRepository repository)
+    IRecurringTransactionRepository repository,
+    TimeProvider timeProvider)
 {
     public async Task<ApplicationResult<Guid>> ExecuteAsync(
         DeleteRecurringTransactionCommand command,
@@ -1019,9 +1165,30 @@ public sealed class DeleteRecurringTransactionUseCase(
                 ApplicationResult<Guid>.Failure(
                     RecurringErrors.NotFound(command.RecurringTransactionId)),
             RecurringDeletionResult.HasRealizedHistory =>
-                ApplicationResult<Guid>.Failure(RecurringErrors.HasRealizedHistory),
+                await RetireAsync(command.RecurringTransactionId, userId, cancellationToken),
             _ => throw new InvalidOperationException("Unknown recurring deletion result.")
         };
+    }
+
+    private async Task<ApplicationResult<Guid>> RetireAsync(
+        Guid planId,
+        Guid userId,
+        CancellationToken cancellationToken)
+    {
+        var plan = await repository.FindOwnedByIdAsync(planId, userId, track: true, cancellationToken);
+        if (plan is null)
+        {
+            return ApplicationResult<Guid>.Failure(RecurringErrors.NotFound(planId));
+        }
+
+        var occurrences = await repository.ListPlanOccurrencesAsync(plan.Id, userId, cancellationToken);
+        var removed = occurrences
+            .Where(occurrence => occurrence.Status == RecurringOccurrenceStatus.Planned)
+            .ToArray();
+        plan.MarkDeleted(timeProvider.GetUtcNow().UtcDateTime);
+        plan.ForgetPendingOccurrences(removed.Length);
+        await repository.SaveEditAsync(plan, removed, cancellationToken);
+        return ApplicationResult<Guid>.Success(planId);
     }
 }
 

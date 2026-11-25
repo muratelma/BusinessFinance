@@ -278,6 +278,8 @@ public sealed class CancelCardChargeUseCase(
         // (ADR 0018 İ7); tek SaveChanges ikisini birlikte yazar.
         var closed = await recurringRepository.ListClosedByAsync(
             userId, null, charge.Id, cancellationToken);
+        await recurringRepository.DetachRetiredOccurrenceAsync(
+            userId, null, charge.Id, cancellationToken);
         charge.Cancel(timeProvider.GetUtcNow());
         foreach (var occurrence in closed) occurrence.Reopen();
         await repository.UpdateOwnedAsync(charge, userId, cancellationToken);

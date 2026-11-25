@@ -1,46 +1,36 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../../core/formatters/date_text.dart';
-import '../../../core/formatters/money_text.dart';
 import '../../../core/presentation/financial_data_changes.dart';
+import '../../../core/presentation/scope_controller.dart';
 import '../../../core/theme/app_breakpoints.dart';
-import '../../../core/theme/app_finance_colors.dart';
-import '../../../core/theme/app_finance_icons.dart';
 import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_surfaces.dart';
-import '../../../core/theme/app_typography.dart';
 import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/app_confirm_dialog.dart';
-import '../../../core/widgets/app_icon_capsule.dart';
 import '../../../core/widgets/app_money_text.dart';
 import '../../../core/widgets/app_page_header.dart';
-import '../../../core/widgets/app_section_empty.dart';
 import '../../../core/widgets/app_section_header.dart';
 import '../../../core/widgets/app_state_views.dart';
 import '../../../core/widgets/app_text_action.dart';
 import '../data/planning_models.dart';
 import '../data/planning_repository.dart';
-import '../../../core/widgets/app_form_sheet.dart';
-import '../../../core/widgets/app_pick_field.dart';
-import 'planning_page.dart';
 import 'planning_controller.dart';
+import 'recurring_parts.dart';
 import 'recurring_pay_sheet.dart';
+import 'recurring_plan_form_page.dart';
+import 'subscription_form_page.dart';
 
-/// Planın tam sayfa ayrıntısı (Codex 07 ve 17. panolar, 19–20 Kasım 2026).
+/// Planın ve aboneliğin ortak tam sayfa ayrıntısı (24 Kasım 2026 panoları,
+/// `tasarim-onizleme/tekrarlayanlar-inceleme-2026-11-24/tur-3/02`).
 ///
-/// Üstte planın özeti (ritim, tutar, kaynak); `Açık vadeler` (gecikenler ve
-/// sıradaki vade, her birinde o dönemin ödeme eylemi); `Geçmiş ödemeler`
-/// (son ikisi, fazlası `Tümü ›`); altta planı duraklatma/sürdürme ve silme.
-/// Bir dönemin ödemesi yalnız o dönemi yazar; planın kuralı değişmez.
-/// Bölüm başlıkları kartlarla aynı kenarda ve üstteki karttan ayrık.
-const _sectionPadding = EdgeInsets.fromLTRB(
-  AppPageInsets.edge,
-  AppSpacing.large,
-  AppPageInsets.edge,
-  AppSpacing.small,
-);
-
+/// Başlıkta ad ve `Düzenle`; tek katlı kimlik kartı (logo ya da kategori
+/// simgesi, ritim, büyük tutar, kaynak ve kapsam; deneme, duraklatma ya da
+/// bitiş şeridi); `Açık vadeler` zaman çizelgesi; `Geçmiş ödemeler`; en altta
+/// yönetim listesi. Deneme bittiyse açık vadelerin yerinde "Abonelik devam
+/// ediyor mu?" sorusu durur.
 class RecurringPlanDetailPage extends StatelessWidget {
   const RecurringPlanDetailPage({
     required this.planId,
@@ -59,12 +49,7 @@ class RecurringPlanDetailPage extends StatelessWidget {
         animation: controller,
         builder: (context, _) {
           final snapshot = controller.snapshot;
-          final plan = snapshot?.recurringTransactions
-              .where((item) => item.id == planId)
-              .firstOrNull;
-          final view = snapshot == null || plan == null
-              ? null
-              : RecurringPlanView.of(plan, snapshot, controller.asOfDate);
+          final view = _view(snapshot);
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -72,24 +57,17 @@ class RecurringPlanDetailPage extends StatelessWidget {
                 title: view?.title ?? 'Plan',
                 onBack: () => Navigator.maybePop(context),
                 actions: [
-                  // Biten planın değiştirilecek geleceği yok.
-                  if (view != null && !view.plan.isCompleted)
+                  // Biten planın değiştirilecek geleceği yok. Yazının sağ
+                  // kenarı kartların kenarında biter (8 + 4 + 4 = 16).
+                  if (view != null && view.canEdit)
                     Padding(
-                      padding: const EdgeInsets.only(right: AppSpacing.small),
+                      padding: const EdgeInsets.only(right: AppSpacing.xSmall),
                       child: AppTextAction(
                         label: 'Düzenle',
                         icon: Icons.edit_outlined,
                         onPressed: controller.isSubmitting
                             ? null
-                            : () => showRecurringPlanEditForm(
-                                context,
-                                snapshot: snapshot!,
-                                controller: controller,
-                                plan: view.plan,
-                                effectiveDates: [
-                                  for (final due in view.allOpen) due.date,
-                                ],
-                              ),
+                            : () => _edit(context, snapshot!, view),
                       ),
                     ),
                 ],
@@ -103,6 +81,15 @@ class RecurringPlanDetailPage extends StatelessWidget {
       ),
     ),
   );
+
+  RecurringPlanView? _view(PlanningSnapshot? snapshot) {
+    final plan = snapshot?.recurringTransactions
+        .where((item) => item.id == planId)
+        .firstOrNull;
+    return snapshot == null || plan == null
+        ? null
+        : RecurringPlanView.of(plan, snapshot, controller.asOfDate);
+  }
 
   Widget _body(
     BuildContext context,
@@ -121,7 +108,10 @@ class RecurringPlanDetailPage extends StatelessWidget {
     if (view == null) {
       return const AppErrorView(message: 'Plan artık bulunamıyor.');
     }
+    final showScope = context.watch<ScopeController?>()?.isVisible ?? false;
     final history = view.history;
+    final enabled = !controller.isSubmitting;
+    final dueRows = view.dueRows((due) => _pay(context, view, due));
     return RefreshIndicator(
       onRefresh: controller.load,
       child: Align(
@@ -134,17 +124,17 @@ class RecurringPlanDetailPage extends StatelessWidget {
             physics: const AlwaysScrollableScrollPhysics(),
             padding: AppPageInsets.aboveBar(
               context,
-              AppPageInsets.fullBleedList,
+              const EdgeInsets.fromLTRB(
+                AppPageInsets.edge,
+                AppSpacing.small,
+                AppPageInsets.edge,
+                AppSpacing.large,
+              ),
             ),
             children: [
               if (controller.errorMessage != null)
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppPageInsets.edge,
-                    0,
-                    AppPageInsets.edge,
-                    AppSpacing.small,
-                  ),
+                  padding: const EdgeInsets.only(bottom: AppSpacing.small),
                   child: Text(
                     controller.errorMessage!,
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
@@ -152,46 +142,58 @@ class RecurringPlanDetailPage extends StatelessWidget {
                     ),
                   ),
                 ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppPageInsets.edge,
-                  AppSpacing.small,
-                  AppPageInsets.edge,
-                  0,
+              RecurringIdentityCard(
+                mark: RecurringMark(
+                  plan: view.plan,
+                  categoryName: view.categoryName,
+                  size: AppSizes.button,
+                  dimmed: !view.isRunning,
                 ),
-                child: _SummaryCard(view: view),
+                label: view.label,
+                amount: view.plan.amount,
+                currency: view.plan.currency,
+                perPeriod: view.plan.isSubscription
+                    ? perPeriodLabel(view.plan.frequency)
+                    : null,
+                source: view.sourceLine(showScope: showScope),
+                effect: view.amountEffect,
+                dimmed: !view.isRunning,
+                strip: view.strip,
               ),
-              const AppSectionHeader(
-                title: 'Açık vadeler',
-                padding: _sectionPadding,
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppPageInsets.edge,
+              if (view.awaitsTrialAnswer) ...[
+                _section('Deneme bitti'),
+                _TrialQuestion(
+                  view: view,
+                  enabled: enabled,
+                  onContinue: () => openSubscriptionForm(
+                    context,
+                    controller: controller,
+                    snapshot: snapshot,
+                    toPaid: view.plan,
+                  ),
+                  onCancelled: () => _endSubscription(context, view),
+                  onLater: () => Navigator.of(context).maybePop(),
                 ),
-                child: view.open.isEmpty
-                    ? AppSectionEmpty(
-                        view.plan.isPaused
-                            ? 'Plan duraklatıldı; yeni vade oluşmuyor.'
-                            : 'Bekleyen vade yok.',
-                      )
-                    : Column(
-                        children: [
-                          for (final (index, due) in view.open.indexed) ...[
-                            if (index > 0) const SizedBox(height: AppGaps.card),
-                            _OpenDueCard(
-                              view: view,
-                              due: due,
-                              enabled: !controller.isSubmitting,
-                              onPay: () => _pay(context, view, due),
-                            ),
-                          ],
-                        ],
-                      ),
-              ),
-              AppSectionHeader(
-                title: 'Geçmiş ödemeler',
-                padding: _sectionPadding,
+              ] else ...[
+                _section(view.dueTitle),
+                if (view.plan.isPaused)
+                  const RecurringEmptyRow(
+                    icon: Icons.pause_circle_outline,
+                    text: 'Duraklatıldığı için vade üretilmiyor.',
+                  )
+                else if (dueRows.isEmpty)
+                  const RecurringEmptyRow(
+                    icon: Icons.event_available_outlined,
+                    text: 'Bekleyen vade yok.',
+                  )
+                else
+                  RecurringDueTimeline(
+                    currency: view.plan.currency,
+                    rows: dueRows,
+                  ),
+              ],
+              _section(
+                'Geçmiş ödemeler',
                 trailing: history.length > 2
                     ? AppTextAction(
                         label: 'Tümü',
@@ -207,31 +209,29 @@ class RecurringPlanDetailPage extends StatelessWidget {
                       )
                     : null,
               ),
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppPageInsets.edge,
-                ),
-                child: history.isEmpty
-                    ? const AppSectionEmpty('Henüz ödeme yok.')
-                    : _HistoryCard(items: history.take(2).toList()),
+              if (history.isEmpty)
+                const RecurringEmptyRow(
+                  icon: Icons.history,
+                  text: 'Henüz ödeme yok.',
+                )
+              else
+                _HistoryCard(items: history.take(2).toList()),
+              _section(
+                view.plan.isSubscription
+                    ? 'Abonelik yönetimi'
+                    : 'Plan yönetimi',
               ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppPageInsets.edge,
-                  AppSpacing.large,
-                  AppPageInsets.edge,
-                  0,
-                ),
-                child: _ManageActions(
-                  view: view,
-                  enabled: !controller.isSubmitting,
-                  onToggle: () => controller.setRecurringActive(
-                    view.plan.id,
-                    !view.plan.isActive,
-                  ),
-                  onDelete: () => _delete(context, view),
-                  onEnd: () => _end(context, view),
-                ),
+              RecurringRowsCard(
+                indent: RecurringManageRow.dividerIndent,
+                children: [
+                  for (final action in view.actions)
+                    RecurringManageRow(
+                      icon: action.icon,
+                      label: action.label,
+                      destructive: action.kind == RecurringAction.delete,
+                      onTap: enabled ? () => _act(context, view, action) : null,
+                    ),
+                ],
               ),
             ],
           ),
@@ -240,8 +240,23 @@ class RecurringPlanDetailPage extends StatelessWidget {
     );
   }
 
-  /// Tek dönemin ödemesi: gün sorulur (bugünle açılır), önceki dönem
-  /// bekliyorsa sıra atlama onayı istenir.
+  /// Bölüm başlığı. Yazılı yan eylem (`Tümü ›`) kartın sağ kenarında biter:
+  /// eylemin iç payı ve okun glif boşluğu kadar sağa kayar.
+  Widget _section(String title, {Widget? trailing}) => Padding(
+    padding: const EdgeInsets.only(top: AppGaps.section),
+    child: AppSectionHeader(
+      title: title,
+      padding: trailing == null ? null : EdgeInsets.zero,
+      trailing: trailing == null
+          ? null
+          : Transform.translate(
+              offset: const Offset(AppSpacing.small, 0),
+              child: trailing,
+            ),
+    ),
+  );
+
+  /// Tek dönemin ödemesi kendi panelinde; sıra atlamada onay sorulur.
   Future<void> _pay(
     BuildContext context,
     RecurringPlanView view,
@@ -256,6 +271,7 @@ class RecurringPlanDetailPage extends StatelessWidget {
       amount: due.amount,
       isIncome: view.isIncome,
       occurrenceId: due.occurrenceId,
+      categoryName: view.categoryName,
     );
     if (saved == true && context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -268,28 +284,82 @@ class RecurringPlanDetailPage extends StatelessWidget {
     }
   }
 
-  /// Planı sona erdirme (D2): son vade açık vadelerden seçilir; o vadeye
-  /// kadarki dönemler bekler, sonrası oluşmaz. Hizmetteki aboneliği iptal
-  /// etmez.
-  Future<void> _end(BuildContext context, RecurringPlanView view) async {
-    final dates = [for (final due in view.allOpen) due.date];
-    if (dates.isEmpty) return;
-    final last = await AppFormSheet.show<String>(
-      context: context,
-      builder: (_) => _EndPlanSheet(view: view, dates: dates),
-    );
-    if (last == null || !context.mounted) return;
-    await controller.endRecurring(view.plan.id, last);
+  Future<void> _edit(
+    BuildContext context,
+    PlanningSnapshot snapshot,
+    RecurringPlanView view,
+  ) => view.plan.isSubscription
+      ? openSubscriptionForm(
+          context,
+          controller: controller,
+          snapshot: snapshot,
+          editing: view.plan,
+          effectiveDates: [for (final due in view.allOpen) due.date],
+        )
+      : openRecurringPlanForm(
+          context,
+          controller: controller,
+          snapshot: snapshot,
+          editing: view.plan,
+          effectiveDates: [for (final due in view.allOpen) due.date],
+        );
+
+  Future<void> _act(
+    BuildContext context,
+    RecurringPlanView view,
+    RecurringActionItem action,
+  ) async {
+    switch (action.kind) {
+      case RecurringAction.pause:
+        await controller.setRecurringActive(view.plan.id, false);
+      case RecurringAction.resume:
+        await controller.setRecurringActive(view.plan.id, true);
+      case RecurringAction.endSubscription:
+        await _endSubscription(context, view);
+      case RecurringAction.delete:
+        await _delete(context, view);
+    }
   }
 
+  /// "Aboneliği iptal ettim" / "Denemeyi iptal ettim": sağlayıcıda yapılmış
+  /// bir işin kaydı; bugünden sonraki vadeler beklenmez.
+  Future<void> _endSubscription(
+    BuildContext context,
+    RecurringPlanView view,
+  ) async {
+    final trial = view.plan.isTrial;
+    final next = view.nextFutureDue;
+    final confirmed = await AppConfirmDialog.show(
+      context: context,
+      icon: Icons.event_busy_outlined,
+      highlight: view.title,
+      title: trial ? 'Deneme iptal edildi mi?' : 'Abonelik iptal edildi mi?',
+      message: trial
+          ? 'Deneme bitince ödeme beklenmez; abonelik bitenlere geçer.'
+          : next == null
+          ? 'Bundan sonra ödeme beklenmez. Geçmiş ödemeler İşlemler\'de kalır.'
+          : '${DateText.dayMonth(next)} ödemesi ve sonrası beklenmez. '
+                'Geçmiş ödemeler İşlemler\'de kalır.',
+      confirmLabel: 'İptal ettim',
+    );
+    if (!confirmed || !context.mounted) return;
+    await controller.endSubscription(view.plan.id);
+  }
+
+  /// Geçmişi olan plan da silinir (24 Kasım 2026): plan listelerden kalkar,
+  /// ödenmiş kayıtları İşlemler'de kalır.
   Future<void> _delete(BuildContext context, RecurringPlanView view) async {
+    final count = view.history.length;
+    final subscription = view.plan.isSubscription;
     final confirmed = await AppConfirmDialog.show(
       context: context,
       icon: Icons.delete_outline,
       destructive: true,
       highlight: view.title,
-      title: 'Plan silinsin mi?',
-      message: 'Plan ve bekleyen vadeleri kaldırılır.',
+      title: subscription ? 'Abonelik silinsin mi?' : 'Plan silinsin mi?',
+      message: count == 0
+          ? 'Bekleyen vadeleri de kalkar.'
+          : 'Bekleyen vadeleri kalkar. Geçmiş $count ödeme İşlemler\'de kalır.',
       confirmLabel: 'Sil',
     );
     if (!confirmed || !context.mounted) return;
@@ -348,7 +418,17 @@ class RecurringOpenDue {
   final String? occurrenceId;
 }
 
-/// Ayrıntının okuması: plan, kaynağı, açık vadeleri ve geçmişi.
+enum RecurringAction { pause, resume, endSubscription, delete }
+
+class RecurringActionItem {
+  const RecurringActionItem(this.kind, this.icon, this.label);
+
+  final RecurringAction kind;
+  final IconData icon;
+  final String label;
+}
+
+/// Ayrıntının okuması: plan, kaynağı, açık vadeleri, geçmişi ve durumu.
 class RecurringPlanView {
   const RecurringPlanView({
     required this.plan,
@@ -379,13 +459,19 @@ class RecurringPlanView {
           occurrenceId: item.id,
         ),
     ];
-    // Henüz üretilmemiş sıradaki vade: yalnız çalışan planda ve bekleyen
-    // kalemlerle aynı gün değilse. Duraklatılan plan vade üretmez.
-    final next = plan.isActive ? plan.nextOccurrenceDate : null;
-    if (next != null && pending.every((item) => item.scheduledDate != next)) {
-      open.add(RecurringOpenDue(date: next, amount: plan.amount));
+    // Henüz üretilmemiş sıradaki vade: yalnız çalışan ve ücret üreten planda
+    // ve bekleyen kalemlerle aynı gün değilse. Duraklatılan plan ve iptal
+    // edilecek deneme vade üretmez.
+    final next = plan.isActive && !plan.holdsForTrial
+        ? plan.nextOccurrenceDate
+        : null;
+    final amount = plan.amount;
+    if (next != null &&
+        amount != null &&
+        pending.every((item) => item.scheduledDate != next)) {
+      open.add(RecurringOpenDue(date: next, amount: amount));
     }
-    // Gecikenlerin hepsi ve gelecekteki yalnız ilk vade (07. pano).
+    // Gecikenlerin hepsi ve gelecekteki yalnız ilk vade.
     final todayIso = _iso(today);
     final firstFuture = open.indexWhere(
       (due) => due.date.compareTo(todayIso) >= 0,
@@ -421,8 +507,7 @@ class RecurringPlanView {
   final String? sourceName;
   final List<RecurringOpenDue> open;
 
-  /// Bütün bekleyenler ve sıradaki vade; düzenleme ve sona erdirmenin
-  /// seçenekleri.
+  /// Bütün bekleyenler ve sıradaki vade; düzenlemenin seçenekleri.
   final List<RecurringOpenDue> allOpen;
   final List<RecurringOccurrenceItem> history;
   final DateTime today;
@@ -430,39 +515,169 @@ class RecurringPlanView {
   bool get isIncome => plan.kind == 'income';
   bool get isCard => plan.creditCardId != null;
 
-  /// Ritim cümlesi: `Her ayın 5'i`, `Her hafta Pazartesi`, `Her yıl 5 Mart`.
-  String get rhythm {
-    final start = DateTime.tryParse(plan.startDate);
-    if (start == null) return plan.frequency;
-    final day = start.day;
-    return switch (plan.frequency) {
-      'daily' => 'Her gün',
-      'weekly' => 'Her hafta ${DateText.weekdays[start.weekday - 1]}',
-      'monthly' => 'Her ayın $day${_suffix(day)}',
-      'quarterly' => 'Üç ayda bir, ayın $day${_suffix(day)}',
-      'yearly' => 'Her yıl ${DateText.dayMonth(plan.startDate)}',
-      'selected-months' => 'Seçilen aylarda, ayın $day${_suffix(day)}',
-      _ => plan.frequency,
-    };
+  /// Plan çalışıyor: ne duraklatılmış ne bitmiş.
+  bool get isRunning => plan.isActive;
+
+  bool get canEdit => !plan.isCompleted && !awaitsTrialAnswer;
+
+  int? get _trialDaysLeft {
+    final end = plan.trialEndsOn == null
+        ? null
+        : DateTime.tryParse(plan.trialEndsOn!);
+    if (end == null) return null;
+    return DateUtils.dateOnly(end).difference(DateUtils.dateOnly(today)).inDays;
   }
 
-  /// Ek, sayının okunuşuna göre: 1'i, 3'ü, 5'i, 6'sı, 9'u, 10'u, 30'u.
-  static String _suffix(int day) {
-    const byLast = {
-      0: "'u",
-      1: "'i",
-      2: "'si",
-      3: "'ü",
-      4: "'ü",
-      5: "'i",
-      6: "'sı",
-      7: "'si",
-      8: "'i",
-      9: "'u",
+  /// Deneme bitti ve kullanıcı henüz sonucunu söylemedi.
+  bool get awaitsTrialAnswer =>
+      plan.isTrial && plan.isActive && (_trialDaysLeft ?? 0) < 0;
+
+  /// Kartın üst satırı: `Abonelik · her ayın 28'i`, `İşyeri kirası · her
+  /// ayın 5'i`. Abonelikte kategori yazılmaz: hepsi tek kategoridedir.
+  String get label {
+    final rhythm = recurringRhythm(plan);
+    if (plan.isSubscription) return 'Abonelik · $rhythm';
+    final kind = categoryName ?? (isIncome ? 'Gelir' : 'Gider');
+    return '$kind · $rhythm';
+  }
+
+  /// Kartın alt satırı: kaynak ve (kapsam görünüyorsa) kapsam.
+  String sourceLine({required bool showScope}) {
+    final scope = switch (plan.scope) {
+      'business' => 'İşletme',
+      'personal' => 'Şahsi',
+      _ => null,
     };
-    if (day == 10 || day == 30) return "'u";
-    if (day == 20) return "'si";
-    return byLast[day % 10]!;
+    return [
+      sourceName ?? 'Ödeme kaynağı seçilmedi',
+      if (showScope && scope != null) scope,
+    ].join(' · ');
+  }
+
+  /// Tutar rengi Planlananlar'ın kuralıdır: gelir yeşil, karta yansıyan
+  /// mavi, hesaptan ödeme renksiz.
+  AppMoneyEffect? get amountEffect => isIncome
+      ? AppMoneyEffect.income
+      : isCard
+      ? AppMoneyEffect.neutral
+      : null;
+
+  Widget? get strip {
+    if (plan.isPaused) {
+      return const RecurringStrip(
+        kind: RecurringStripKind.paused,
+        text: 'Duraklatıldı',
+      );
+    }
+    if (plan.isCompleted) {
+      return RecurringStrip(
+        kind: RecurringStripKind.paused,
+        text: plan.isSubscription ? 'İptal edildi' : 'Tamamlandı',
+      );
+    }
+    final days = _trialDaysLeft;
+    if (plan.isTrial && days != null && days >= 0) {
+      final left = switch (days) {
+        0 => 'bugün bitiyor',
+        1 => 'yarın bitiyor',
+        _ => '$days gün kaldı',
+      };
+      return RecurringStrip(
+        kind: RecurringStripKind.trial,
+        text: 'Ücretsiz deneme · $left',
+      );
+    }
+    if (plan.endDate case final end?) {
+      return RecurringStrip(
+        kind: RecurringStripKind.ending,
+        text: 'Son vade · ${DateText.dayMonthYear(end)}',
+      );
+    }
+    return null;
+  }
+
+  String get dueTitle => plan.isTrial ? 'Sıradaki' : 'Açık vadeler';
+
+  /// Bugünden sonraki ilk açık vade (iptal onayının cümlesi).
+  String? get nextFutureDue {
+    final todayIso = _iso(today);
+    return allOpen
+        .where((due) => due.date.compareTo(todayIso) > 0)
+        .firstOrNull
+        ?.date;
+  }
+
+  /// Zaman çizelgesinin satırları. Denemede ilk ücretli dönem (ya da iptal
+  /// edilecekse deneme bitişi) eylemsiz gösterilir: deneme sürerken ödenecek
+  /// bir şey yoktur.
+  List<RecurringDueRowData> dueRows(void Function(RecurringOpenDue) onPay) {
+    if (plan.isTrial && plan.trialEndsOn != null) {
+      final keep = !plan.holdsForTrial;
+      return [
+        RecurringDueRowData(
+          date: keep
+              ? (open.firstOrNull?.date ?? plan.trialEndsOn!)
+              : plan.trialEndsOn!,
+          title: keep ? 'İlk ücretli dönem' : 'Deneme bitişi',
+          status: keep ? 'Devam edeceğim dediniz' : 'İptal edeceğim dediniz',
+          late: false,
+          amount: keep ? (open.firstOrNull?.amount ?? plan.amount) : null,
+        ),
+      ];
+    }
+    final todayIso = _iso(today);
+    return [
+      for (final due in open)
+        RecurringDueRowData(
+          date: due.date,
+          title:
+              '${DateText.months[DateTime.parse(due.date).month - 1]} '
+              '${plan.isSubscription ? 'ödemesi' : 'vadesi'}',
+          status: dueStatus(due.date, today),
+          late: due.date.compareTo(todayIso) < 0,
+          amount: due.amount,
+          action: isIncome ? 'Tahsil ettim' : 'Ödedim',
+          onTap: () => onPay(due),
+        ),
+    ];
+  }
+
+  /// Yönetim listesi. Plan: duraklat/sürdür ve sil; abonelik: iptal ettim ve
+  /// sil (abonelikte duraklatma yoktur); deneme bitince ya da biten planda
+  /// yalnız sil. Bitiş tarihi Düzenle'dedir.
+  List<RecurringActionItem> get actions {
+    final subscription = plan.isSubscription;
+    final delete = RecurringActionItem(
+      RecurringAction.delete,
+      Icons.delete_outline,
+      subscription ? 'Aboneliği sil' : 'Planı sil',
+    );
+    if (awaitsTrialAnswer || plan.isCompleted) return [delete];
+    if (subscription && plan.isActive) {
+      return [
+        RecurringActionItem(
+          RecurringAction.endSubscription,
+          Icons.event_busy_outlined,
+          plan.isTrial ? 'Denemeyi iptal ettim' : 'Aboneliği iptal ettim',
+        ),
+        delete,
+      ];
+    }
+    return [
+      if (plan.isActive)
+        RecurringActionItem(
+          RecurringAction.pause,
+          Icons.pause_circle_outline,
+          subscription ? 'Takibi duraklat' : 'Planı duraklat',
+        )
+      else
+        RecurringActionItem(
+          RecurringAction.resume,
+          Icons.play_circle_outline,
+          subscription ? 'Takibi sürdür' : 'Planı sürdür',
+        ),
+      delete,
+    ];
   }
 
   static String _iso(DateTime d) =>
@@ -470,216 +685,75 @@ class RecurringPlanView {
       '${d.day.toString().padLeft(2, '0')}';
 }
 
-/// Planın özeti: koyu yüzeyde ritim ve tutar; altında kaynak, yön ve durum.
-class _SummaryCard extends StatelessWidget {
-  const _SummaryCard({required this.view});
-
-  final RecurringPlanView view;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final surfaces = AppSurfaces.of(context);
-    final onInk = theme.colorScheme.onInverseSurface;
-    final plan = view.plan;
-    final limit = plan.occurrenceLimit;
-    final details = [
-      ?view.sourceName,
-      view.isIncome
-          ? 'Gelir'
-          : view.isCard
-          ? 'Karta yansır'
-          : 'Gider',
-      if (plan.isPaused) 'Duraklatıldı',
-      if (plan.isCompleted) 'Tamamlandı',
-      if (limit != null) '${plan.generatedOccurrenceCount} / $limit tekrar',
-      if (plan.endDate != null) '${DateText.dayMonthYear(plan.endDate!)} bitiş',
-    ];
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.medium),
-      decoration: BoxDecoration(
-        color: surfaces.ink,
-        borderRadius: BorderRadius.circular(AppRadius.card),
-      ),
-      child: MergeSemantics(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    view.rhythm,
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      fontSize: AppTextSizes.compact,
-                      color: onInk,
-                    ),
-                  ),
-                ),
-                // Koyu zeminde para bileşeni kendi rengini kullanıp
-                // kayboluyordu; tutar aynı biçimle düz yazıdır.
-                Text(
-                  MoneyText.format(plan.amount, plan.currency),
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    fontSize: AppTextSizes.row,
-                    fontWeight: FontWeight.w700,
-                    fontFeatures: AppTypography.tabularFigures,
-                    color: onInk,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.small),
-            Text(
-              details.join(' · '),
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: onInk.withValues(alpha: 0.8),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Açık vade kartı (07. pano): gün ve tutar; altında tür ve durum; en altta
-/// kaynak ve kısa eylem. Kartın tamamı eylemi açar.
-class _OpenDueCard extends StatelessWidget {
-  const _OpenDueCard({
+/// Deneme bitince kartın altında sorulan soru (GPT'nin 16. panosu): sonuç
+/// verilene kadar sıradaki dönem gösterilmez.
+class _TrialQuestion extends StatelessWidget {
+  const _TrialQuestion({
     required this.view,
-    required this.due,
     required this.enabled,
-    required this.onPay,
+    required this.onContinue,
+    required this.onCancelled,
+    required this.onLater,
   });
 
   final RecurringPlanView view;
-  final RecurringOpenDue due;
   final bool enabled;
-  final VoidCallback onPay;
+  final VoidCallback onContinue;
+  final VoidCallback onCancelled;
+  final VoidCallback onLater;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final surfaces = AppSurfaces.of(context);
-    final colors = AppFinanceColors.of(context);
-    final date = DateTime.tryParse(due.date);
-    final today = view.today;
-    final late = date != null && date.isBefore(today);
-    final isToday = date != null && DateUtils.isSameDay(date, today);
-    final kind = view.isIncome
-        ? 'Tekrarlayan gelir'
-        : view.isCard
-        ? 'Tekrarlayan harcama'
-        : 'Tekrarlayan ödeme';
-    final impact = [
-      ?view.sourceName,
-      view.isIncome
-          ? 'Hesaba girecek'
-          : view.isCard
-          ? 'Karta yansıyacak'
-          : 'Hesaptan ödenecek',
-    ].join(' · ');
-    final action = view.isIncome
-        ? 'Geliri kaydet'
-        : view.isCard
-        ? 'Harcamayı kaydet'
-        : 'Ödeme kaydet';
-    final small = theme.textTheme.bodySmall?.copyWith(color: surfaces.inkMuted);
-    return Semantics(
-      button: true,
-      label: [
-        DateText.dayMonthYear(due.date),
-        MoneyText.format(due.amount, view.plan.currency),
-        kind,
-        if (late) 'Gecikti',
-        if (isToday) 'Bugün',
-        impact,
-        action,
-      ].join('. '),
-      excludeSemantics: true,
-      child: AppCard(
-        padding: EdgeInsets.zero,
-        child: InkWell(
-          onTap: enabled ? onPay : null,
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.medium),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    AppIconCapsule(
-                      icon: view.isIncome
-                          ? Icons.south_west
-                          : AppFinanceIcons.forCategory(
-                              view.categoryName ?? '',
-                            ),
-                      size: AppSizes.rowButton,
-                    ),
-                    const SizedBox(width: AppSpacing.compact),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  DateText.dayMonth(due.date),
-                                  style: theme.textTheme.titleSmall,
-                                ),
-                              ),
-                              AppMoneyText(
-                                amount: due.amount,
-                                currency: view.plan.currency,
-                                size: AppMoneySize.row,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: AppGaps.rowText),
-                          Row(
-                            children: [
-                              Expanded(child: Text(kind, style: small)),
-                              if (late)
-                                Text(
-                                  'Gecikti',
-                                  style: small?.copyWith(color: colors.expense),
-                                )
-                              else if (isToday)
-                                Text('Bugün', style: small),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: AppSpacing.small),
-                Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: AppSpacing.small,
-                  runSpacing: AppSpacing.xSmall,
-                  children: [
-                    Text(impact, style: small),
-                    Text(
-                      '$action ›',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        fontWeight: FontWeight.w600,
-                        color: colors.neutral,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
+    final end = view.plan.trialEndsOn!;
+    return AppCard(
+      padding: EdgeInsets.zero,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.medium,
+              AppSpacing.medium,
+              AppSpacing.medium,
+              AppSpacing.small,
+            ),
+            child: MergeSemantics(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Deneme ${DateText.dayMonth(end)} günü bitti',
+                    style: theme.textTheme.titleSmall,
+                  ),
+                  const SizedBox(height: AppSpacing.xxSmall),
+                  Text(
+                    'Abonelik devam ediyor mu?',
+                    style: theme.textTheme.bodySmall,
+                  ),
+                ],
+              ),
             ),
           ),
-        ),
+          const Divider(height: 1),
+          RecurringManageRow(
+            icon: Icons.check_circle_outline,
+            label: 'Ücretli devam ediyor',
+            onTap: enabled ? onContinue : null,
+          ),
+          const Divider(height: 1, indent: RecurringManageRow.dividerIndent),
+          RecurringManageRow(
+            icon: Icons.event_busy_outlined,
+            label: 'İptal ettim',
+            onTap: enabled ? onCancelled : null,
+          ),
+          const Divider(height: 1, indent: RecurringManageRow.dividerIndent),
+          RecurringManageRow(
+            icon: Icons.schedule,
+            label: 'Henüz bakmadım',
+            onTap: onLater,
+          ),
+        ],
       ),
     );
   }
@@ -693,47 +767,37 @@ class _HistoryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return AppCard(
-      padding: EdgeInsets.zero,
-      child: Column(
-        children: [
-          for (final (index, item) in items.indexed) ...[
-            if (index > 0)
-              const Divider(
-                height: 1,
-                indent: AppSpacing.medium,
-                endIndent: AppSpacing.medium,
-              ),
-            MergeSemantics(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: AppSizes.button),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.medium,
-                    vertical: AppSpacing.small,
-                  ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          DateText.dayMonthYear(item.scheduledDate),
-                          style: theme.textTheme.bodyMedium,
-                        ),
+    return RecurringRowsCard(
+      children: [
+        for (final item in items)
+          MergeSemantics(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: AppSizes.button + 4),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.medium,
+                  vertical: AppSpacing.small,
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        DateText.dayMonthYear(item.scheduledDate),
+                        style: theme.textTheme.bodyLarge,
                       ),
-                      AppMoneyText(
-                        amount: item.amount,
-                        currency: item.currency,
-                        size: AppMoneySize.row,
-                        style: const TextStyle(fontWeight: FontWeight.w600),
-                      ),
-                    ],
-                  ),
+                    ),
+                    AppMoneyText(
+                      amount: item.amount,
+                      currency: item.currency,
+                      size: AppMoneySize.row,
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                  ],
                 ),
               ),
             ),
-          ],
-        ],
-      ),
+          ),
+      ],
     );
   }
 }
@@ -786,118 +850,4 @@ class _HistoryPage extends StatelessWidget {
       ),
     ),
   );
-}
-
-/// Planın yönetimi: duraklat / sürdür ve (geçmişi olmayan planda) sil.
-/// Metinli, görünür eylemler (10. pano); çöp simgesiyle gizlenmez.
-class _ManageActions extends StatelessWidget {
-  const _ManageActions({
-    required this.view,
-    required this.enabled,
-    required this.onToggle,
-    required this.onDelete,
-    required this.onEnd,
-  });
-
-  final RecurringPlanView view;
-  final bool enabled;
-  final VoidCallback onToggle;
-  final VoidCallback onDelete;
-  final VoidCallback onEnd;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final plan = view.plan;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (!plan.isCompleted) ...[
-          OutlinedButton.icon(
-            onPressed: enabled ? onToggle : null,
-            icon: Icon(
-              plan.isActive
-                  ? Icons.pause_circle_outline
-                  : Icons.play_circle_outline,
-            ),
-            label: Text(plan.isActive ? 'Planı duraklat' : 'Planı sürdür'),
-          ),
-        ],
-        if (!plan.isCompleted && view.allOpen.isNotEmpty) ...[
-          const SizedBox(height: AppSpacing.compact),
-          OutlinedButton.icon(
-            onPressed: enabled ? onEnd : null,
-            icon: const Icon(Icons.event_busy_outlined),
-            label: const Text('Planı sona erdir'),
-          ),
-        ],
-        // Geçmişi olan plan silinemez (sunucu da reddeder); duraklatılır.
-        if (view.history.isEmpty) ...[
-          const SizedBox(height: AppSpacing.compact),
-          TextButton.icon(
-            onPressed: enabled ? onDelete : null,
-            style: TextButton.styleFrom(
-              foregroundColor: theme.colorScheme.error,
-            ),
-            icon: const Icon(Icons.delete_outline),
-            label: const Text('Planı sil'),
-          ),
-        ],
-      ],
-    );
-  }
-}
-
-/// `Planı sona erdir` paneli (08. pano metni): son vade seçilir, sonucu bir
-/// cümle söyler.
-class _EndPlanSheet extends StatefulWidget {
-  const _EndPlanSheet({required this.view, required this.dates});
-
-  final RecurringPlanView view;
-  final List<String> dates;
-
-  @override
-  State<_EndPlanSheet> createState() => _EndPlanSheetState();
-}
-
-class _EndPlanSheetState extends State<_EndPlanSheet> {
-  late String _last = widget.dates.first;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final index = widget.dates.indexOf(_last);
-    final next = index + 1 < widget.dates.length
-        ? widget.dates[index + 1]
-        : null;
-    final due = widget.view.allOpen[index];
-    final money = MoneyText.format(due.amount, widget.view.plan.currency);
-    final verb = widget.view.isIncome ? 'tahsilat' : 'ödeme';
-    final result =
-        '${DateText.dayMonth(_last)} vadesindeki $money $verb beklemeye devam '
-        'edecek. ${next == null ? 'Sonrasında' : '${DateText.dayMonth(next)} ve sonrasında'} '
-        'yeni vade oluşmayacak.';
-    return AppFormSheet<String>(
-      title: 'Planı sona erdir',
-      submitLabel: 'Planı sona erdir',
-      onSubmit: () async => _last,
-      children: [
-        AppPickField<String>(
-          label: 'Son vade',
-          value: _last,
-          options: [
-            for (final date in widget.dates)
-              AppPickOption(
-                value: date,
-                label: DateText.dayMonthYear(date),
-                icon: Icons.event_outlined,
-              ),
-          ],
-          onChanged: (value) => setState(() => _last = value),
-        ),
-        const SizedBox(height: AppSpacing.small),
-        Text(result, style: theme.textTheme.bodySmall),
-      ],
-    );
-  }
 }

@@ -51,7 +51,7 @@ işlenirken kaynak `design/borc-ve-alacaklar/README.md` gibi çalışma belgeler
 kapsam, kullanıcı/rol tekliği), masraflı transfer ve önizlemesi, SQL'de
 sayfalı kategori ve hesap okumaları `FinancePages` altında. İki kanonik liste
 `RecognizedItems` / `AccountMovements` genişledi; hesapta yatış net ve transfer
-çıkışı masraf dahil tek harekettir. Yedek v14 yazar (17 Kasım 2026, kişinin türü ve borç parayla), v11–v13 de okur; sürümün
+çıkışı masraf dahil tek harekettir. Yedek v15 yazar (24 Kasım 2026, abonelik ve planın silinmesiyle), v11–v14 de okur; sürümün
 tek kaynağı `documentation/restore-runbook.md`. Sözleşme
 `documentation/category-account-pages-api-contract.md`; yol günlüğü/teslim
 `research/TESLIM-2026-10-13-kategori-hesap-sayfalari.md`. Flutter tarafında kategori özeti/kategori/hesap/Yolda,
@@ -268,9 +268,15 @@ gerekçesiyle bozulmaz.
   yoktur; son kalemi listelerde kalır ve gerçekleşir. Kural yalnız kullanıcının
   duraklattığı plana uygulanır (`RecurringTransaction.IsPaused`); bekleyen
   kalemi plana göre süzen yeni bir okuma `IsActive`'e değil buna bakar.
-- **Plan silme**: hiç gerçekleşmiş occurrence yoksa plan ve bekleyen kayıtları
-  silinebilir; varsa `409 recurring.has_realized_history` + duraklatma
-  yönlendirmesi (boş hesap silme kuralının aynısı).
+- **Plan silme** (kullanıcı kararı, 24 Kasım 2026): hiç gerçekleşmiş
+  occurrence yoksa plan ve bekleyenleri fiziksel silinir; varsa plan **yumuşak
+  silinir** (`DeletedAtUtc`, EF sorgu süzgeci), bekleyenleri silinir, ödenmiş
+  kayıtları İşlemler'de kalır ve kökeni `recurring` olmadığı için sıradan kayıt
+  gibi iptal edilir. Yedek ve hesap/kullanıcı silme süzgeci açıkça kaldırır.
+- **Abonelik planın alanıdır** (24 Kasım 2026): `ServiceKey`, deneme bitişi,
+  niyet ve hatırlatma; ayrı kayıt yoktur. Kategori rolle bulunur
+  (`CategoryRole.Subscriptions`, iki kapsama açık). İptal edilecek deneme
+  tutarsız ve kaynaksızdır, vade üretmez. Aylık abonelik payı sunucudadır.
 - **Kayıt adı kategoriden değil kullanıcının yazdığından gelir**: `title =
   açıklama ?? kategori adı`. Kategori paylaşılan bir raporlama kovasıdır;
   kimlik taşımaz (aynı kategorideki üç abonelik aksi halde ayırt edilemez).

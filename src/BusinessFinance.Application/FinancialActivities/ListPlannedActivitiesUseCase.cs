@@ -60,6 +60,12 @@ public sealed class ListPlannedActivitiesUseCase(
                 userId, query.AsOfDate, horizonDate, query.Scope, cancellationToken));
         }
 
+        if (query.IncludeTrialEnds)
+        {
+            items.AddRange(await repository.ListTrialEndsAsync(
+                userId, query.AsOfDate, horizonDate, query.Scope, cancellationToken));
+        }
+
         // Overdue first, then by due date. Planned income, expenses, statements and
         // neutral obligations are never summed into one number; the only total is
         // the outgoing payment obligations that are not yet overdue. An item whose
@@ -120,6 +126,12 @@ public sealed class ListPlannedActivitiesUseCase(
         if (query.IncludeCounterpartyDues)
         {
             items.AddRange(await repository.ListCounterpartyDuesAsync(
+                userId, today, horizon, query.Scope, cancellationToken));
+        }
+
+        if (query.IncludeTrialEnds)
+        {
+            items.AddRange(await repository.ListTrialEndsAsync(
                 userId, today, horizon, query.Scope, cancellationToken));
         }
 

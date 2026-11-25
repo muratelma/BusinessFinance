@@ -19,7 +19,7 @@ internal sealed class CategoryConfiguration : IEntityTypeConfiguration<Category>
             // Vergi bir nakit çıkışıdır; yalnız gider kategorisi işaretlenir.
             table.HasCheckConstraint("CK_Categories_IsTax", "[IsTax] = 0 OR [Type] = 2");
             table.HasCheckConstraint("CK_Categories_Role",
-                "[Role] IS NULL OR ([Role] IN (1, 2, 3, 4) AND [DefaultScope] IS NULL AND (([Role] = 2 AND [Type] = 1) OR ([Role] <> 2 AND [Type] = 2)))");
+                "[Role] IS NULL OR ([Role] IN (1, 2, 3, 4, 5) AND [DefaultScope] IS NULL AND (([Role] = 2 AND [Type] = 1) OR ([Role] <> 2 AND [Type] = 2)))");
         });
 
         builder.HasKey(category => category.Id);

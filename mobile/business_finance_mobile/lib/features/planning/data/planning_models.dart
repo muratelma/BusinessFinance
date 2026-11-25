@@ -56,9 +56,33 @@ class RecurringTransactionItem {
     this.scope,
     this.dayOfMonth,
     this.months,
+    this.serviceKey,
+    this.trialEndsOn,
+    this.trialIntent,
+    this.trialReminderDays,
   });
 
   final String id;
+
+  /// Doluysa plan bir aboneliktir: hizmetin katalog anahtarı (`netflix`) ya da
+  /// listede olmayan hizmet için `custom`. Adı [description] taşır.
+  final String? serviceKey;
+
+  /// Ücretsiz denemenin son günü (`yyyy-MM-dd`); yalnız denemedeki abonelikte.
+  final String? trialEndsOn;
+
+  /// `continue` (ücretli devam edecek) ya da `cancel` (iptal edecek).
+  final String? trialIntent;
+
+  /// Deneme bitişinden kaç gün önce hatırlatılır (0 = aynı gün).
+  final int? trialReminderDays;
+
+  bool get isSubscription => serviceKey != null;
+  bool get isTrial => trialEndsOn != null;
+
+  /// Deneme sonunda iptal edilecek abonelik ücret üretmez; tutarı ve kaynağı
+  /// boş olabilir.
+  bool get holdsForTrial => trialIntent == 'cancel';
 
   /// Planın kapsamı (`business` / `personal`); düzenlemede aynen geri
   /// gönderilir, iki kapsama açık kategoride sunucu onu tahmin etmez.
@@ -70,12 +94,15 @@ class RecurringTransactionItem {
   final List<int>? months;
 
   /// `account` or `credit-card`. A plan is funded by exactly one of the two, so
-  /// the matching id is set and the other is null.
+  /// the matching id is set and the other is null. Deneme sonunda iptal
+  /// edilecek abonelikte ikisi de boştur ve bu alan `none` okunur.
   final String sourceType;
   final String? accountId;
   final String? creditCardId;
   final String categoryId;
-  final String amount;
+
+  /// Beklenen tutar; yalnız deneme sonunda iptal edilecek abonelikte boş.
+  final String? amount;
   final String currency;
   final String kind;
   final String frequency;
@@ -102,11 +129,17 @@ class RecurringTransactionItem {
         id: JsonReaders.string(json, 'id'),
         // Absent on plans written before credit-card sources existed, which are
         // account funded by definition.
-        sourceType: JsonReaders.nullableString(json, 'sourceType') ?? 'account',
+        sourceType:
+            JsonReaders.nullableString(json, 'sourceType') ??
+            (json['accountId'] == null && json['creditCardId'] == null
+                ? 'none'
+                : 'account'),
         accountId: JsonReaders.nullableString(json, 'accountId'),
         creditCardId: JsonReaders.nullableString(json, 'creditCardId'),
         categoryId: JsonReaders.string(json, 'categoryId'),
-        amount: JsonReaders.money(json, 'amount'),
+        amount: json['amount'] == null
+            ? null
+            : JsonReaders.money(json, 'amount'),
         currency: JsonReaders.string(json, 'currency'),
         kind: JsonReaders.string(json, 'kind'),
         frequency: JsonReaders.string(json, 'frequency'),
@@ -126,7 +159,71 @@ class RecurringTransactionItem {
         months: (json['months'] as List<dynamic>?)
             ?.map((value) => value as int)
             .toList(growable: false),
+        serviceKey: JsonReaders.nullableString(json, 'serviceKey'),
+        trialEndsOn: _nullableDate(json, 'trialEndsOn'),
+        trialIntent: JsonReaders.nullableString(json, 'trialIntent'),
+        trialReminderDays: JsonReaders.nullableInt(json, 'trialReminderDays'),
       );
+}
+
+/// Tekrarlayanlar ve Abonelikler'in özet kartı; bütün tutarlar sunucudan
+/// gelir, istemci toplamaz.
+class RecurringSummary {
+  const RecurringSummary({
+    required this.month,
+    required this.paymentTotal,
+    required this.paymentCount,
+    required this.unknownAmountCount,
+    required this.cardPostingTotal,
+    required this.cardPostingCount,
+    required this.incomingTotal,
+    required this.incomingCount,
+    required this.subscriptionMonthlyTotal,
+    required this.subscriptionCount,
+    required this.trialCount,
+    this.nextTrialEndsOn,
+  });
+
+  /// Özetin ayı (1–12).
+  final int month;
+
+  /// Bu ay hesaptan ödenecek tekrarlayanlar (açık vadeler).
+  final String paymentTotal;
+  final int paymentCount;
+  final int unknownAmountCount;
+
+  /// Bu ay karta yansıyacak tekrarlayanlar.
+  final String cardPostingTotal;
+  final int cardPostingCount;
+
+  /// Bu ay gelecek tekrarlayan gelirler.
+  final String incomingTotal;
+  final int incomingCount;
+
+  /// Aboneliklere aylık (yıllık ücret aya bölünür; deneme sayılmaz).
+  final String subscriptionMonthlyTotal;
+  final int subscriptionCount;
+  final int trialCount;
+  final String? nextTrialEndsOn;
+
+  factory RecurringSummary.fromJson({
+    required int month,
+    required Map<String, dynamic> period,
+    required Map<String, dynamic> subscriptions,
+  }) => RecurringSummary(
+    month: month,
+    paymentTotal: JsonReaders.money(period, 'paymentTotal'),
+    paymentCount: JsonReaders.integer(period, 'paymentCount'),
+    unknownAmountCount: JsonReaders.integer(period, 'unknownAmountCount'),
+    cardPostingTotal: JsonReaders.money(period, 'cardPostingTotal'),
+    cardPostingCount: JsonReaders.integer(period, 'cardPostingCount'),
+    incomingTotal: JsonReaders.money(period, 'incomingTotal'),
+    incomingCount: JsonReaders.integer(period, 'incomingCount'),
+    subscriptionMonthlyTotal: JsonReaders.money(subscriptions, 'monthlyTotal'),
+    subscriptionCount: JsonReaders.integer(subscriptions, 'count'),
+    trialCount: JsonReaders.integer(subscriptions, 'trialCount'),
+    nextTrialEndsOn: _nullableDate(subscriptions, 'nextTrialEndsOn'),
+  );
 }
 
 class RecurringOccurrenceItem {
@@ -498,7 +595,11 @@ class PlanningSnapshot {
     required this.accounts,
     required this.categories,
     required this.creditCards,
+    this.recurringSummary,
   });
+
+  /// Tekrarlayanlar ve Abonelikler'in özeti; okunamazsa kart çizilmez.
+  final RecurringSummary? recurringSummary;
 
   final List<RecurringTransactionItem> recurringTransactions;
   final List<RecurringOccurrenceItem> occurrences;

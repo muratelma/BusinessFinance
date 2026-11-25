@@ -41,6 +41,8 @@ class AppFirstUseView extends StatelessWidget {
     this.actionLabel,
     this.actionIcon = Icons.add,
     this.onAction,
+    this.secondaryLabel,
+    this.onSecondary,
     this.embedded = false,
   });
 
@@ -51,6 +53,12 @@ class AppFirstUseView extends StatelessWidget {
   final String? actionLabel;
   final IconData actionIcon;
   final VoidCallback? onAction;
+
+  /// Eşit ağırlıkta ikinci yol (Tekrarlayanlar: plan ya da abonelik). Ana
+  /// düğmenin altında, onunla aynı genişlikte çerçeveli düğmedir; ana eylem
+  /// olmadan çizilmez.
+  final String? secondaryLabel;
+  final VoidCallback? onSecondary;
 
   /// Blokun üstünde sayfanın başka içeriği var (arama ve süzgeç şeridi, özet
   /// kartı): üst boşluk ekran boyuna göre değil, sabit ve kısadır. Blok
@@ -155,19 +163,46 @@ class AppFirstUseView extends StatelessWidget {
           ),
           if (actionLabel != null) ...[
             const SizedBox(height: AppSpacing.large),
-            FilledButton.icon(
-              onPressed: onAction,
-              style: FilledButton.styleFrom(
-                minimumSize: const Size(_minButtonWidth, AppSizes.button),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.large,
-                ),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(AppRadius.field),
-                ),
+            // İki yol varsa düğmeler aynı genişlikte, alt alta durur.
+            IntrinsicWidth(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  FilledButton.icon(
+                    onPressed: onAction,
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(_minButtonWidth, AppSizes.button),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.large,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(AppRadius.field),
+                      ),
+                    ),
+                    icon: Icon(actionIcon, size: 20),
+                    label: Text(actionLabel!),
+                  ),
+                  if (secondaryLabel != null) ...[
+                    const SizedBox(height: AppSpacing.small),
+                    OutlinedButton(
+                      onPressed: onSecondary,
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(
+                          _minButtonWidth,
+                          AppSizes.button,
+                        ),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.large,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(AppRadius.field),
+                        ),
+                      ),
+                      child: Text(secondaryLabel!),
+                    ),
+                  ],
+                ],
               ),
-              icon: Icon(actionIcon, size: 20),
-              label: Text(actionLabel!),
             ),
           ],
         ],

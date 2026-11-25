@@ -44,7 +44,7 @@ kategori karşılaştırması) ve açık kalanlar (S22, S23) olduğu gibi bekler
 | B1 | Tekrarlayanlar listesi (09/11 pano, arama, ilk kullanım) | Bitti (22 Kasım); `Abonelikler ›` C ile |
 | B2 | Plan ayrıntısı tam sayfa (07 pano): açık vadeler, son iki ödeme, Duraklat/Sürdür, Sil | Bitti (22 Kasım); Düzenle B3 ile, ödeme takvimi sonra |
 | B3 | Sunucu: D1 dönemden itibaren tutar, D2 planı sona erdir; Düzenle ve Sona erdir ekranları | Bitti (22 Kasım) |
-| C | Abonelikler ve ücretsiz deneme (katalog, form, hatırlatma, teyit) | Borç-alacaktan sonra |
+| C | Abonelikler ve ücretsiz deneme (katalog, form, hatırlatma, teyit) | **Sürüyor (24 Kasım akşam):** sunucu, göçler, yedek v15, Flutter ekranları yazıldı, commit edilmedi; deneme bildirimi ve Planlananlar'daki deneme satırı kalan. Ayrıntı ve sıradaki adımlar `research/DEVIR-2026-11-26.md` |
 
 Sıra: A → B → borç-alacak Faz 4–7 → C. Gerekçe: borç-alacak ekranları A'nın
 Planlananlar yapısına bağlı; C yeni bir veri modeli ister ve ötekileri
@@ -281,6 +281,49 @@ Bu kural uygulanırsa etkilenen yerler: plan düzenle, Tahsilat/Ödeme
   gerekir); deneme bitişinden kaç gün önce bildirim ve bildirim izni yokken
   görünüm; katalogdaki hizmet listesi ve logo kaynağı (lisans); Yaklaşanlar'da
   `Deneme bitişi` satırı (tutarsız).
+
+## 24 Kasım 2026 akşam · Tekrarlayanlar ve abonelik uygulaması (yarıda)
+
+Panolar `tasarim-onizleme/tekrarlayanlar-inceleme-2026-11-24/tur-3/`; cihaz
+kareleri `tasarim-onizleme/tekrarlayanlar-uygulama-2026-11-24/`. Kararlar,
+yapılanlar, kontroller ve kalanlar tek yerde: `research/DEVIR-2026-11-26.md`.
+
+Kısaca kararlar: abonelik planın alanıdır (ayrı kayıt değil); "Abonelikler"
+kategorisi rol 5 ve iki kapsama açık; geçmişi olan plan da silinir (yumuşak
+silme, ödemeler İşlemler'de kalır ve iptal edilebilir); "Sona erdir" ayrı
+eylem değil, bitiş Düzenle'de; abonelikte duraklatma yok; vade günü ve ilk
+vade tek panelde; kapsam formda liste satırı.
+
+### Sapmalar (bu tur)
+
+| Yazılı / önce | Yapılan | Neden |
+|---|---|---|
+| Plan formunda `Toplam tekrar sınırı` | Kalktı; bitiş tarihi var | Panoda yok; iki sınır aynı işi görüyordu |
+| Plan ayrıntısında `Planı sona erdir` | Düzenle → `Bitiş` (açık vadelerden son vade) | Kullanıcı: sona erdir gerekli mi; silme gelince fazlalık |
+| Vade panelinde "Sonraki ayın 1'i" | "O ayı atla" | Sunucunun ay sonu davranışları `clamp-to-last-day` ve `skip-invalid-period` |
+| Geçmişi olan plan `409 recurring.has_realized_history` | Yumuşak silme | Kullanıcı kararı (24 Kasım) |
+| GPT notu: ad eşitliğiyle kategoriye dokunulmaz | Rolsüz "Abonelikler" göçle role bağlanır | 13 Ekim rol göçünün yöntemi; aksi halde "Abonelikler (2)" açılıyordu (cihazda görüldü). Kullanıcıya söylenecek |
+| Özet hücresi "Abonelik 4 · biri denemede" | Yok | Abonelik sayısı Abonelikler sayfasında; hesaptan/karttan ayrımı Planlananlar'ın dönem özetinden |
+
+### 25 Kasım 2026 · Kontroller ve kapanış
+
+Devir notunun §0 kontrolleri koşuldu. Bulunup düzeltilenler: zaman
+çizelgesindeki ölçek dışı `11` dp boşluk (`design_tokens_test`; `step10`),
+iki analiz notu, biçim farkı; yedek testi hâlâ v14 bekliyordu.
+`AddSubscriptionsAndPlanRetirement`ın geri dönüşü silinmiş ya da abonelik
+bilgisi taşıyan planı sessizce kaybettiriyordu: diğer göçler gibi
+`THROW 50027` ile durur. Eksik kalıcı testler eklendi (iki göç testi, zincir,
+yedek v15 ve v14 benimseme). Belgeler güncellendi (sözleşme, izinler, mimari,
+akışlar, tasarım sistemi, testler, runbook v15, `CLAUDE.md`).
+
+Eksik kalan deneme işi yazıldı: planlanan görünümde yalnız istenirse dönen
+tutarsız `subscription-trial-end` satırı (hiçbir toplama ve sayaca girmez;
+`type=recurring` onu kapsar), Planlananlar'da `Ücretsiz deneme bitiyor` +
+`Deneme` etiketi (dokununca abonelik ayrıntısı) ve hatırlatmalar açıkken
+bitişten seçilen gün önce ayrı bildirim. Özet'in Yaklaşanlar'ı bu satırı
+istemez. Bildirimin devam metni panodaki tutarı yazmaz ("Devam ederseniz
+ücretli dönem başlar."): satır para taşımadığı için tutar gelmiyor.
+Hâlâ yok: deneme bilgisini (bitiş, hatırlatma, niyet) sonradan düzenleme.
 
 ## Günlük
 

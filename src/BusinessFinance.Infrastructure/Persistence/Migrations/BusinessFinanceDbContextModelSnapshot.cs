@@ -280,7 +280,7 @@ namespace BusinessFinance.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("CK_Categories_IsTax", "[IsTax] = 0 OR [Type] = 2");
 
-                            t.HasCheckConstraint("CK_Categories_Role", "[Role] IS NULL OR ([Role] IN (1, 2, 3, 4) AND [DefaultScope] IS NULL AND (([Role] = 2 AND [Type] = 1) OR ([Role] <> 2 AND [Type] = 2)))");
+                            t.HasCheckConstraint("CK_Categories_Role", "[Role] IS NULL OR ([Role] IN (1, 2, 3, 4, 5) AND [DefaultScope] IS NULL AND (([Role] = 2 AND [Type] = 1) OR ([Role] <> 2 AND [Type] = 2)))");
 
                             t.HasCheckConstraint("CK_Categories_Type", "[Type] IN (1, 2)");
                         });
@@ -1835,6 +1835,9 @@ namespace BusinessFinance.Infrastructure.Persistence.Migrations
                     b.Property<byte?>("DayOfMonth")
                         .HasColumnType("tinyint");
 
+                    b.Property<DateTime?>("DeletedAtUtc")
+                        .HasColumnType("datetime2");
+
                     b.Property<string>("Description")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
@@ -1869,6 +1872,11 @@ namespace BusinessFinance.Infrastructure.Persistence.Migrations
                     b.Property<short?>("SelectedMonths")
                         .HasColumnType("smallint");
 
+                    b.Property<string>("ServiceKey")
+                        .HasMaxLength(40)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(40)");
+
                     b.Property<byte?>("SourceType")
                         .HasColumnType("tinyint");
 
@@ -1876,6 +1884,15 @@ namespace BusinessFinance.Infrastructure.Persistence.Migrations
                         .HasColumnType("date");
 
                     b.Property<byte?>("TaxKind")
+                        .HasColumnType("tinyint");
+
+                    b.Property<DateOnly?>("TrialEndsOn")
+                        .HasColumnType("date");
+
+                    b.Property<byte?>("TrialIntent")
+                        .HasColumnType("tinyint");
+
+                    b.Property<byte?>("TrialReminderDays")
                         .HasColumnType("tinyint");
 
                     b.Property<Guid>("UserId")
@@ -1894,7 +1911,7 @@ namespace BusinessFinance.Infrastructure.Persistence.Migrations
 
                     b.ToTable("RecurringTransactions", null, t =>
                         {
-                            t.HasCheckConstraint("CK_RecurringTransactions_Amount", "([Amount] IS NULL AND [TaxKind] IS NOT NULL) OR ([Amount] IS NOT NULL AND [Amount] > 0)");
+                            t.HasCheckConstraint("CK_RecurringTransactions_Amount", "([Amount] IS NULL AND ([TaxKind] IS NOT NULL OR ([TrialIntent] IS NOT NULL AND [TrialIntent] = 2))) OR ([Amount] IS NOT NULL AND [Amount] > 0)");
 
                             t.HasCheckConstraint("CK_RecurringTransactions_Currency", "[Currency] = 1");
 
@@ -1918,11 +1935,15 @@ namespace BusinessFinance.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("CK_RecurringTransactions_SelectedMonths", "([Frequency] = 6 AND [SelectedMonths] IS NOT NULL AND [SelectedMonths] BETWEEN 1 AND 4095) OR ([Frequency] <> 6 AND [SelectedMonths] IS NULL)");
 
-                            t.HasCheckConstraint("CK_RecurringTransactions_Source", "([SourceType] IS NOT NULL AND [SourceType] = 1 AND [AccountId] IS NOT NULL AND [CreditCardId] IS NULL) OR ([SourceType] IS NOT NULL AND [SourceType] = 2 AND [AccountId] IS NULL AND [CreditCardId] IS NOT NULL) OR ([SourceType] IS NULL AND [TaxKind] IS NOT NULL AND [AccountId] IS NULL AND [CreditCardId] IS NULL)");
+                            t.HasCheckConstraint("CK_RecurringTransactions_Source", "([SourceType] IS NOT NULL AND [SourceType] = 1 AND [AccountId] IS NOT NULL AND [CreditCardId] IS NULL) OR ([SourceType] IS NOT NULL AND [SourceType] = 2 AND [AccountId] IS NULL AND [CreditCardId] IS NOT NULL) OR ([SourceType] IS NULL AND ([TaxKind] IS NOT NULL OR ([TrialIntent] IS NOT NULL AND [TrialIntent] = 2)) AND [AccountId] IS NULL AND [CreditCardId] IS NULL)");
 
                             t.HasCheckConstraint("CK_RecurringTransactions_SourceType", "[SourceType] IS NULL OR [SourceType] IN (1, 2)");
 
+                            t.HasCheckConstraint("CK_RecurringTransactions_Subscription", "[ServiceKey] IS NULL OR ([Kind] = 2 AND [TaxKind] IS NULL)");
+
                             t.HasCheckConstraint("CK_RecurringTransactions_TaxKind", "[TaxKind] IS NULL OR ([TaxKind] BETWEEN 1 AND 9 AND [Kind] = 2)");
+
+                            t.HasCheckConstraint("CK_RecurringTransactions_Trial", "([TrialEndsOn] IS NULL AND [TrialIntent] IS NULL AND [TrialReminderDays] IS NULL) OR ([TrialEndsOn] IS NOT NULL AND [TrialIntent] IS NOT NULL AND [TrialIntent] IN (1, 2) AND [ServiceKey] IS NOT NULL AND ([TrialReminderDays] IS NULL OR [TrialReminderDays] BETWEEN 0 AND 7))");
                         });
                 });
 

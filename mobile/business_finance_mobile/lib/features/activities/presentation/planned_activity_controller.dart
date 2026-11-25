@@ -232,6 +232,7 @@ class PlannedActivityController extends ChangeNotifier {
         case PlannedKind.receivableObligation:
         case PlannedKind.counterpartyPayable:
         case PlannedKind.counterpartyReceivable:
+        case PlannedKind.trialEnd:
           break;
       }
       if (financialDataChanges == null) await load();

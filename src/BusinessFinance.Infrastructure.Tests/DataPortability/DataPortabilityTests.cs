@@ -58,7 +58,7 @@ public sealed class DataPortabilityTests
         var service = new EfDataPortabilityRepository(context);
 
         var backup = await service.CreateBackupAsync(source, default);
-        Assert.Equal(14, (await service.ValidateBackupAsync(backup.Content, default)).SchemaVersion);
+        Assert.Equal(15, (await service.ValidateBackupAsync(backup.Content, default)).SchemaVersion);
         await service.RestoreBackupAsync(target, backup.Content, DateTimeOffset.UtcNow, default);
 
         var person = await context.Counterparties.SingleAsync(x => x.UserId == target);
@@ -124,6 +124,88 @@ public sealed class DataPortabilityTests
             service.RestoreBackupAsync(other, broken, DateTimeOffset.UtcNow, default));
     }
 
+    /// <summary>
+    /// v15 aboneliği ve planın silinme anını taşır: deneme bilgisi, ücreti
+    /// girilmemiş deneme ve listelerden kalkmış plan olduğu gibi geri gelir.
+    /// </summary>
+    [Fact]
+    public async Task BackupV15_CarriesSubscriptionsTrialsAndDeletedPlans()
+    {
+        await using var context = CreateContext();
+        var source = Guid.NewGuid(); var target = Guid.NewGuid();
+        var bank = new Account(Guid.NewGuid(), source, "Banka", AccountType.Bank, CurrencyCode.TRY, 5_000m);
+        var subscriptions = new Category(
+            Guid.NewGuid(), source, "Abonelikler", CategoryType.Expense, role: CategoryRole.Subscriptions);
+        var paid = new RecurringTransaction(
+            Guid.NewGuid(), source, bank, subscriptions, new Money(229.99m, CurrencyCode.TRY),
+            RecurringTransactionKind.Expense, TransactionScope.Personal, RecurrenceFrequency.Monthly,
+            new DateOnly(2026, 12, 5),
+            subscription: new SubscriptionTerms(
+                "netflix", new DateOnly(2026, 12, 4), SubscriptionTrialIntent.Continue, 2));
+        var trial = new RecurringTransaction(
+            Guid.NewGuid(), source, subscriptions, TransactionScope.Personal, RecurrenceFrequency.Monthly,
+            new DateOnly(2026, 12, 10),
+            new SubscriptionTerms("spotify", new DateOnly(2026, 12, 9), SubscriptionTrialIntent.Cancel));
+        var retired = new RecurringTransaction(
+            Guid.NewGuid(), source, bank, subscriptions, new Money(99m, CurrencyCode.TRY),
+            RecurringTransactionKind.Expense, TransactionScope.Personal, RecurrenceFrequency.Monthly,
+            new DateOnly(2026, 12, 1), description: "Eski hizmet",
+            subscription: new SubscriptionTerms("youtube-premium"));
+        retired.MarkDeleted(new DateTime(2026, 11, 20, 9, 0, 0, DateTimeKind.Utc));
+        context.AddRange(bank, subscriptions, paid, trial, retired);
+        await context.SaveChangesAsync();
+        var service = new EfDataPortabilityRepository(context);
+
+        var backup = await service.CreateBackupAsync(source, default);
+        Assert.Equal(15, (await service.ValidateBackupAsync(backup.Content, default)).SchemaVersion);
+        await service.RestoreBackupAsync(target, backup.Content, DateTimeOffset.UtcNow, default);
+
+        var plans = await context.RecurringTransactions.IgnoreQueryFilters()
+            .Where(x => x.UserId == target).ToArrayAsync();
+        Assert.Equal(3, plans.Length);
+        var restoredPaid = plans.Single(x => x.ServiceKey == "netflix");
+        Assert.Equal(new DateOnly(2026, 12, 4), restoredPaid.TrialEndsOn);
+        Assert.Equal(SubscriptionTrialIntent.Continue, restoredPaid.TrialIntent);
+        Assert.Equal(2, restoredPaid.TrialReminderDays);
+        Assert.Null(restoredPaid.DeletedAtUtc);
+        var restoredTrial = plans.Single(x => x.ServiceKey == "spotify");
+        Assert.Null(restoredTrial.Amount);
+        Assert.Null(restoredTrial.SourceType);
+        Assert.Equal(SubscriptionTrialIntent.Cancel, restoredTrial.TrialIntent);
+        var restoredRetired = plans.Single(x => x.ServiceKey == "youtube-premium");
+        Assert.Equal(new DateTime(2026, 11, 20, 9, 0, 0, DateTimeKind.Utc), restoredRetired.DeletedAtUtc);
+        Assert.False(restoredRetired.IsActive);
+
+        // Silinmiş plan listelerden kalkmış olarak döner.
+        Assert.Equal(2, await context.RecurringTransactions.CountAsync(x => x.UserId == target));
+        var category = await context.Categories.SingleAsync(x => x.UserId == target);
+        Assert.Equal(CategoryRole.Subscriptions, category.Role);
+    }
+
+    /// <summary>
+    /// v14 dosyasında abonelik rolü yoktur: varsayılan setin rolsüz
+    /// "Abonelikler" kategorisi geri yüklemede role bağlanır ve iki kapsama
+    /// açılır (göçteki eşlemenin aynısı).
+    /// </summary>
+    [Fact]
+    public async Task BackupV14_AdoptsTheUnroledSubscriptionsCategory()
+    {
+        await using var context = CreateContext();
+        var source = Guid.NewGuid(); var target = Guid.NewGuid();
+        context.Categories.Add(new Category(
+            Guid.NewGuid(), source, "Abonelikler", CategoryType.Expense, TransactionScope.Personal));
+        await context.SaveChangesAsync();
+        var service = new EfDataPortabilityRepository(context);
+        var v14 = RewritePayload((await service.CreateBackupAsync(source, default)).Content,
+            _ => { }, schemaVersion: 14);
+
+        await service.RestoreBackupAsync(target, v14, DateTimeOffset.UtcNow, default);
+
+        var restored = await context.Categories.SingleAsync(x => x.UserId == target);
+        Assert.Equal(CategoryRole.Subscriptions, restored.Role);
+        Assert.Null(restored.DefaultScope);
+    }
+
     private static async Task<(Counterparty Person, Account Account)> SeedLoansAsync(
         BusinessFinanceDbContext context, Guid userId)
     {
@@ -185,7 +267,7 @@ public sealed class DataPortabilityTests
         var conflict = await Assert.ThrowsAsync<DataPortabilityException>(() =>
             service.RestoreBackupAsync(targetUserId, backup.Content, DateTimeOffset.UtcNow, default));
 
-        Assert.Equal(14, validation.SchemaVersion);
+        Assert.Equal(15, validation.SchemaVersion);
         Assert.Equal(validation.EntityCount, restored.RestoredEntityCount);
         Assert.Equal("restore.destination_not_empty", conflict.Code);
         Assert.Equal("Geri yükleme için hesapta finansal veri bulunmamalıdır.", conflict.Message);
@@ -798,7 +880,7 @@ public sealed class DataPortabilityTests
         var validation = await service.ValidateBackupAsync(backup.Content, default);
         await service.RestoreBackupAsync(targetUserId, backup.Content, DateTimeOffset.UtcNow, default);
 
-        Assert.Equal(14, validation.SchemaVersion);
+        Assert.Equal(15, validation.SchemaVersion);
         var restoredPlans = await context.RecurringTransactions
             .AsNoTracking().Where(item => item.UserId == targetUserId).ToArrayAsync();
         var cardPlan = Assert.Single(
@@ -945,7 +1027,7 @@ public sealed class DataPortabilityTests
         var validation = await service.ValidateBackupAsync(backup.Content, default);
         await service.RestoreBackupAsync(targetUserId, backup.Content, DateTimeOffset.UtcNow, default);
 
-        Assert.Equal(14, validation.SchemaVersion);
+        Assert.Equal(15, validation.SchemaVersion);
 
         var restoredObligations = await context.Debts.AsNoTracking()
             .Include(x => x.Items).Include(x => x.Payments).ThenInclude(p => p.Allocations)
@@ -1056,7 +1138,7 @@ public sealed class DataPortabilityTests
         var validation = await service.ValidateBackupAsync(backup.Content, default);
         await service.RestoreBackupAsync(targetUserId, backup.Content, DateTimeOffset.UtcNow, default);
 
-        Assert.Equal(14, validation.SchemaVersion);
+        Assert.Equal(15, validation.SchemaVersion);
 
         var counts = await context.CashCounts.AsNoTracking()
             .Where(item => item.UserId == targetUserId)
@@ -1579,7 +1661,7 @@ public sealed class DataPortabilityTests
         var validation = await service.ValidateBackupAsync(backup.Content, default);
         await service.RestoreBackupAsync(targetUserId, backup.Content, DateTimeOffset.UtcNow, default);
 
-        Assert.Equal(14, validation.SchemaVersion);
+        Assert.Equal(15, validation.SchemaVersion);
         var envelope = JsonNode.Parse(backup.Content)!.AsObject();
         var payload = Encoding.UTF8.GetString(
             Convert.FromBase64String(envelope["payload"]!.GetValue<string>()));

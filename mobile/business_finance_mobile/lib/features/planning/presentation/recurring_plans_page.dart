@@ -5,7 +5,6 @@ import '../../../core/formatters/money_text.dart';
 import '../../../core/presentation/financial_data_changes.dart';
 import '../../../core/theme/app_breakpoints.dart';
 import '../../../core/theme/app_finance_colors.dart';
-import '../../../core/theme/app_finance_icons.dart';
 import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_surfaces.dart';
@@ -16,12 +15,16 @@ import '../../../core/widgets/app_money_text.dart';
 import '../../../core/widgets/app_no_results_view.dart';
 import '../../../core/widgets/app_page_header.dart';
 import '../../../core/widgets/app_state_views.dart';
-import '../../../core/widgets/app_status_chip.dart';
 import '../data/planning_models.dart';
 import '../data/planning_repository.dart';
 import 'planning_controller.dart';
 import 'planning_page.dart';
+import 'recurring_parts.dart';
 import 'recurring_plan_detail_page.dart';
+import 'subscription_form_page.dart';
+import '../subscriptions/service_catalog.dart';
+import '../../../core/widgets/app_adaptive_sheet.dart';
+import '../../../core/widgets/app_summary_card.dart';
 
 /// Tekrarlayanlar (Codex 09, 10, 11. panolar; 19–20 Kasım 2026 kararları).
 ///
@@ -79,10 +82,10 @@ class _RecurringPlansPageState extends State<RecurringPlansPage> {
                   if (snapshot != null &&
                       snapshot.recurringTransactions.isNotEmpty)
                     IconButton(
-                      tooltip: 'Tekrarlayan plan ekle',
+                      tooltip: 'Ekle',
                       onPressed: _controller.isSubmitting
                           ? null
-                          : () => showRecurringPlanForm(
+                          : () => chooseRecurringAdd(
                               context,
                               snapshot: snapshot,
                               controller: _controller,
@@ -123,6 +126,7 @@ class _RecurringPlansPageState extends State<RecurringPlansPage> {
             snapshot: snapshot,
             controller: _controller,
             showAddButton: false,
+            showSummary: true,
           ),
         ),
       ),
@@ -137,6 +141,8 @@ class RecurringPlanList extends StatefulWidget {
     required this.controller,
     super.key,
     this.showAddButton = true,
+    this.subscriptionsOnly = false,
+    this.showSummary = false,
   });
 
   final PlanningSnapshot snapshot;
@@ -144,6 +150,12 @@ class RecurringPlanList extends StatefulWidget {
 
   /// Kendi sayfasında ekleme başlıktaki `+`; sekmede listenin üstünde düğme.
   final bool showAddButton;
+
+  /// Abonelikler sayfası: yalnız abonelikler, kendi özeti ve araması.
+  final bool subscriptionsOnly;
+
+  /// Listenin üstünde bu ayın özeti ve aramanın yanında `Abonelikler ›`.
+  final bool showSummary;
 
   @override
   State<RecurringPlanList> createState() => _RecurringPlanListState();
@@ -164,19 +176,36 @@ class _RecurringPlanListState extends State<RecurringPlanList> {
 
   @override
   Widget build(BuildContext context) {
-    final plans = _snapshot.recurringTransactions;
+    final plans = widget.subscriptionsOnly
+        ? _snapshot.recurringTransactions
+              .where((plan) => plan.isSubscription)
+              .toList()
+        : _snapshot.recurringTransactions;
+    final busy = widget.controller.isSubmitting;
     if (plans.isEmpty) {
-      // İlk kullanım: boş arama ve ikinci bir ekleme düğmesi çizilmez (10).
+      // İlk kullanım: uygulamanın ortak boş ekranı; arama çizilmez.
       return ListView(
         padding: AppPageInsets.underTabs,
         children: [
-          AppFirstUseView(
-            title: 'Henüz tekrarlayan plan yok',
-            message: 'Kira, maaş ve aboneliklerini ekle.',
-            icon: Icons.event_repeat,
-            actionLabel: 'Tekrarlayan plan ekle',
-            onAction: widget.controller.isSubmitting ? null : () => _add(),
-          ),
+          if (widget.subscriptionsOnly)
+            AppFirstUseView(
+              title: 'Henüz abonelik yok',
+              message:
+                  'Netflix, Spotify, ChatGPT gibi aboneliklerinizi ekleyin.',
+              icon: Icons.subscriptions_outlined,
+              actionLabel: 'Abonelik ekle',
+              onAction: busy ? null : _addSubscription,
+            )
+          else
+            AppFirstUseView(
+              title: 'Henüz tekrarlayan plan yok',
+              message: 'Kira, fatura, maaş ve aboneliklerinizi ekleyin.',
+              icon: Icons.event_repeat,
+              actionLabel: 'Tekrarlayan plan ekle',
+              onAction: busy ? null : () => _add(),
+              secondaryLabel: 'Abonelik ekle',
+              onSecondary: busy ? null : _addSubscription,
+            ),
         ],
       );
     }
@@ -194,24 +223,51 @@ class _RecurringPlanListState extends State<RecurringPlanList> {
               : rows.where((row) => _key(row.title).contains(query)).toList()
           ..sort(_order);
 
+    final summary = _snapshot.recurringSummary;
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
       padding: AppPageInsets.aboveBar(context, AppPageInsets.fullBleedList),
       children: [
+        if (widget.showSummary && summary != null && query.isEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppPageInsets.edge,
+              AppSpacing.small,
+              AppPageInsets.edge,
+              0,
+            ),
+            child: widget.subscriptionsOnly
+                ? _SubscriptionSummary(summary: summary)
+                : _MonthSummary(summary: summary),
+          ),
         Padding(
           padding: const EdgeInsets.fromLTRB(
             AppPageInsets.edge,
-            AppSpacing.small,
+            AppSpacing.compact,
             AppPageInsets.edge,
             AppSpacing.compact,
           ),
-          child: _SearchField(
-            controller: _search,
-            onChanged: (value) => setState(() => _query = value),
-            onClear: () => setState(() {
-              _search.clear();
-              _query = '';
-            }),
+          child: Row(
+            children: [
+              Expanded(
+                child: _SearchField(
+                  hint: widget.subscriptionsOnly ? 'Abonelik ara' : 'Plan ara',
+                  controller: _search,
+                  onChanged: (value) => setState(() => _query = value),
+                  onClear: () => setState(() {
+                    _search.clear();
+                    _query = '';
+                  }),
+                ),
+              ),
+              if (widget.showSummary && !widget.subscriptionsOnly) ...[
+                const SizedBox(width: AppSpacing.step10),
+                _SubscriptionsLink(
+                  plans: _snapshot.recurringTransactions,
+                  onTap: _openSubscriptions,
+                ),
+              ],
+            ],
           ),
         ),
         if (widget.showAddButton && query.isEmpty)
@@ -251,7 +307,16 @@ class _RecurringPlanListState extends State<RecurringPlanList> {
                         indent: AppIconCapsule.rowInset - AppSpacing.small,
                         endIndent: AppSpacing.medium,
                       ),
-                    RecurringPlanRow(row: row, onTap: () => _open(row)),
+                    RecurringPlanRow(
+                      row: row,
+                      subtitle: widget.subscriptionsOnly
+                          ? row.rhythmLine(
+                              subscriptions: true,
+                              sourceName: _sourceName(row.plan),
+                            )
+                          : null,
+                      onTap: () => _open(row),
+                    ),
                   ],
                 ],
               ),
@@ -266,12 +331,19 @@ class _RecurringPlanListState extends State<RecurringPlanList> {
               0,
             ),
             child: _StoppedLink(
+              label: widget.subscriptionsOnly
+                  ? 'İptal edilenler'
+                  : 'Duraklatılan ve bitenler',
+              icon: widget.subscriptionsOnly
+                  ? Icons.event_busy_outlined
+                  : Icons.pause_circle_outline,
               count: stopped.length,
               onTap: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(
                   builder: (_) => _StoppedPlansPage(
                     controller: widget.controller,
                     onOpen: _open,
+                    subscriptionsOnly: widget.subscriptionsOnly,
                   ),
                 ),
               ),
@@ -281,11 +353,25 @@ class _RecurringPlanListState extends State<RecurringPlanList> {
     );
   }
 
-  Future<void> _add({String? name}) => showRecurringPlanForm(
+  Future<void> _add({String? name}) => widget.subscriptionsOnly
+      ? _addSubscription()
+      : showRecurringPlanForm(
+          context,
+          snapshot: _snapshot,
+          controller: widget.controller,
+          initialName: name,
+        );
+
+  Future<void> _addSubscription() => openSubscriptionForm(
     context,
-    snapshot: _snapshot,
     controller: widget.controller,
-    initialName: name,
+    snapshot: _snapshot,
+  );
+
+  Future<void> _openSubscriptions() => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => SubscriptionsPage(controller: widget.controller),
+    ),
   );
 
   /// Satır planın tam sayfa ayrıntısını açar (07. pano); sayfa aynı
@@ -298,6 +384,12 @@ class _RecurringPlanListState extends State<RecurringPlanList> {
       ),
     ),
   );
+
+  String? _sourceName(RecurringTransactionItem plan) =>
+      [..._snapshot.accounts, ..._snapshot.creditCards]
+          .where((item) => item.id == (plan.accountId ?? plan.creditCardId))
+          .firstOrNull
+          ?.name;
 
   /// Önce gecikenler (en eskisi önce), sonra sıradaki vade; eşitlikte ad.
   static int _order(RecurringPlanRowData a, RecurringPlanRowData b) {
@@ -371,16 +463,30 @@ class RecurringPlanRowData {
   final String title;
   final String? categoryName;
   final String? date;
-  final String amount;
+
+  /// Boşsa (iptal edilecek deneme) satırda tutar yerine `Deneme` yazar.
+  final String? amount;
   final bool isOverdue;
   final bool isToday;
   final bool isRunning;
 
   bool get isIncome => plan.kind == 'income';
 
-  /// `Aylık gider`, `Haftalık gelir`, `Üç ayda bir gider`.
-  String get rhythm =>
-      '${_frequency(plan.frequency)} ${isIncome ? 'gelir' : 'gider'}';
+  /// `Aylık gider`, `Haftalık gelir`, `Aylık abonelik`; Abonelikler'de
+  /// sıklık ve kaynak (`Aylık · Ortak kart`).
+  String rhythmLine({required bool subscriptions, String? sourceName}) {
+    if (subscriptions) {
+      return [_frequency(plan.frequency), ?sourceName].join(' · ');
+    }
+    final kind = plan.isSubscription
+        ? 'abonelik'
+        : isIncome
+        ? 'gelir'
+        : 'gider';
+    return '${_frequency(plan.frequency)} $kind';
+  }
+
+  String get rhythm => rhythmLine(subscriptions: false);
 
   static String _kindTitle(String kind) =>
       kind == 'income' ? 'Düzenli gelir' : 'Düzenli gider';
@@ -399,10 +505,18 @@ class RecurringPlanRowData {
 /// Plan başına tek satır (11. pano): sol üst ad, sağ üst tutar; sol alt yön
 /// ve sıklık, sağ alt vade (`Vade 13 Şub`, `Bugün`, kırmızı `5 Şub gecikti`).
 class RecurringPlanRow extends StatelessWidget {
-  const RecurringPlanRow({required this.row, required this.onTap, super.key});
+  const RecurringPlanRow({
+    required this.row,
+    required this.onTap,
+    super.key,
+    this.subtitle,
+  });
 
   final RecurringPlanRowData row;
   final VoidCallback onTap;
+
+  /// Sol alt satır; verilmezse yön ve sıklık (`Aylık gider`).
+  final String? subtitle;
 
   @override
   Widget build(BuildContext context) {
@@ -410,8 +524,15 @@ class RecurringPlanRow extends StatelessWidget {
     final surfaces = AppSurfaces.of(context);
     final colors = AppFinanceColors.of(context);
     final plan = row.plan;
+    final trialEnd = plan.trialEndsOn;
     final status = !row.isRunning
-        ? (plan.isPaused ? 'Duraklatıldı' : 'Tamamlandı')
+        ? (plan.isPaused
+              ? 'Duraklatıldı'
+              : plan.isSubscription
+              ? 'İptal edildi'
+              : 'Tamamlandı')
+        : plan.isTrial && trialEnd != null
+        ? 'Bitiş ${DateText.dayShortMonth(trialEnd)}'
         : row.date == null
         ? 'Tamamlandı'
         : row.isOverdue
@@ -424,8 +545,11 @@ class RecurringPlanRow extends StatelessWidget {
       button: true,
       label: [
         row.title,
-        MoneyText.format(row.amount, plan.currency),
-        row.rhythm,
+        if (plan.isTrial)
+          'Ücretsiz deneme'
+        else if (row.amount != null)
+          MoneyText.format(row.amount!, plan.currency),
+        subtitle ?? row.rhythm,
         status,
       ].join('. '),
       excludeSemantics: true,
@@ -441,18 +565,13 @@ class RecurringPlanRow extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              AppIconCapsule(
-                icon: row.isIncome
-                    ? Icons.south_west
-                    : AppFinanceIcons.forCategory(row.categoryName ?? ''),
-                size: AppSizes.rowButton,
-                // Gider simgesi gri kalır: gecikmeyi kırmızı tarih söyler;
-                // her satır kırmızı olunca hiçbiri öne çıkmıyordu.
-                tone: !row.isRunning
-                    ? AppStatusTone.cancelled
-                    : row.isIncome
-                    ? AppStatusTone.income
-                    : null,
+              // Abonelikte hizmetin logosu; planda kategori simgesi. Gider
+              // simgesi gri kalır: gecikmeyi kırmızı tarih söyler.
+              RecurringMark(
+                plan: plan,
+                categoryName: row.categoryName,
+                size: AppSizes.menuButton,
+                dimmed: !row.isRunning,
               ),
               const SizedBox(width: AppSpacing.compact),
               Expanded(
@@ -469,18 +588,24 @@ class RecurringPlanRow extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(width: AppSpacing.small),
-                        AppMoneyText(
-                          amount: row.amount,
-                          currency: plan.currency,
-                          size: AppMoneySize.row,
-                          style: const TextStyle(fontWeight: FontWeight.w700),
-                        ),
+                        if (plan.isTrial)
+                          const RecurringTrialTag()
+                        else if (row.amount != null)
+                          AppMoneyText(
+                            amount: row.amount!,
+                            currency: plan.currency,
+                            effect: row.isIncome ? AppMoneyEffect.income : null,
+                            size: AppMoneySize.row,
+                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          ),
                       ],
                     ),
                     const SizedBox(height: AppGaps.rowText),
                     Row(
                       children: [
-                        Expanded(child: Text(row.rhythm, style: small)),
+                        Expanded(
+                          child: Text(subtitle ?? row.rhythm, style: small),
+                        ),
                         const SizedBox(width: AppSpacing.small),
                         Text(
                           status,
@@ -506,8 +631,10 @@ class _SearchField extends StatelessWidget {
     required this.controller,
     required this.onChanged,
     required this.onClear,
+    this.hint = 'Plan ara',
   });
 
+  final String hint;
   final TextEditingController controller;
   final ValueChanged<String> onChanged;
   final VoidCallback onClear;
@@ -529,7 +656,7 @@ class _SearchField extends StatelessWidget {
         isDense: true,
         filled: true,
         fillColor: surfaces.cardMuted,
-        hintText: 'Plan ara',
+        hintText: hint,
         hintStyle: theme.textTheme.bodyMedium?.copyWith(
           color: surfaces.inkFaint,
         ),
@@ -555,10 +682,17 @@ class _SearchField extends StatelessWidget {
 }
 
 class _StoppedLink extends StatelessWidget {
-  const _StoppedLink({required this.count, required this.onTap});
+  const _StoppedLink({
+    required this.count,
+    required this.onTap,
+    this.label = 'Duraklatılan ve bitenler',
+    this.icon = Icons.pause_circle_outline,
+  });
 
   final int count;
   final VoidCallback onTap;
+  final String label;
+  final IconData icon;
 
   @override
   Widget build(BuildContext context) {
@@ -574,12 +708,9 @@ class _StoppedLink extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.medium),
             child: Row(
               children: [
-                Expanded(
-                  child: Text(
-                    'Duraklatılan ve bitenler',
-                    style: theme.textTheme.titleSmall,
-                  ),
-                ),
+                Icon(icon, size: 20, color: surfaces.inkMuted),
+                const SizedBox(width: AppSpacing.medium),
+                Expanded(child: Text(label, style: theme.textTheme.bodyLarge)),
                 Text(
                   '$count',
                   style: theme.textTheme.bodyMedium?.copyWith(
@@ -599,10 +730,15 @@ class _StoppedLink extends StatelessWidget {
 
 /// Duraklatılan ve biten planlar; gelecek vade varmış gibi tarih yazılmaz.
 class _StoppedPlansPage extends StatelessWidget {
-  const _StoppedPlansPage({required this.controller, required this.onOpen});
+  const _StoppedPlansPage({
+    required this.controller,
+    required this.onOpen,
+    this.subscriptionsOnly = false,
+  });
 
   final PlanningController controller;
   final Future<void> Function(RecurringPlanRowData row) onOpen;
+  final bool subscriptionsOnly;
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -616,24 +752,29 @@ class _StoppedPlansPage extends StatelessWidget {
               ? const <RecurringPlanRowData>[]
               : [
                   for (final plan in snapshot.recurringTransactions)
-                    RecurringPlanRowData.of(
-                      plan,
-                      snapshot,
-                      controller.asOfDate,
-                    ),
+                    if (!subscriptionsOnly || plan.isSubscription)
+                      RecurringPlanRowData.of(
+                        plan,
+                        snapshot,
+                        controller.asOfDate,
+                      ),
                 ].where((row) => !row.isRunning).toList();
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               AppPageHeader(
-                title: 'Duraklatılan ve bitenler',
+                title: subscriptionsOnly
+                    ? 'İptal edilenler'
+                    : 'Duraklatılan ve bitenler',
                 onBack: () => Navigator.maybePop(context),
               ),
               Expanded(
                 child: rows.isEmpty
-                    ? const AppNoResultsView(
+                    ? AppNoResultsView(
                         reason: AppNoResultsReason.filter,
-                        title: 'Duraklatılan ya da biten plan yok',
+                        title: subscriptionsOnly
+                            ? 'İptal edilen abonelik yok'
+                            : 'Duraklatılan ya da biten plan yok',
                       )
                     : ListView(
                         padding: AppPageInsets.fullBleedList,
@@ -665,6 +806,356 @@ class _StoppedPlansPage extends StatelessWidget {
                             ),
                           ),
                         ],
+                      ),
+              ),
+            ],
+          );
+        },
+      ),
+    ),
+  );
+}
+
+/// `+`: önce ne ekleneceği sorulur (24 Kasım 2026 panosu `tur-3/04a`).
+Future<void> chooseRecurringAdd(
+  BuildContext context, {
+  required PlanningSnapshot snapshot,
+  required PlanningController controller,
+}) async {
+  final choice = await AppAdaptiveSheet.show<String>(
+    context: context,
+    builder: (context) => const _AddChoiceSheet(),
+  );
+  if (choice == null || !context.mounted) return;
+  if (choice == 'subscription') {
+    await openSubscriptionForm(
+      context,
+      controller: controller,
+      snapshot: snapshot,
+    );
+  } else {
+    await showRecurringPlanForm(
+      context,
+      snapshot: snapshot,
+      controller: controller,
+    );
+  }
+}
+
+class _AddChoiceSheet extends StatelessWidget {
+  const _AddChoiceSheet();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final surfaces = AppSurfaces.of(context);
+    Widget option(Widget mark, String title, String subtitle, String value) =>
+        AppCard(
+          padding: EdgeInsets.zero,
+          child: InkWell(
+            onTap: () => Navigator.of(context).pop(value),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.medium,
+                vertical: AppSpacing.step14,
+              ),
+              child: Row(
+                children: [
+                  mark,
+                  const SizedBox(width: AppSpacing.step14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(title, style: theme.textTheme.titleSmall),
+                        const SizedBox(height: AppSpacing.xxSmall),
+                        Text(subtitle, style: theme.textTheme.bodySmall),
+                      ],
+                    ),
+                  ),
+                  Icon(Icons.chevron_right, color: surfaces.inkMuted),
+                ],
+              ),
+            ),
+          ),
+        );
+    return SafeArea(
+      child: Padding(
+        padding: AppSheetInsets.body.add(
+          const EdgeInsets.only(
+            top: AppSpacing.medium,
+            bottom: AppSpacing.medium,
+          ),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('Ne eklemek istiyorsunuz?', style: theme.textTheme.titleLarge),
+            const SizedBox(height: AppSpacing.medium),
+            option(
+              const AppIconCapsule(icon: Icons.event_repeat),
+              'Tekrarlayan plan',
+              'Kira, fatura, maaş, sigorta',
+              'plan',
+            ),
+            const SizedBox(height: AppSpacing.small),
+            option(
+              const _LogoStack(keys: ['netflix', 'spotify']),
+              'Abonelik',
+              'Netflix, Spotify, ChatGPT ve diğerleri',
+              'subscription',
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Üst üste binmiş küçük logolar (`Abonelikler ›` ve ekleme seçimi).
+class _LogoStack extends StatelessWidget {
+  const _LogoStack({required this.keys, this.size = 26});
+
+  final List<String> keys;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final card = AppSurfaces.of(context).card;
+    return SizedBox(
+      width: size + (keys.length - 1) * size * 0.6,
+      height: size,
+      child: Stack(
+        children: [
+          for (var i = 0; i < keys.length; i++)
+            Positioned(
+              left: i * size * 0.6,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  border: Border.all(color: card, width: 2),
+                  borderRadius: BorderRadius.circular(
+                    size * AppRadius.logoRatio + 2,
+                  ),
+                ),
+                child: ServiceMark(serviceKey: keys[i], size: size - 4),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Aramanın yanındaki `Abonelikler ›` düğmesi: kullanıcının aboneliklerinin
+/// logoları (yoksa katalogdan üç tanesi).
+class _SubscriptionsLink extends StatelessWidget {
+  const _SubscriptionsLink({required this.plans, required this.onTap});
+
+  final List<RecurringTransactionItem> plans;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final surfaces = AppSurfaces.of(context);
+    final own = <String>{
+      for (final plan in plans)
+        if (plan.isSubscription &&
+            plan.isActive &&
+            serviceOf(plan.serviceKey) != null)
+          plan.serviceKey!,
+    }.take(3).toList();
+    final keys = own.isEmpty ? const ['netflix', 'spotify', 'chatgpt'] : own;
+    return Semantics(
+      button: true,
+      label: 'Abonelikler',
+      excludeSemantics: true,
+      child: Material(
+        color: surfaces.card,
+        shape: StadiumBorder(side: BorderSide(color: surfaces.border)),
+        child: InkWell(
+          customBorder: const StadiumBorder(),
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: AppSizes.button),
+            child: Padding(
+              padding: const EdgeInsets.only(
+                left: AppSpacing.compact,
+                right: AppSpacing.small,
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _LogoStack(keys: keys, size: 24),
+                  const SizedBox(width: AppSpacing.small),
+                  Text(
+                    'Abonelikler',
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const Icon(Icons.chevron_right, size: 20),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Tekrarlayanlar'ın özeti: bu ay hesaptan ödenecek tekrarlayanlar; karta
+/// yansıyacak ve gelecek ayrı yazılır, birbirinden düşülmez (Planlananlar'ın
+/// dönem özetiyle aynı okuma).
+class _MonthSummary extends StatelessWidget {
+  const _MonthSummary({required this.summary});
+
+  final RecurringSummary summary;
+
+  @override
+  Widget build(BuildContext context) {
+    final month = DateText.monthLocative(summary.month);
+    return AppSummaryCard(
+      label: '$month ödenecek',
+      amount: summary.paymentTotal,
+      subtitle: summary.unknownAmountCount > 0
+          ? 'Tutarı belli olmayan: ${summary.unknownAmountCount} ödeme'
+          : null,
+      footer: summary.cardPostingCount == 0 && summary.incomingCount == 0
+          ? null
+          : _SummaryCells(
+              cells: [
+                if (summary.cardPostingCount > 0)
+                  (
+                    'Karta yansıyacak',
+                    MoneyText.format(summary.cardPostingTotal, 'TRY'),
+                  ),
+                if (summary.incomingCount > 0)
+                  (
+                    '$month gelecek',
+                    MoneyText.format(summary.incomingTotal, 'TRY'),
+                  ),
+              ],
+            ),
+    );
+  }
+}
+
+/// Abonelikler'in özeti: aboneliklere ayda giden para (yıllık ücret aya
+/// bölünür, deneme sayılmaz; sunucudan).
+class _SubscriptionSummary extends StatelessWidget {
+  const _SubscriptionSummary({required this.summary});
+
+  final RecurringSummary summary;
+
+  @override
+  Widget build(BuildContext context) {
+    final trial = summary.nextTrialEndsOn;
+    return AppSummaryCard(
+      label: 'Aboneliklere aylık',
+      amount: summary.subscriptionMonthlyTotal,
+      footer: _SummaryCells(
+        cells: [
+          ('Abonelik', '${summary.subscriptionCount}'),
+          if (trial != null)
+            (
+              'Deneme',
+              '${DateTime.parse(trial).day} ${DateText.monthLocative(DateTime.parse(trial).month)} biter',
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SummaryCells extends StatelessWidget {
+  const _SummaryCells({required this.cells});
+
+  final List<(String, String)> cells;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      for (final (label, value) in cells)
+        Expanded(
+          child: MergeSemantics(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(label, style: AppSummaryCard.smallStyle(context)),
+                const SizedBox(height: AppSpacing.xxSmall),
+                Text(value, style: Theme.of(context).textTheme.titleSmall),
+              ],
+            ),
+          ),
+        ),
+    ],
+  );
+}
+
+/// Abonelikler sayfası: aynı denetleyici, yalnız abonelikler; `+` hizmet
+/// kataloğunu açar.
+class SubscriptionsPage extends StatelessWidget {
+  const SubscriptionsPage({required this.controller, super.key});
+
+  final PlanningController controller;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    body: SafeArea(
+      bottom: false,
+      child: AnimatedBuilder(
+        animation: controller,
+        builder: (context, _) {
+          final snapshot = controller.snapshot;
+          final hasAny =
+              snapshot?.recurringTransactions.any((p) => p.isSubscription) ??
+              false;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              AppPageHeader(
+                title: 'Abonelikler',
+                onBack: () => Navigator.maybePop(context),
+                actions: [
+                  if (snapshot != null && hasAny)
+                    IconButton(
+                      tooltip: 'Abonelik ekle',
+                      onPressed: controller.isSubmitting
+                          ? null
+                          : () => openSubscriptionForm(
+                              context,
+                              controller: controller,
+                              snapshot: snapshot,
+                            ),
+                      icon: const Icon(Icons.add),
+                    ),
+                ],
+              ),
+              if (controller.isLoading && snapshot != null)
+                const LinearProgressIndicator(),
+              Expanded(
+                child: snapshot == null
+                    ? const AppLoadingView(message: 'Abonelikler yükleniyor')
+                    : RefreshIndicator(
+                        onRefresh: controller.load,
+                        child: Align(
+                          alignment: Alignment.topCenter,
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(
+                              maxWidth: AppBreakpoints.contentMaxWidth,
+                            ),
+                            child: RecurringPlanList(
+                              snapshot: snapshot,
+                              controller: controller,
+                              showAddButton: false,
+                              subscriptionsOnly: true,
+                              showSummary: true,
+                            ),
+                          ),
+                        ),
                       ),
               ),
             ],

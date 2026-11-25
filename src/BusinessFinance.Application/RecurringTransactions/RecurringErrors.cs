@@ -184,6 +184,12 @@ public static class RecurringErrors
         "The item was changed by another request. Refresh and try again.",
         ApplicationErrorType.Conflict);
 
+    /// <summary>Yalnız abonelikte anlamlı olan bir eylem sıradan plana istendi.</summary>
+    public static readonly ApplicationError NotSubscription = new(
+        "recurring.not_subscription",
+        "The plan is not a subscription.",
+        ApplicationErrorType.Validation);
+
     public static readonly ApplicationError CardUnavailable = new(
         "recurring.card_unavailable",
         "The credit card was not found or is inactive.",

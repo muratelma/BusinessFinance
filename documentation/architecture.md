@@ -1924,6 +1924,23 @@ aynı sayaçtan sonra tarih türetmez. Mevcut planların sayacı migration sıra
 owner + plan anahtarıyla bağlı occurrence satırları sayılarak backfill edilir;
 kalıcı veritabanı varsayılanı bırakılmaz.
 
+**Abonelik planın alanıdır, ayrı aggregate değildir** (24 Kasım 2026).
+`RecurringTransaction` boş bırakılabilir `ServiceKey`, `TrialEndsOn`,
+`TrialIntent` ve `TrialReminderDays` taşır (`SubscriptionTerms` değer nesnesi);
+deneme ya bütünüyle vardır ya hiç yoktur. İptal edilecek deneme
+(`HoldsForTrial`) tutarsız ve kaynaksız olabilir ve vade üretmez
+(`GeneratesOccurrences`); üretim, `ListDueAsync` ve planlanan görünüm onu
+süzer. Abonelik kategorisi rolle bulunur (`CategoryRole.Subscriptions`),
+adla değil. Aylık abonelik payı sunucudadır (`GetSubscriptionSummaryUseCase`).
+
+**Geçmişi olan plan yumuşak silinir** (`DeletedAtUtc`). `RecurringTransaction`
+üstünde EF sorgu süzgeci (`HasQueryFilter(DeletedAtUtc == null)`) silinmiş planı
+bütün okumalardan çıkarır; yedek, kullanıcı silme ve hesap silme denetimi süzgeci
+açıkça kaldırır (`IgnoreQueryFilters`). Silinmiş planın ödenmiş kalemleri ve
+ürettiği kayıtlar kalır; feed kökeni (`recurring`) yalnız silinmemiş planın
+kalemine verilir, bu yüzden bu kayıtlar sıradan kayıt gibi iptal edilir ve
+iptal kalemi aynı yazmada plandan ayırır (`DetachRetiredOccurrenceAsync`).
+
 Raporlar kalıcı ikinci bakiye kaynakları değildir. Bütün toplamlar owner-scoped,
 `AsNoTracking` projection/aggregate sorgularından hesaplanır. Yaklaşan kart
 ekstrelerinde kart başına SQL çağrısı yapılmaz: kart dönemleri bellekte belirlenir,

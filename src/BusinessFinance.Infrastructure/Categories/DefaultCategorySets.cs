@@ -106,7 +106,7 @@ internal static class DefaultCategorySets
         Personal("Yeme-içme", CategoryType.Expense),
         Personal("Giyim", CategoryType.Expense),
         new("Entertainment", "Eğlence", CategoryType.Expense, TransactionScope.Personal),
-        Personal("Abonelikler", CategoryType.Expense),
+        Both("Abonelikler", CategoryType.Expense) with { Role = CategoryRole.Subscriptions },
         Personal("Kişisel bakım", CategoryType.Expense),
         Personal("Ev eşyası", CategoryType.Expense),
         Personal("Evcil hayvan", CategoryType.Expense),
@@ -175,7 +175,7 @@ internal static class DefaultCategorySets
         Personal("Eğitim", CategoryType.Expense),
         Personal("Kişisel bakım", CategoryType.Expense),
         Personal("Eğlence", CategoryType.Expense),
-        Personal("Abonelikler", CategoryType.Expense),
+        Both("Abonelikler", CategoryType.Expense) with { Role = CategoryRole.Subscriptions },
         Personal("Diğer gider", CategoryType.Expense)
     ];
 

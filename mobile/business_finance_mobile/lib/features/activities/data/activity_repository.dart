@@ -28,6 +28,7 @@ abstract interface class ActivityRepositoryContract {
     required PlannedHorizon horizon,
     DateTime? today,
     TransactionScope? scope,
+    bool includeTrialEnds = false,
   });
 
   /// Planlananlar ekranının okuması: [from]–[to] (iki gün dahil) içindeki açık
@@ -221,6 +222,7 @@ class ActivityRepository implements ActivityRepositoryContract {
       PlannedKind.payableObligation ||
       PlannedKind.counterpartyPayable ||
       PlannedKind.counterpartyReceivable ||
+      PlannedKind.trialEnd ||
       PlannedKind.receivableObligation => throw StateError(
         'Bu tür ödeme ekranından yürütülür: ${activity.plannedKind.apiValue}',
       ),
@@ -249,6 +251,7 @@ class ActivityRepository implements ActivityRepositoryContract {
     required PlannedHorizon horizon,
     DateTime? today,
     TransactionScope? scope,
+    bool includeTrialEnds = false,
   }) async {
     final asOf = today ?? DateTime.now();
     final month = asOf.month.toString().padLeft(2, '0');
@@ -264,6 +267,8 @@ class ActivityRepository implements ActivityRepositoryContract {
           // ve hatırlatmalar da Özet ve Planlananlar'la aynı listeyi görür.
           'includeCounterpartyDues': 'true',
           if (horizon == PlannedHorizon.week) 'includeScopedStatements': 'true',
+          // Deneme bitişi tutarsız bir tarihtir; yalnız hatırlatmalar ister.
+          if (includeTrialEnds) 'includeTrialEnds': 'true',
           'scope': ?scope?.apiValue,
         },
       ).toString(),
@@ -293,6 +298,8 @@ class ActivityRepository implements ActivityRepositoryContract {
           // kişinin vadeleri listede yer alır; Özet'in okumasıyla aynı.
           'includeScopedStatements': 'true',
           'includeCounterpartyDues': 'true',
+          // Abonelik denemesinin son günü kendi gününde, tutarsız satırdır.
+          'includeTrialEnds': 'true',
           'scope': ?scope?.apiValue,
           'type': ?type.apiValue,
         },

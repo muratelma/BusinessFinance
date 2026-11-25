@@ -7,6 +7,90 @@ void main() {
   const planner = ReminderPlanner();
   final now = DateTime(2026, 8, 27, 12);
 
+  group('deneme hatırlatması', () {
+    test('bitişten seçilen gün önce, niyete göre kendi metniyle kurulur', () {
+      final reminders = planner.plan(
+        items: [
+          _trial(
+            due: '2026-09-10',
+            title: 'ChatGPT',
+            days: 1,
+            intent: 'cancel',
+          ),
+          _trial(
+            due: '2026-09-12',
+            title: 'Netflix',
+            days: 0,
+            intent: 'continue',
+          ),
+          _trial(
+            due: '2026-09-15',
+            title: 'Spotify',
+            days: 3,
+            intent: 'continue',
+          ),
+        ],
+        settings: ReminderSettings.initial.copyWith(isEnabled: true),
+        now: now,
+      );
+
+      expect(reminders, hasLength(3));
+      final chatgpt = reminders.firstWhere(
+        (r) => r.title.startsWith('ChatGPT'),
+      );
+      expect(chatgpt.at, DateTime(2026, 9, 9, 9));
+      expect(chatgpt.title, 'ChatGPT denemesi yarın bitiyor');
+      expect(chatgpt.body, 'İptal edecekseniz ücret başlamadan iptal edin.');
+      expect(chatgpt.id, isNot(20260909));
+      final netflix = reminders.firstWhere(
+        (r) => r.title.startsWith('Netflix'),
+      );
+      expect(netflix.title, 'Netflix denemesi bugün bitiyor');
+      expect(netflix.body, 'Devam ederseniz ücretli dönem başlar.');
+      expect(
+        reminders.firstWhere((r) => r.title.startsWith('Spotify')).title,
+        'Spotify denemesi 3 gün sonra bitiyor',
+      );
+    });
+
+    test('hatırlatma günü seçilmemiş ya da geçmiş deneme kurulmaz; '
+        'günlük bildirime sayılmaz', () {
+      final reminders = planner.plan(
+        items: [
+          _trial(
+            due: '2026-09-10',
+            title: 'ChatGPT',
+            days: null,
+            intent: 'cancel',
+          ),
+          _trial(due: '2026-08-28', title: 'Exxen', days: 2, intent: 'cancel'),
+          _item(kind: 'payable-obligation', due: '2026-09-10'),
+        ],
+        settings: ReminderSettings.initial.copyWith(isEnabled: true),
+        now: now,
+      );
+
+      expect(reminders.single.body, '1 ödenecek borç');
+    });
+
+    test('hatırlatmalar kapalıyken kurulmaz', () {
+      final reminders = planner.plan(
+        items: [
+          _trial(
+            due: '2026-09-10',
+            title: 'ChatGPT',
+            days: 1,
+            intent: 'cancel',
+          ),
+        ],
+        settings: ReminderSettings.initial,
+        now: now,
+      );
+
+      expect(reminders, isEmpty);
+    });
+  });
+
   group('ne planlanır', () {
     test('aynı güne düşen kalemler tek bildirimde toplanır', () {
       final reminders = planner.plan(
@@ -179,4 +263,28 @@ PlannedActivity _item({
   'title': title,
   'isProjected': false,
   'isPaymentObligation': true,
+});
+
+PlannedActivity _trial({
+  required String due,
+  required String title,
+  required int? days,
+  required String intent,
+}) => PlannedActivity.fromJson({
+  'plannedActivityId': 'trial-$title',
+  'plannedKind': 'subscription-trial-end',
+  'effect': 'neutral',
+  'timing': 'upcoming',
+  'readiness': 'ready',
+  'actionKind': 'review-trial',
+  'dueDate': due,
+  'amount': null,
+  'currency': 'TRY',
+  'title': title,
+  'isProjected': false,
+  'isPaymentObligation': false,
+  'recurringTransactionId': 'plan-$title',
+  'serviceKey': 'chatgpt',
+  'trialIntent': intent,
+  'trialReminderDays': days,
 });

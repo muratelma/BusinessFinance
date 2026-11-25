@@ -21,12 +21,14 @@ public sealed class EfDataPortabilityRepository(
     IAttachmentFileInspector? attachmentInspector = null)
     : IDataPortabilityRepository
 {
-    internal const int SchemaVersion = 14;
+    internal const int SchemaVersion = 15;
 
     /// <summary>
     /// Versions this build can restore. Only <see cref="SchemaVersion"/> is written.
     /// </summary>
     /// <remarks>
+    /// v15 aboneliği (hizmet anahtarı, ücretsiz deneme) ve silinmiş planı taşır;
+    /// eski dosyada yoktur ve boş okunur: o planlar sıradan plandır.
     /// v14 kişinin türünü ve kişiye verilen ya da kişiden alınan borç parayı
     /// taşır (ADR 0022 İ3, İ5). v13 dosyasında ikisi de yoktur ve dürüstçe
     /// okunur: o sürümde borç para kaydı yoktu, kişinin türü de bilinmiyordu
@@ -46,7 +48,7 @@ public sealed class EfDataPortabilityRepository(
     /// boyutundan yoksundu (ADR 0013). Bu yüzden eski yedekler yükseltilmez,
     /// <c>restore.unsupported_version</c> ile reddedilir.
     /// </remarks>
-    private static readonly int[] SupportedSchemaVersions = [11, 12, 13, 14];
+    private static readonly int[] SupportedSchemaVersions = [11, 12, 13, 14, 15];
 
     internal const int MaximumPayloadBytes = 10 * 1024 * 1024;
     internal const int MaximumEntities = 50_000;
@@ -393,7 +395,8 @@ public sealed class EfDataPortabilityRepository(
             .OrderBy(x => x.Id).ToArrayAsync(cancellationToken);
         var plans = await dbContext.InstallmentPlans.AsNoTracking().Include(x => x.Items)
             .Where(x => x.UserId == userId).OrderBy(x => x.Id).ToArrayAsync(cancellationToken);
-        var recurring = await dbContext.RecurringTransactions.AsNoTracking()
+        // Silinmiş plan da yedeğe girer: ödenmiş kalemleri ona bağlıdır.
+        var recurring = await dbContext.RecurringTransactions.IgnoreQueryFilters().AsNoTracking()
             .Where(x => x.UserId == userId).OrderBy(x => x.Id).ToArrayAsync(cancellationToken);
         var occurrences = await dbContext.RecurringTransactionOccurrences.AsNoTracking()
             .Where(x => x.UserId == userId).OrderBy(x => x.Id).ToArrayAsync(cancellationToken);
@@ -539,7 +542,8 @@ public sealed class EfDataPortabilityRepository(
                         o.AccountId, o.CreditCardId, o.CategoryId, o.Scope, o.Description,
                         o.ClosedByTransactionId, o.ClosedByChargeId, o.ClosedAtUtc)).ToArray(),
                 x.SourceType, x.OccurrenceLimit, x.GeneratedOccurrenceCount, x.CreditCardId,
-                x.TaxKind, x.DayOfMonth, x.SelectedMonths)).ToArray(),
+                x.TaxKind, x.DayOfMonth, x.SelectedMonths, x.ServiceKey, x.TrialEndsOn, x.TrialIntent,
+                x.TrialReminderDays, x.DeletedAtUtc)).ToArray(),
             batches.Select(x => new ImportBatchBackup(x.Id, x.FileName, x.FileFingerprint, x.FileSizeBytes,
                 x.EncodingName, x.Delimiter, x.DateColumn, x.AmountColumn, x.DescriptionColumn,
                 x.ReferenceColumn, x.DateFormat, x.DecimalSeparator, x.Status, x.CreatedAtUtc,
@@ -667,14 +671,23 @@ public sealed class EfDataPortabilityRepository(
                 x => x.Id,
                 x => new Account(Guid.NewGuid(), userId, x.Name, x.Type, x.Currency, x.OpeningBalance,
                     x.DefaultScope));
+            // v12 rolleri taşır; abonelik rolü v15'te geldi, ondan önceki
+            // dosyada "Abonelikler" adıyla tanınır (göçteki eşlemenin aynısı).
+            CategoryRole? Legacy(CategoryBackup c)
+            {
+                if (c.Role is CategoryRole stored) return stored;
+                var mapped = CategoryRoles.FromLegacy(c.Name, c.Type);
+                return schemaVersion >= 12 && mapped != CategoryRole.Subscriptions ? null : mapped;
+            }
             CategoryRole? RestoredRole(CategoryBackup item)
             {
-                if (schemaVersion >= 12) return item.Role;
-                var role = item.Role ?? CategoryRoles.FromLegacy(item.Name, item.Type);
+                if (schemaVersion >= 15) return item.Role;
+                var role = Legacy(item);
                 if (role is null) return null;
                 // Eski ad çakışmaları birleştirilmez; rol en fazla birine verilir.
-                return snapshot.Categories.Where(c => (c.Role ?? CategoryRoles.FromLegacy(c.Name, c.Type)) == role)
-                    .OrderByDescending(c => c.IsActive).ThenBy(c => c.Id).First().Id == item.Id ? role : null;
+                return snapshot.Categories.Where(c => Legacy(c) == role)
+                    .OrderByDescending(c => c.Role is not null).ThenByDescending(c => c.IsActive).ThenBy(c => c.Id)
+                    .First().Id == item.Id ? role : null;
             }
             var categoryMap = snapshot.Categories.ToDictionary(
                 x => x.Id,
@@ -824,7 +837,11 @@ public sealed class EfDataPortabilityRepository(
                     OptionalMoneyOf(item.Amount, item.Currency), item.Kind, item.Scope, item.Frequency,
                     item.StartDate, item.EndDate, item.MonthEndBehavior, item.Description,
                     item.OccurrenceLimit, item.TaxKind, item.DayOfMonth, item.SelectedMonths,
-                    item.GeneratedOccurrenceCount, item.NextOccurrenceDate, item.IsActive);
+                    item.GeneratedOccurrenceCount, item.NextOccurrenceDate, item.IsActive,
+                    item.ServiceKey is string serviceKey
+                        ? new SubscriptionTerms(serviceKey, item.TrialEndsOn, item.TrialIntent, item.TrialReminderDays)
+                        : null,
+                    item.DeletedAtUtc);
                 if (entity.SourceType != item.SourceType)
                     throw Invalid("Recurring source must match its source type.");
 
@@ -1608,7 +1625,7 @@ public sealed class EfDataPortabilityRepository(
             await dbContext.CreditCardCharges.AnyAsync(x => x.UserId == userId, cancellationToken) ||
             await dbContext.CreditCardPayments.AnyAsync(x => x.UserId == userId, cancellationToken) ||
             await dbContext.InstallmentPlans.AnyAsync(x => x.UserId == userId, cancellationToken) ||
-            await dbContext.RecurringTransactions.AnyAsync(x => x.UserId == userId, cancellationToken) ||
+            await dbContext.RecurringTransactions.IgnoreQueryFilters().AnyAsync(x => x.UserId == userId, cancellationToken) ||
             await dbContext.ImportBatches.AnyAsync(x => x.UserId == userId, cancellationToken) ||
             await dbContext.Counterparties.AnyAsync(x => x.UserId == userId, cancellationToken) ||
             await dbContext.CounterpartyCharges.AnyAsync(x => x.UserId == userId, cancellationToken) ||
@@ -1962,7 +1979,9 @@ internal sealed record RecurringBackup(Guid Id, Guid? AccountId, Guid CategoryId
     DateOnly StartDate, DateOnly? EndDate, DateOnly? NextOccurrenceDate, MonthEndBehavior MonthEndBehavior,
     string? Description, bool IsActive, OccurrenceBackup[] Occurrences,
     RecurringSourceType? SourceType, int? OccurrenceLimit, int GeneratedOccurrenceCount,
-    Guid? CreditCardId = null, TaxKind? TaxKind = null, int? DayOfMonth = null, int? SelectedMonths = null);
+    Guid? CreditCardId = null, TaxKind? TaxKind = null, int? DayOfMonth = null, int? SelectedMonths = null,
+    string? ServiceKey = null, DateOnly? TrialEndsOn = null, SubscriptionTrialIntent? TrialIntent = null,
+    int? TrialReminderDays = null, DateTime? DeletedAtUtc = null);
 
 /// <summary>
 /// Kalemin anlık görüntüsü. Kaynak, kategori, kapsam ve tutar plandan farklı

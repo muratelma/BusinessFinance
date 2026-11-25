@@ -2748,3 +2748,17 @@ kaydı `POST /api/v1/debts` ile açar, kalanın tamamını `/payments` ile kapat
 | Kartla ödeme kart borcunda var, giderde yok; vazgeçme giderde bir kez | aynı dosya, üç `MoneyFoundation_*` testi | Banka sayfasının sayıları (`FinancePages_*`) borç parayla güncellendi |
 | Akış satırı satışa bağlı peşin tutarı taşır; ödeme satırı taşımaz | `CounterpartyLoanEndpointTests.CancellingTheSale_KeepsTheAdvanceUnlessAskedToCancelItToo` | SQL çevirisini `DebtMergeBaselineTests` akış okumaları sınar |
 | İptalde peşin sorusu: `Yalnız satışı` bırakır, `İkisini de iptal et` birlikte iptal eder | `activity_detail_sheet_test` "a sale with an advance…" | |
+
+## Tekrarlayanlar ve abonelik · 24–25 Kasım 2026
+
+| Kanıt | Test | Not |
+|---|---|---|
+| Abonelik oluşturma, kategori rolüyle bulunur ya da açılır; iptal edilecek deneme tutarsız ve kaynaksız, vade üretmez; ücretliye geçiş; abonelik iptali gelecek vadeleri siler; aylık pay | `SubscriptionUseCaseTests` (8) | Application |
+| Geçmişi olan plan yumuşak silinir, bekleyenleri silinir | `RecurringUseCaseTests` (silme testi) | Eski `has_realized_history` reddi kalktı |
+| Silinmiş planın ödemesi İşlemler'de kalır, kökeni `manual`, iptal edilebilir | `FinancialActivityEndpointTests.DeletePlan_WithHistory_KeepsItsPaymentAndUnlocksItsCancel` | Gerçek SQL |
+| Göç: kolonlar nullable ve backfill'siz, CHECK'ler kolonlardan sonra, geri dönüş veri varken durur; benimseme yalnız rolsüz gider kategorisi | `MigrationHistoryTests.AddSubscriptionsAndPlanRetirement_*`, `AdoptSubscriptionCategories_*` | Zincir testi iki göçle güncellendi |
+| Yedek v15 abonelik, deneme ve silinmiş planı taşır; v14'te rolsüz "Abonelikler" role bağlanır | `DataPortabilityTests.BackupV15_*`, `BackupV14_AdoptsTheUnroledSubscriptionsCategory` | |
+| Liste, ayrıntı, formlar, vade paneli | `test/features/planning/planning_feature_test.dart` | Flutter |
+| Deneme bitişi yalnız istenirse döner, tutarsızdır, hiçbir toplama ve sayaca girmez; `type=recurring` onu kapsar; abonelik iptalinde kalkar | `FinancialActivityEndpointTests.PlannedView_ShowsATrialEndOnlyWhenAsked_AndNeverCountsIt` | Gerçek SQL |
+| Deneme hatırlatması bitişten seçilen gün önce, niyete göre metinle; günlük bildirime sayılmaz | `reminder_planner_test` "deneme hatırlatması" | Flutter |
+| Planlananlar'da deneme bitişi satırı tutarsız, `Deneme` etiketli, eylemsiz | `planned_activity_test` "deneme bitişi tutarsız satırdır…" | Flutter |
