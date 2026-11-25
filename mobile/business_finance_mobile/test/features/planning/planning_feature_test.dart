@@ -3,10 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import '../../helpers/accessibility.dart';
 import 'package:business_finance_mobile/core/theme/app_theme.dart';
-import 'package:business_finance_mobile/core/widgets/app_date_field.dart';
-import 'package:business_finance_mobile/core/widgets/app_list_row.dart';
 import 'package:business_finance_mobile/core/widgets/app_money_text.dart';
-import 'package:business_finance_mobile/core/widgets/app_row_action.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -237,7 +234,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.light(),
-        home: PlanningPage(repository: repository),
+        home: RecurringPlansPage(repository: repository),
       ),
     );
     await tester.pumpAndSettle();
@@ -261,210 +258,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(repository.deletedPlans, ['p1']);
-  });
-
-  /// Onay bekleyen kayıt iki yerde değil, bir yerde.
-  ///
-  /// Yaklaşanlar listesi bu kayıtları **zaten** taşıyordu (`sourceType`
-  /// `recurring-occurrence`); Tekrarlayanlar sekmesinin altındaki ayrı
-  /// "Planlanan kayıtlar" bölümü aynı satırları ikinci kez gösteriyordu.
-  /// Eksik olan tek şey onay eylemiydi ve o da artık satırın üzerinde.
-  testWidgets('yaklaşan kayıt kendi satırından onaylanıyor', (tester) async {
-    final repository = _FakePlanningRepository(
-      occurrences: const [
-        RecurringOccurrenceItem(
-          id: 'occ-1',
-          recurringTransactionId: 'plan-1',
-          categoryId: 'category',
-          amount: '125.5000',
-          currency: 'TRY',
-          kind: 'bill-payment',
-          scheduledDate: '2026-08-15',
-          description: 'İnternet',
-          status: 'planned',
-        ),
-      ],
-      upcomingPayments: const [
-        UpcomingPaymentItem(
-          sourceId: 'occ-1',
-          sourceType: 'recurring-occurrence',
-          title: 'İnternet',
-          amount: '125.5000',
-          currency: 'TRY',
-          dueDate: '2026-08-15',
-          timing: 'today',
-          description: null,
-        ),
-        // Henüz occurrence üretilmemiş satır: kimlik planın kimliği.
-        UpcomingPaymentItem(
-          sourceId: 'plan-9',
-          sourceType: 'recurring-occurrence',
-          title: 'Kira',
-          amount: '5000.0000',
-          currency: 'TRY',
-          dueDate: '2026-08-14',
-          timing: 'overdue',
-          description: null,
-        ),
-        // Vadesi gelmemiş: erken ödenebilir, kayıt ödendiği güne yazılır.
-        UpcomingPaymentItem(
-          sourceId: 'plan-8',
-          sourceType: 'recurring-occurrence',
-          title: 'Spor salonu',
-          amount: '400.0000',
-          currency: 'TRY',
-          dueDate: '2026-09-15',
-          timing: 'upcoming',
-          description: null,
-        ),
-        UpcomingPaymentItem(
-          sourceId: 'stmt-1',
-          sourceType: 'credit-card-statement',
-          title: 'Kart ekstresi',
-          amount: '350.0000',
-          currency: 'TRY',
-          dueDate: '2026-08-20',
-          timing: 'today',
-          description: null,
-        ),
-      ],
-    );
-    // Dört satır da ekrana sığsın: liste görünmeyen satırı kurmaz.
-    tester.view.physicalSize = const Size(500, 2000);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: AppTheme.light(),
-        home: PlanningPage(repository: repository),
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    // Tekrarlayanlar sekmesinde artık onay listesi yok.
-    expect(find.text('Planlanan kayıtlar'), findsNothing);
-
-    await tester.tap(find.text('Yaklaşanlar'));
-    await tester.pumpAndSettle();
-
-    // Üretme düğmesi hiçbir yerde yok: gerçekleştirmenin kendisi eksik kaydı
-    // sunucuda üretiyor ve geriye kullanıcının vermek zorunda olmadığı bir
-    // karar kalıyordu.
-    expect(find.text('Bugüne kadar üret'), findsNothing);
-    // Üç tekrarlayan satırda eylem var, vadesi gelmemişte de; kart ekstresi
-    // onaylanacak bir şey değil (vadesi gelen bir yükümlülüktür). `Onay
-    // bekliyor` yalnız vadesi bugün olan satırdadır.
-    expect(find.widgetWithText(AppRowAction, 'Gerçekleştir'), findsNWidgets(3));
-    expect(find.text('Onay bekliyor'), findsOneWidget);
-
-    // Üretilmiş kayıt kendi kimliğiyle ve seçilen günle gerçekleşiyor; ön
-    // değer bugündür.
-    final today = AppDateField.format(DateTime.now());
-    await _tapActionOf(tester, 'İnternet');
-    expect(repository.realizedOccurrences, ['occ-1']);
-    expect(repository.realizedDue, isEmpty);
-    expect(repository.paidOn, [today]);
-
-    // Vadesi gelmemiş kalem de gerçekleşir; kayıt vadeye değil bugüne yazılır.
-    await _tapActionOf(tester, 'Spor salonu');
-    expect(repository.realizedDue, ['plan-8@2026-09-15']);
-    expect(repository.paidOn, [today, today]);
-  });
-
-  /// Sıra atlamayı sunucu söyler; ekran onay sorar ve onayla yineler.
-  ///
-  /// Onay isteği hata değildir: sayfanın hata şeridinde görünmez. Vazgeçilirse
-  /// hiçbir şey yazılmaz.
-  testWidgets('önceki kalem bekliyorsa onay sorar, onayla yineler', (
-    tester,
-  ) async {
-    final repository = _FakePlanningRepository(
-      upcomingPayments: const [
-        UpcomingPaymentItem(
-          sourceId: 'plan-9',
-          sourceType: 'recurring-occurrence',
-          title: 'Kira',
-          amount: '5000.0000',
-          currency: 'TRY',
-          dueDate: '2026-12-20',
-          timing: 'upcoming',
-          description: null,
-        ),
-      ],
-    )..earlierItemPending = true;
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: AppTheme.light(),
-        home: PlanningPage(repository: repository),
-      ),
-    );
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Yaklaşanlar'));
-    await tester.pumpAndSettle();
-
-    await _tapActionOf(tester, 'Kira');
-    expect(find.text('Önceki kalem bekliyor'), findsOneWidget);
-    // Birden çok kalem bekliyorsa sayısı ve ilkinin vadesi yazar.
-    expect(
-      find.textContaining(
-        'daha önceki 2 kalemi hâlâ bekliyor; ilki 20 Ekim vadeli',
-      ),
-      findsOneWidget,
-    );
-    expect(repository.realizedDue, isEmpty);
-    // Onaydan vazgeçmek paneli kapatmaz; panel aşağı çekilerek ya da
-    // dışına dokunarak kapanır (tek, tam genişlik düğmeli panel).
-    await tester.tap(find.text('Vazgeç').last);
-    await tester.pumpAndSettle();
-    expect(repository.realizedDue, isEmpty);
-    expect(find.textContaining('daha önceki bir kalem'), findsNothing);
-    await tester.tapAt(const Offset(10, 10));
-    await tester.pumpAndSettle();
-
-    await _tapActionOf(tester, 'Kira');
-    await tester.tap(find.text('Yine de gerçekleştir'));
-    await tester.pumpAndSettle();
-
-    expect(repository.realizedDue, ['plan-9@2026-12-20']);
-    expect(repository.allowEarlierPending, [false, false, true]);
-  });
-
-  /// Henüz üretilmemiş kayıt planı ve tarihiyle gerçekleşiyor.
-  ///
-  /// Yaklaşanlar listesi kimlik olarak, occurrence varsa onun kimliğini, yoksa
-  /// **planın** kimliğini taşıyor. Kullanıcı için ikisi de tek bir "Onayla";
-  /// üretmek sistemin defter işi.
-  testWidgets('üretilmemiş kayıt planı ve tarihiyle onaylanıyor', (
-    tester,
-  ) async {
-    final repository = _FakePlanningRepository(
-      upcomingPayments: const [
-        UpcomingPaymentItem(
-          sourceId: 'plan-9',
-          sourceType: 'recurring-occurrence',
-          title: 'Kira',
-          amount: '5000.0000',
-          currency: 'TRY',
-          dueDate: '2026-08-14',
-          timing: 'overdue',
-          description: null,
-        ),
-      ],
-    );
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: AppTheme.light(),
-        home: PlanningPage(repository: repository),
-      ),
-    );
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Yaklaşanlar'));
-    await tester.pumpAndSettle();
-
-    await _tapActionOf(tester, 'Kira');
-
-    expect(repository.realizedDue, ['plan-9@2026-08-14']);
-    expect(repository.realizedOccurrences, isEmpty);
   });
 
   /// Plan satırında hiç denetim yok.
@@ -500,7 +293,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.light(),
-        home: PlanningPage(
+        home: RecurringPlansPage(
           repository: _FakePlanningRepository(
             plans: [quarterly],
             occurrences: const [
@@ -535,7 +328,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.light(),
-        home: PlanningPage(
+        home: RecurringPlansPage(
           repository: _FakePlanningRepository(
             plans: [_plan(id: 'p1', description: 'Netflix')],
           ),
@@ -567,7 +360,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.light(),
-        home: PlanningPage(
+        home: RecurringPlansPage(
           repository: _FakePlanningRepository(
             plans: [
               _plan(id: 'p1', description: 'Netflix'),
@@ -600,7 +393,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.light(),
-        home: PlanningPage(
+        home: RecurringPlansPage(
           repository: _FakePlanningRepository(
             plans: [
               _plan(id: 'p1', description: 'Depozito', completed: true),
@@ -723,7 +516,7 @@ void main() {
     await tester.tap(find.text('Kira'));
     await tester.pumpAndSettle();
 
-    expect(find.textContaining("her ayın 15'i"), findsOneWidget);
+    expect(find.textContaining("Her ayın 15'i"), findsOneWidget);
     expect(find.text('Açık vadeler'), findsOneWidget);
     // Bekleyen Ağustos vadesi gecikmiş; sıradaki Eylül de görünür.
     expect(find.text('Ağustos vadesi'), findsOneWidget);
@@ -822,10 +615,9 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Tekrarlayanlar'), findsOneWidget);
-    expect(find.text('Henüz tekrarlayan plan yok'), findsOneWidget);
-    await tester.tap(find.text('Raporlar'));
-    await tester.pumpAndSettle();
+    // Sayfa yalnız raporları gösterir (eski sekmeler kalktı).
+    expect(find.text('Raporlar'), findsOneWidget);
+    expect(find.text('Tekrarlayanlar'), findsNothing);
 
     expect(find.byKey(const Key('cash-flow-chart')), findsOneWidget);
     expect(
@@ -902,7 +694,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.light(),
-        home: PlanningPage(repository: repository),
+        home: RecurringPlansPage(repository: repository),
       ),
     );
     await tester.pumpAndSettle();
@@ -1110,39 +902,6 @@ const _reportJson = {
   ],
 };
 
-/// Adı geçen satırın kendi eylemine dokunur ve açılan onayı kabul eder.
-///
-/// Sıraya güvenmiyor: liste zamanlamaya göre gruplandığı ve başarı bildirimi
-/// satırları aşağı ittiği için `first`/`last` başka bir satıra denk gelebiliyor.
-Future<void> _tapActionOf(
-  WidgetTester tester,
-  String title, {
-  bool confirm = true,
-}) async {
-  final row = find.ancestor(
-    of: find.text(title),
-    matching: find.byType(AppListRow),
-  );
-  final action = find.descendant(of: row, matching: find.text('Gerçekleştir'));
-  await tester.ensureVisible(action);
-  await tester.pumpAndSettle();
-  await tester.tap(action);
-  await tester.pumpAndSettle();
-
-  // Para hareket etmeden önce panel açılır; tutar, gün ve kaynak sorulur:
-  // tek dokunuşla bakiye değişmez.
-  final submit = find.textContaining(
-    RegExp(r'^(Ödemeyi|Geliri|Harcamayı) kaydet$'),
-  );
-  expect(submit, findsOneWidget);
-  if (confirm) {
-    await tester.tap(submit);
-  } else {
-    await tester.tapAt(const Offset(10, 10));
-  }
-  await tester.pumpAndSettle();
-}
-
 RecurringTransactionItem _plan({
   required String id,
   required String description,
@@ -1173,7 +932,6 @@ class _FakePlanningRepository implements PlanningRepositoryContract {
     this.error,
     this.plans = const [],
     this.occurrences = const [],
-    this.upcomingPayments = const [],
     this.accounts = const [],
     this.categories = const [],
   });
@@ -1181,7 +939,7 @@ class _FakePlanningRepository implements PlanningRepositoryContract {
   ApiException? error;
   final List<RecurringTransactionItem> plans;
   final List<RecurringOccurrenceItem> occurrences;
-  final List<UpcomingPaymentItem> upcomingPayments;
+  final List<UpcomingPaymentItem> upcomingPayments = const [];
   final List<PlanningChoice> accounts;
   final List<PlanningChoice> categories;
 

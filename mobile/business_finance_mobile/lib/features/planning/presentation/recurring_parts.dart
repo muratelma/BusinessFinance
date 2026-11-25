@@ -184,9 +184,13 @@ class RecurringStrip extends StatelessWidget {
 class RecurringIdentityCard extends StatelessWidget {
   const RecurringIdentityCard({
     required this.mark,
-    required this.label,
+    required this.kind,
     required this.amount,
-    required this.source,
+    required this.dayLabel,
+    required this.dayValue,
+    required this.sourceLabel,
+    required this.sourceValue,
+    required this.sourceIcon,
     super.key,
     this.currency = 'TRY',
     this.effect,
@@ -196,14 +200,22 @@ class RecurringIdentityCard extends StatelessWidget {
   });
 
   final Widget mark;
-  final String label;
+
+  /// Tutarın üstündeki küçük etiket: `Abonelik`, kategori ya da `Gelir`.
+  final String kind;
 
   /// Boşsa (iptal edilecek deneme) tutar yerine `Ücret girilmedi` yazar.
   final String? amount;
   final String currency;
-  final String source;
   final AppMoneyEffect? effect;
   final String? perPeriod;
+
+  /// Gri bölümün iki hücresi: ödeme günü ve kaynak.
+  final String dayLabel;
+  final String dayValue;
+  final String sourceLabel;
+  final String sourceValue;
+  final IconData sourceIcon;
   final Widget? strip;
   final bool dimmed;
 
@@ -212,67 +224,166 @@ class RecurringIdentityCard extends StatelessWidget {
     final theme = Theme.of(context);
     final surfaces = AppSurfaces.of(context);
     final helper = AppSummaryCard.helperStyle(context);
-    return AppCard(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.step20,
-        vertical: AppSpacing.medium,
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: surfaces.card,
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        border: Border.all(color: surfaces.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          MergeSemantics(
-            child: Row(
-              children: [
-                mark,
-                const SizedBox(width: AppSpacing.step14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(label, style: helper),
-                      const SizedBox(height: AppSpacing.xxSmall),
-                      if (amount == null)
-                        Text(
-                          'Ücret girilmedi',
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            color: surfaces.inkMuted,
-                          ),
-                        )
-                      else
-                        Wrap(
-                          crossAxisAlignment: WrapCrossAlignment.end,
-                          spacing: AppSpacing.step6,
-                          children: [
-                            AppMoneyText(
-                              amount: amount!,
-                              currency: currency,
-                              effect: dimmed ? null : effect,
-                              size: AppMoneySize.hero,
-                              style: dimmed
-                                  ? TextStyle(color: surfaces.inkMuted)
-                                  : null,
+          // Üst kat: kimlik ve tutar.
+          Padding(
+            padding: const EdgeInsets.all(AppSpacing.medium),
+            child: MergeSemantics(
+              child: Row(
+                children: [
+                  mark,
+                  const SizedBox(width: AppSpacing.compact),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(kind, style: helper),
+                        if (amount == null)
+                          Text(
+                            'Ücret girilmedi',
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              color: surfaces.inkMuted,
                             ),
-                            if (perPeriod != null)
-                              Padding(
-                                padding: const EdgeInsets.only(
-                                  bottom: AppSpacing.xSmall,
-                                ),
-                                child: Text(perPeriod!, style: helper),
+                          )
+                        else
+                          Wrap(
+                            crossAxisAlignment: WrapCrossAlignment.end,
+                            spacing: AppSpacing.step6,
+                            children: [
+                              AppMoneyText(
+                                amount: amount!,
+                                currency: currency,
+                                effect: dimmed ? null : effect,
+                                size: AppMoneySize.hero,
+                                style: dimmed
+                                    ? TextStyle(color: surfaces.inkMuted)
+                                    : null,
                               ),
-                          ],
-                        ),
-                      const SizedBox(height: AppSpacing.xxSmall),
-                      Text(source, style: helper),
-                    ],
+                              if (perPeriod != null)
+                                Padding(
+                                  padding: const EdgeInsets.only(
+                                    bottom: AppSpacing.xSmall,
+                                  ),
+                                  child: Text(perPeriod!, style: helper),
+                                ),
+                            ],
+                          ),
+                      ],
+                    ),
                   ),
+                ],
+              ),
+            ),
+          ),
+          // Alt kat: kartın devamı olan gri bölüm (25 Kasım 2026, D1).
+          Container(
+            color: surfaces.cardMuted,
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.medium,
+              vertical: AppSpacing.compact,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // İki hücre eşit genişlikte; uzun değer iki satıra iner
+                // (kullanıcı, 25 Kasım 2026).
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: _InfoCell(
+                        icon: Icons.event_repeat,
+                        label: dayLabel,
+                        value: dayValue,
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.compact),
+                    Expanded(
+                      child: _InfoCell(
+                        icon: sourceIcon,
+                        label: sourceLabel,
+                        value: sourceValue,
+                      ),
+                    ),
+                  ],
+                ),
+                if (strip != null) ...[
+                  const SizedBox(height: AppSpacing.compact),
+                  strip!,
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Gri bölümün hücresi: iki satırı kapsayan simge kapsülü, küçük etiket ve
+/// kalın değer.
+class _InfoCell extends StatelessWidget {
+  const _InfoCell({
+    required this.icon,
+    required this.label,
+    required this.value,
+  });
+
+  final IconData icon;
+  final String label;
+  final String value;
+
+  static double get _lead => AppSizes.rowButton - AppSpacing.xSmall;
+
+  static TextStyle? _labelStyle(BuildContext context) =>
+      Theme.of(context).textTheme.bodySmall?.copyWith(
+        fontSize: AppTextSizes.micro,
+        color: AppSurfaces.of(context).inkMuted,
+      );
+
+  static TextStyle? _valueStyle(BuildContext context) => Theme.of(
+    context,
+  ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600, height: 1.3);
+
+  @override
+  Widget build(BuildContext context) {
+    final surfaces = AppSurfaces.of(context);
+    return MergeSemantics(
+      child: Row(
+        children: [
+          Container(
+            width: _lead,
+            height: _lead,
+            decoration: BoxDecoration(
+              color: surfaces.card,
+              shape: BoxShape.circle,
+            ),
+            child: Icon(icon, size: 18, color: surfaces.inkMuted),
+          ),
+          const SizedBox(width: AppSpacing.small),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(label, style: _labelStyle(context)),
+                Text(
+                  value,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: _valueStyle(context),
                 ),
               ],
             ),
           ),
-          if (strip != null) ...[
-            const SizedBox(height: AppSpacing.compact),
-            strip!,
-          ],
         ],
       ),
     );
@@ -389,9 +500,16 @@ class _DueRow extends StatelessWidget {
             children: [
               SizedBox(
                 width: 28,
+                // Tek satırda yaprak satırın dikey ortasında; çok satırda
+                // başlıkla aynı hizadan başlar (kullanıcı, 25 Kasım 2026).
                 child: Padding(
-                  padding: const EdgeInsets.only(top: AppSpacing.step10),
+                  padding: dot
+                      ? const EdgeInsets.only(top: AppSpacing.step10)
+                      : EdgeInsets.zero,
                   child: Column(
+                    mainAxisAlignment: dot
+                        ? MainAxisAlignment.start
+                        : MainAxisAlignment.center,
                     children: [
                       Text(
                         '${due?.day ?? ''}',

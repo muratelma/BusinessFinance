@@ -167,6 +167,10 @@ class _InstallmentCountFieldState extends State<InstallmentCountField> {
               decoration: InputDecoration(
                 labelText: 'Taksit sayısı',
                 suffixIcon: AppMenuArrow(open: open),
+                suffixIconConstraints: const BoxConstraints(
+                  minWidth: AppSizes.rowButton,
+                  minHeight: AppSizes.rowButton,
+                ),
               ),
               child: Text(
                 '${widget.count}',

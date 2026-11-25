@@ -190,7 +190,9 @@ class AppFormSheet<T> extends StatelessWidget {
           ),
         if (fullWidthSubmit)
           Padding(
-            padding: AppSheetInsets.actions,
+            // Gövdenin alt payı (16) düğmeyle son alan arasındaki boşluktur;
+            // üstüne ayrıca pay eklenmez.
+            padding: AppSheetInsets.actions.copyWith(top: 0),
             child: SizedBox(
               width: double.infinity,
               child: AppSubmitButton(

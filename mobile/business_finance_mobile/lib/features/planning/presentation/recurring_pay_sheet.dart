@@ -3,16 +3,14 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../../core/formatters/date_text.dart';
-import '../../../core/formatters/money_math.dart';
 import '../../../core/formatters/money_text.dart';
 import '../../../core/widgets/app_account_field.dart';
 import '../../../core/widgets/app_date_field.dart';
 import '../../../core/theme/app_finance_colors.dart';
 import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
-import '../../../core/theme/app_surfaces.dart';
 import '../../../core/widgets/app_form_sheet.dart';
-import '../../../core/widgets/app_text_action.dart';
+import '../../../core/widgets/app_pay_parts.dart';
 import '../../accounts/presentation/account_directory.dart';
 import '../data/planning_models.dart';
 import 'planning_controller.dart';
@@ -257,28 +255,39 @@ class _RecurringPaySheetState extends State<_RecurringPaySheet> {
   @override
   Widget build(BuildContext context) {
     final choices = AccountChoices.of(context);
+    final colors = AppFinanceColors.of(context);
     final income = widget.isIncome;
     final planAmount = widget.amount;
     final today = AppDateField.format(widget.today);
-    // Vadesi bugünden önceyse ödeme gününün kısayolu: kayıt vade gününe.
+    // Vadesi bugünden önceyse gün kutucuklarla sorulur: Bugün, Vade günü,
+    // Başka gün (kullanıcı kararı, 25 Kasım 2026).
     final dueInPast = widget.dueDate.compareTo(today) < 0;
-    final typed = MoneyText.normalizeInput(_amount.text);
+    final due = DateTime.parse(widget.dueDate);
+    final late = due.isBefore(widget.today);
+    final period =
+        '${DateText.months[due.month - 1]} '
+        '${widget.isSubscription ? 'ödemesi' : 'vadesi'}';
     return AppFormSheet<bool>(
       title: widget.title,
-      header: _PayHeader(
+      header: AppPayHeader(
         title: widget.title,
-        dueDate: widget.dueDate,
-        today: widget.today,
-        isSubscription: widget.isSubscription,
-        isIncome: income,
         mark: widget.mark,
-        link: widget.onViewPlan == null
-            ? null
-            : AppTextAction(
-                label: widget.isSubscription ? 'Abonelik' : 'Plan',
-                trailingIcon: Icons.chevron_right,
-                onPressed: widget.onViewPlan,
-              ),
+        status: TextSpan(
+          children: [
+            TextSpan(
+              text: dueStatus(widget.dueDate, widget.today),
+              style: late
+                  ? TextStyle(
+                      color: colors.expense,
+                      fontWeight: FontWeight.w600,
+                    )
+                  : null,
+            ),
+            TextSpan(text: ' · $period'),
+          ],
+        ),
+        linkLabel: widget.isSubscription ? 'Abonelik' : 'Plan',
+        onLink: widget.onViewPlan,
       ),
       fullWidthSubmit: true,
       submitLabel: income
@@ -289,172 +298,63 @@ class _RecurringPaySheetState extends State<_RecurringPaySheet> {
       onSubmit: _submit,
       errorMessage: _error,
       children: [
-        AppFormField(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              TextFormField(
-                controller: _amount,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
+        Padding(
+          padding: const EdgeInsets.only(bottom: AppSpacing.compact),
+          child: AppPayAmountBlock(
+            controller: _amount,
+            label: income
+                ? 'Gelen tutar'
+                : widget.isSubscription
+                ? 'Ücret'
+                : 'Ödenen tutar',
+            shortcuts: [
+              if (planAmount != null)
+                AppPayShortcut(
+                  label: widget.isSubscription
+                      ? 'Abonelik ücreti'
+                      : 'Plan tutarı',
+                  amount: planAmount,
+                  returnLabel: widget.isSubscription
+                      ? 'Abonelik ücretine dön'
+                      : 'Plan tutarına dön',
                 ),
-                inputFormatters: const [TurkishAmountInputFormatter()],
-                decoration: InputDecoration(
-                  labelText: income
-                      ? 'Gelen tutar'
-                      : widget.isSubscription
-                      ? 'Ücret'
-                      : 'Ödenen tutar',
-                  suffixText: 'TRY',
-                ),
-              ),
-              if (planAmount != null) ...[
-                const SizedBox(height: AppSpacing.small),
-                // Kısayol, borç panelindeki `Tamamı` dili: yazılan tutar
-                // planınkine eşitse seçili görünür.
-                ChoiceChip(
-                  label: Text(
-                    '${widget.isSubscription ? 'Abonelik ücreti' : 'Plan tutarı'} '
-                    '${MoneyText.format(planAmount, 'TRY')}',
-                  ),
-                  showCheckmark: false,
-                  selected:
-                      typed != null &&
-                      MoneyMath.parse(typed) == MoneyMath.parse(planAmount),
-                  onSelected: (_) => _amount.text = MoneyText.field(planAmount),
-                ),
-              ],
             ],
           ),
         ),
-        AppFormField(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              AppDateField(
+        AppPayGroup(
+          children: [
+            if (dueInPast)
+              AppPayDayTiles(
                 label: 'Ödeme günü',
                 value: _date,
+                today: widget.today,
+                dueDate: widget.dueDate,
+                lastDate: widget.today,
+                onChanged: (value) => setState(() => _date = value),
+              )
+            else
+              AppPayDayRow(
+                label: income ? 'Gün' : 'Ödeme günü',
+                value: _date,
+                today: widget.today,
                 lastDate: widget.today,
                 onChanged: (value) => setState(() => _date = value),
               ),
-              if (dueInPast) ...[
-                const SizedBox(height: AppSpacing.small),
-                Wrap(
-                  spacing: AppSpacing.small,
-                  runSpacing: AppSpacing.small,
-                  children: [
-                    ChoiceChip(
-                      label: const Text('Bugün'),
-                      showCheckmark: false,
-                      selected: _date == today,
-                      onSelected: (_) => setState(() => _date = today),
-                    ),
-                    ChoiceChip(
-                      label: Text(
-                        'Vade günü · ${DateText.dayMonth(widget.dueDate)}',
-                      ),
-                      showCheckmark: false,
-                      selected: _date == widget.dueDate,
-                      onSelected: (_) => setState(() => _date = widget.dueDate),
-                    ),
-                  ],
-                ),
-              ],
-            ],
-          ),
-        ),
-        if (_sources.isNotEmpty)
-          AppFormField(
-            child: AppAccountField(
-              label: income ? 'Hesap' : 'Ödeme kaynağı',
-              options: [
-                for (final s in _sources)
-                  s.isCard
-                      ? choices.card(s.id, s.name)
-                      : choices.account(s.id, s.name),
-              ],
-              value: _source,
-              helperText: _isCard ? 'Kart borcunuza eklenir.' : null,
-              onChanged: (value) => setState(() => _source = value),
-            ),
-          ),
-      ],
-    );
-  }
-}
-
-/// Panelin başlığı: işaret; ad ve durum (`19 gün gecikti · Kasım vadesi`);
-/// sağda kaydın sayfasına bağlantı. Bağlantının yazısı kenarda biter.
-class _PayHeader extends StatelessWidget {
-  const _PayHeader({
-    required this.title,
-    required this.dueDate,
-    required this.today,
-    required this.isSubscription,
-    required this.isIncome,
-    this.mark,
-    this.link,
-  });
-
-  final String title;
-  final String dueDate;
-  final DateTime today;
-  final bool isSubscription;
-  final bool isIncome;
-  final Widget? mark;
-  final Widget? link;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = AppFinanceColors.of(context);
-    final due = DateTime.parse(dueDate);
-    final status = dueStatus(dueDate, today);
-    final late = due.isBefore(today);
-    final period =
-        '${DateText.months[due.month - 1]} '
-        '${isSubscription ? 'ödemesi' : 'vadesi'}';
-    return Row(
-      children: [
-        if (mark != null) ...[mark!, const SizedBox(width: AppSpacing.compact)],
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                title,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.titleLarge,
+            if (_sources.isNotEmpty)
+              AppAccountField(
+                asRow: true,
+                label: income ? 'Hesap' : 'Ödeme kaynağı',
+                options: [
+                  for (final s in _sources)
+                    s.isCard
+                        ? choices.card(s.id, s.name)
+                        : choices.account(s.id, s.name),
+                ],
+                value: _source,
+                onChanged: (value) => setState(() => _source = value),
               ),
-              const SizedBox(height: AppSpacing.xxSmall),
-              Text.rich(
-                TextSpan(
-                  children: [
-                    TextSpan(
-                      text: status,
-                      style: late
-                          ? TextStyle(
-                              color: colors.expense,
-                              fontWeight: FontWeight.w600,
-                            )
-                          : null,
-                    ),
-                    TextSpan(text: ' · $period'),
-                  ],
-                ),
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: AppSurfaces.of(context).inkMuted,
-                ),
-              ),
-            ],
-          ),
+          ],
         ),
-        if (link != null)
-          Transform.translate(
-            offset: const Offset(AppSpacing.small, 0),
-            child: link,
-          ),
       ],
     );
   }

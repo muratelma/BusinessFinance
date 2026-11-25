@@ -42,6 +42,7 @@ import '../../debt_book/presentation/counterparty_page.dart';
 import '../../debt_book/presentation/debt_record_page.dart';
 import '../../planning/presentation/realize_day_sheet.dart';
 import '../../planning/presentation/recurring_parts.dart';
+import '../../planning/subscriptions/service_catalog.dart';
 import '../../planning/presentation/recurring_pay_sheet.dart';
 import '../../taxes/data/tax_repository.dart';
 import '../../taxes/presentation/tax_controller.dart';
@@ -379,7 +380,10 @@ class _PlannedActivityPageViewState extends State<PlannedActivityPageView> {
       final destination = switch (activity.plannedKind) {
         PlannedKind.cardStatement ||
         PlannedKind.cardInstallment => '/more/cards',
-        PlannedKind.recurringOccurrence => '/more/planning',
+        PlannedKind.recurringOccurrence =>
+          activity.recurringTransactionId == null
+              ? recurringLocation
+              : '$recurringLocation/${activity.recurringTransactionId}',
         _ => null,
       };
       if (destination != null) await context.push(destination);
@@ -422,6 +426,10 @@ class _PlannedActivityPageViewState extends State<PlannedActivityPageView> {
       amount: activity.amount,
       isIncome: activity.effect == ActivityEffect.income,
       postsToCard: activity.postsToCard,
+      isSubscription: activity.serviceKey != null,
+      mark: activity.serviceKey == null
+          ? null
+          : ServiceMark(serviceKey: activity.serviceKey!, size: 44),
       sourceId: activity.sourceId,
       sources: sources,
       today: _controller.today,
@@ -1367,7 +1375,29 @@ class _PlannedRow extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.center,
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
-                      amount,
+                      // Eylemi olmayan ama açılan satır (günü gelmemiş kart
+                      // taksidi): yazı tekrar etmesin diye yalnız ok, tutarın
+                      // sonunda ve aynı satırda (kullanıcı kararı, 25 Kasım
+                      // 2026); tutar satırın dikey ortasında kalır.
+                      if (action == null && tappable && !a.isTrialEnd)
+                        // Simgenin iç boşluğu kadar sağa: okun ucu diğer
+                        // satırların tutarlarıyla aynı kenarda biter.
+                        Transform.translate(
+                          offset: const Offset(AppSpacing.step6, 0),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              amount,
+                              Icon(
+                                Icons.chevron_right,
+                                size: 20,
+                                color: surfaces.inkMuted,
+                              ),
+                            ],
+                          ),
+                        )
+                      else
+                        amount,
                       if (action != null) ...[
                         const SizedBox(height: AppSpacing.xxSmall),
                         Text(
@@ -1405,6 +1435,8 @@ class _PlannedRow extends StatelessWidget {
       a.postsToCard || a.plannedKind == PlannedKind.cardInstallment;
 
   static String _kindLabel(PlannedActivity a) => switch (a.plannedKind) {
+    PlannedKind.recurringOccurrence when a.isTrialFirstPayment =>
+      'Deneme bitiyor · ilk ödeme',
     PlannedKind.recurringOccurrence when a.isTax => 'Vergi',
     PlannedKind.recurringOccurrence when a.effect == ActivityEffect.income =>
       'Tekrarlayan gelir',

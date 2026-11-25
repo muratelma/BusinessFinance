@@ -15,6 +15,10 @@ import '../../../core/widgets/app_page_header.dart';
 import '../../../core/widgets/app_section_header.dart';
 import '../../../core/widgets/app_state_views.dart';
 import '../../../core/widgets/app_text_action.dart';
+import '../../activities/data/activity_models.dart';
+import '../../activities/data/activity_repository.dart';
+import '../../activities/presentation/activity_controller.dart';
+import '../../activities/presentation/show_activity_detail.dart';
 import '../data/planning_models.dart';
 import '../data/planning_repository.dart';
 import 'planning_controller.dart';
@@ -81,6 +85,49 @@ class RecurringPlanDetailPage extends StatelessWidget {
       ),
     ),
   );
+
+  /// Geçmiş ödemenin İşlemler'deki ayrıntısı (pano 02'deki `›`; kullanıcı
+  /// kararı, 25 Kasım 2026). Kayıt planın kategorisindeki hareketlerden
+  /// kimliğiyle bulunur; iptal edilirse plan yeniden okunur.
+  Future<void> _openPayment(
+    BuildContext context,
+    RecurringOccurrenceItem item,
+  ) async {
+    final repository = context.read<ActivityRepositoryContract?>();
+    final id = item.budgetTransactionId ?? item.creditCardChargeId;
+    if (repository == null || id == null) return;
+    final messenger = ScaffoldMessenger.of(context);
+    FinancialActivity? activity;
+    try {
+      final page = await repository.list(
+        pageSize: 100,
+        filter: ActivityFilter(categoryId: item.categoryId),
+      );
+      activity = page.items.where((a) => a.activityId == id).firstOrNull;
+    } on Exception {
+      activity = null;
+    }
+    if (!context.mounted) return;
+    if (activity == null) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Ödemenin kaydı açılamadı.')),
+      );
+      return;
+    }
+    final activities = ActivityController(
+      repository,
+      financialDataChanges: controller.financialDataChanges,
+      observeChanges: false,
+    );
+    final changed = await showActivityDetail(
+      context,
+      activity: activity,
+      controller: activities,
+      changes: controller.financialDataChanges,
+    );
+    activities.dispose();
+    if (changed) await controller.load();
+  }
 
   RecurringPlanView? _view(PlanningSnapshot? snapshot) {
     final plan = snapshot?.recurringTransactions
@@ -149,13 +196,22 @@ class RecurringPlanDetailPage extends StatelessWidget {
                   size: AppSizes.button,
                   dimmed: !view.isRunning,
                 ),
-                label: view.label,
+                kind: view.kindLabel,
                 amount: view.plan.amount,
                 currency: view.plan.currency,
                 perPeriod: view.plan.isSubscription
                     ? perPeriodLabel(view.plan.frequency)
                     : null,
-                source: view.sourceLine(showScope: showScope),
+                dayLabel: view.isIncome ? 'Gelir günü' : 'Ödeme günü',
+                dayValue: view.rhythmLine,
+                sourceLabel: view.sourceTitle(
+                  view.isIncome ? 'Hesap' : 'Kaynak',
+                  showScope: showScope,
+                ),
+                sourceValue: view.sourceName ?? 'Seçilmedi',
+                sourceIcon: view.isCard
+                    ? Icons.credit_card
+                    : Icons.account_balance_wallet_outlined,
                 effect: view.amountEffect,
                 dimmed: !view.isRunning,
                 strip: view.strip,
@@ -203,6 +259,7 @@ class RecurringPlanDetailPage extends StatelessWidget {
                             builder: (_) => _HistoryPage(
                               title: view.title,
                               history: history,
+                              onOpen: (item) => _openPayment(context, item),
                             ),
                           ),
                         ),
@@ -215,7 +272,10 @@ class RecurringPlanDetailPage extends StatelessWidget {
                   text: 'Henüz ödeme yok.',
                 )
               else
-                _HistoryCard(items: history.take(2).toList()),
+                _HistoryCard(
+                  items: history.take(2).toList(),
+                  onOpen: (item) => _openPayment(context, item),
+                ),
               _section(
                 view.plan.isSubscription
                     ? 'Abonelik yönetimi'
@@ -532,26 +592,27 @@ class RecurringPlanView {
   bool get awaitsTrialAnswer =>
       plan.isTrial && plan.isActive && (_trialDaysLeft ?? 0) < 0;
 
-  /// Kartın üst satırı: `Abonelik · her ayın 28'i`, `İşyeri kirası · her
-  /// ayın 5'i`. Abonelikte kategori yazılmaz: hepsi tek kategoridedir.
-  String get label {
+  /// Kartın tutar etiketi: `Abonelik`, kategori ya da `Gelir` / `Gider`.
+  String get kindLabel => plan.isSubscription
+      ? 'Abonelik'
+      : categoryName ?? (isIncome ? 'Gelir' : 'Gider');
+
+  /// Gri bölümün ödeme günü: `Her ayın 28'i` (ritmin ilk harfi büyük).
+  String get rhythmLine {
     final rhythm = recurringRhythm(plan);
-    if (plan.isSubscription) return 'Abonelik · $rhythm';
-    final kind = categoryName ?? (isIncome ? 'Gelir' : 'Gider');
-    return '$kind · $rhythm';
+    return rhythm.isEmpty
+        ? rhythm
+        : '${rhythm[0].toUpperCase()}${rhythm.substring(1)}';
   }
 
-  /// Kartın alt satırı: kaynak ve (kapsam görünüyorsa) kapsam.
-  String sourceLine({required bool showScope}) {
+  /// Kaynak hücresinin başlığı: `Kaynak · Şahsi` (kapsam görünüyorsa).
+  String sourceTitle(String label, {required bool showScope}) {
     final scope = switch (plan.scope) {
       'business' => 'İşletme',
       'personal' => 'Şahsi',
       _ => null,
     };
-    return [
-      sourceName ?? 'Ödeme kaynağı seçilmedi',
-      if (showScope && scope != null) scope,
-    ].join(' · ');
+    return showScope && scope != null ? '$label · $scope' : label;
   }
 
   /// Tutar rengi Planlananlar'ın kuralıdır: gelir yeşil, karta yansıyan
@@ -760,9 +821,12 @@ class _TrialQuestion extends StatelessWidget {
 }
 
 class _HistoryCard extends StatelessWidget {
-  const _HistoryCard({required this.items});
+  const _HistoryCard({required this.items, this.onOpen});
 
   final List<RecurringOccurrenceItem> items;
+
+  /// Satıra dokununca ödemenin ayrıntısı; boşsa satır yalnız okunur.
+  final ValueChanged<RecurringOccurrenceItem>? onOpen;
 
   @override
   Widget build(BuildContext context) {
@@ -771,28 +835,45 @@ class _HistoryCard extends StatelessWidget {
       children: [
         for (final item in items)
           MergeSemantics(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: AppSizes.button + 4),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.medium,
-                  vertical: AppSpacing.small,
+            child: InkWell(
+              onTap: onOpen == null ? null : () => onOpen!(item),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  minHeight: AppSizes.button + 4,
                 ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        DateText.dayMonthYear(item.scheduledDate),
-                        style: theme.textTheme.bodyLarge,
+                child: Padding(
+                  // Ok, yönetim satırlarınınkiyle aynı hizada biter (sağ 12).
+                  padding: EdgeInsets.only(
+                    left: AppSpacing.medium,
+                    right: onOpen == null
+                        ? AppSpacing.medium
+                        : AppSpacing.compact,
+                    top: AppSpacing.small,
+                    bottom: AppSpacing.small,
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          DateText.dayMonthYear(item.scheduledDate),
+                          style: theme.textTheme.bodyLarge,
+                        ),
                       ),
-                    ),
-                    AppMoneyText(
-                      amount: item.amount,
-                      currency: item.currency,
-                      size: AppMoneySize.row,
-                      style: const TextStyle(fontWeight: FontWeight.w600),
-                    ),
-                  ],
+                      AppMoneyText(
+                        amount: item.amount,
+                        currency: item.currency,
+                        size: AppMoneySize.row,
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                      if (onOpen != null) ...[
+                        const SizedBox(width: AppSpacing.xSmall),
+                        Icon(
+                          Icons.chevron_right,
+                          color: AppSurfaces.of(context).inkMuted,
+                        ),
+                      ],
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -803,10 +884,11 @@ class _HistoryCard extends StatelessWidget {
 }
 
 class _HistoryPage extends StatelessWidget {
-  const _HistoryPage({required this.title, required this.history});
+  const _HistoryPage({required this.title, required this.history, this.onOpen});
 
   final String title;
   final List<RecurringOccurrenceItem> history;
+  final ValueChanged<RecurringOccurrenceItem>? onOpen;
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -841,7 +923,7 @@ class _HistoryPage extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(
                     horizontal: AppPageInsets.edge,
                   ),
-                  child: _HistoryCard(items: history),
+                  child: _HistoryCard(items: history, onOpen: onOpen),
                 ),
               ],
             ),

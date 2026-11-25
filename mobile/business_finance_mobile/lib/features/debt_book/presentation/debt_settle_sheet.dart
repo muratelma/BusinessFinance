@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 
-import '../../../core/formatters/money_math.dart';
 import '../../../core/formatters/money_text.dart';
 import '../../../core/network/client_request_id.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_surfaces.dart';
 import '../../../core/widgets/app_account_field.dart';
-import '../../../core/widgets/app_date_field.dart';
+import '../../../core/theme/app_radius.dart';
+import '../../../core/theme/app_typography.dart';
+import '../../../core/widgets/app_icon_capsule.dart';
+import '../../../core/widgets/app_pay_parts.dart';
 import '../../../core/widgets/app_form_sheet.dart';
 import '../data/debt_book_models.dart';
 import 'debt_book_parts.dart';
@@ -138,10 +140,6 @@ class _DebtSettleSheetState extends State<DebtSettleSheet> {
     return entered.compareTo(full);
   }
 
-  void _use(String amount) => setState(() {
-    _amount.text = MoneyText.field(amount);
-  });
-
   Future<bool?> _submit() async {
     final amount = _entered;
     final source = _source;
@@ -188,124 +186,149 @@ class _DebtSettleSheetState extends State<DebtSettleSheet> {
             ('Gecikmiş', shortcuts.overdue),
         ];
     final fixed = widget.fixedAmount != null;
+    final status =
+        widget.subtitle ??
+        (shortcuts.hasFull
+            ? '${widget.personName} · '
+                  '${_isCollect ? 'alacağınız' : 'borcunuz'} $full'
+            : widget.personName);
+    final showDiscount =
+        widget.allowDiscount && !_isCollect && compared != null && compared < 0;
+    final note = fixed
+        ? const DebtFieldNote('Faizli kayıtta tam taksit ödenir.')
+        : compared != null && compared > 0
+        ? DebtFieldNote(
+            widget.overLimitNote ??
+                (_isCollect
+                    ? 'Kalandan fazla; fazlası kişinin sizdeki alacağı olur.'
+                    : 'Kalandan fazla; fazlası sizin alacağınız olur.'),
+          )
+        : null;
     return AppFormSheet<bool>(
       title: _isCollect ? 'Tahsilat' : 'Ödeme',
-      description:
-          widget.subtitle ??
-          (shortcuts.hasFull
-              ? '${widget.personName} · '
-                    '${_isCollect ? 'alacağınız' : 'borcunuz'} $full'
-              : widget.personName),
-      submitLabel: 'Kaydet',
+      header: AppPayHeader(
+        title: _isCollect ? 'Tahsilat' : 'Ödeme',
+        mark: AppIconCapsule(
+          icon: _isCollect ? Icons.south_west : Icons.north_east,
+          size: AppSizes.menuButton,
+        ),
+        status: TextSpan(text: status),
+      ),
+      fullWidthSubmit: true,
+      submitLabel: _isCollect ? 'Tahsilatı kaydet' : 'Ödemeyi kaydet',
       onSubmit: _submit,
       errorMessage: _error,
       children: [
-        AppFormField(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              TextFormField(
-                controller: _amount,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
-                ),
-                inputFormatters: const [TurkishAmountInputFormatter()],
-                onChanged: (_) => setState(() {}),
-                readOnly: fixed,
-                decoration: InputDecoration(
-                  labelText: 'Tutar',
-                  prefixText: '₺',
-                  helperText: fixed
-                      ? 'Faizli kayıtta tam taksit ödenir.'
-                      : null,
-                ),
-              ),
-              if (!fixed && chips.isNotEmpty) ...[
-                const SizedBox(height: AppSpacing.small),
-                Wrap(
-                  spacing: AppSpacing.small,
-                  runSpacing: AppSpacing.small,
-                  children: [
+        Padding(
+          padding: const EdgeInsets.only(bottom: AppSpacing.compact),
+          child: AppPayAmountBlock(
+            controller: _amount,
+            label: 'Tutar',
+            readOnly: fixed,
+            onChanged: () => setState(() {}),
+            shortcuts: fixed
+                ? const []
+                : [
                     for (final (label, amount) in chips)
-                      ActionChip(
-                        label: Text(
-                          '$label ${MoneyText.format(amount, 'TRY')}',
-                        ),
-                        onPressed: () => _use(amount),
-                      ),
+                      AppPayShortcut(label: label, amount: amount),
                   ],
-                ),
-              ],
-              if (compared != null && compared > 0) ...[
-                const SizedBox(height: AppGaps.notice),
-                DebtFieldNote(
-                  widget.overLimitNote ??
-                      (_isCollect
-                          ? 'Kalandan fazla; fazlası kişinin sizdeki alacağı '
-                                'olur.'
-                          : 'Kalandan fazla; fazlası sizin alacağınız olur.'),
-                ),
-              ],
-            ],
+            note: note,
           ),
         ),
-        AppFormField(
-          child: AppDateField(
-            label: 'Gün',
-            value: _date,
-            lastDate: widget.today,
-            onChanged: (value) => setState(() => _date = value),
-          ),
-        ),
-        AppFormField(
-          child: AppAccountField(
-            label: _isCollect ? 'Hesap ya da POS' : 'Hesap ya da kart',
-            options: widget.options,
-            value: _source,
-            onChanged: (value) => setState(() => _source = value),
-          ),
-        ),
-        AppFormField(
-          child: TextFormField(
-            controller: _description,
-            decoration: const InputDecoration(
-              labelText: 'Açıklama (isteğe bağlı)',
+        AppPayGroup(
+          children: [
+            AppPayDayRow(
+              label: _isCollect ? 'Tahsilat günü' : 'Ödeme günü',
+              value: _date,
+              today: widget.today,
+              lastDate: widget.today,
+              onChanged: (value) => setState(() => _date = value),
             ),
-          ),
-        ),
-        if (widget.allowDiscount &&
-            !_isCollect &&
-            compared != null &&
-            compared < 0)
-          MergeSemantics(
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Kalanı indirim say',
-                        style: theme.textTheme.bodyLarge,
+            AppAccountField(
+              asRow: true,
+              label: _isCollect ? 'Hesap ya da POS' : 'Hesap ya da kart',
+              options: widget.options,
+              value: _source,
+              onChanged: (value) => setState(() => _source = value),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: AppSpacing.step10),
+              child: Row(
+                children: [
+                  const AppIconCapsule(
+                    icon: Icons.notes_outlined,
+                    size: AppSizes.rowButton,
+                  ),
+                  const SizedBox(width: AppSpacing.compact),
+                  Expanded(
+                    child: TextField(
+                      controller: _description,
+                      textCapitalization: TextCapitalization.sentences,
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontSize: AppTextSizes.compact,
+                        fontWeight: FontWeight.w600,
                       ),
-                      const SizedBox(height: AppGaps.rowText),
-                      Text(
-                        'Kalan tutar alım indirimi olarak kapanır.',
-                        style: theme.textTheme.bodySmall?.copyWith(
+                      decoration: InputDecoration(
+                        isCollapsed: true,
+                        filled: false,
+                        border: InputBorder.none,
+                        enabledBorder: InputBorder.none,
+                        focusedBorder: InputBorder.none,
+                        contentPadding: EdgeInsets.zero,
+                        hintText: 'Açıklama (isteğe bağlı)',
+                        hintStyle: theme.textTheme.bodyMedium?.copyWith(
                           color: surfaces.inkMuted,
                         ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (showDiscount)
+              MergeSemantics(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    vertical: AppSpacing.small,
+                  ),
+                  child: Row(
+                    children: [
+                      const AppIconCapsule(
+                        icon: Icons.local_offer_outlined,
+                        size: AppSizes.rowButton,
+                      ),
+                      const SizedBox(width: AppSpacing.compact),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Kalanı indirim say',
+                              style: theme.textTheme.titleSmall?.copyWith(
+                                fontSize: AppTextSizes.compact,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            Text(
+                              'Kalan tutar alım indirimi olarak kapanır.',
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                fontSize: AppTextSizes.micro,
+                                color: surfaces.inkMuted,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Switch(
+                        value: _discount,
+                        onChanged: (value) => setState(() => _discount = value),
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(width: AppSpacing.compact),
-                Switch(
-                  value: _discount,
-                  onChanged: (value) => setState(() => _discount = value),
-                ),
-              ],
-            ),
-          ),
+              ),
+          ],
+        ),
       ],
     );
   }

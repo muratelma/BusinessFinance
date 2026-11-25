@@ -1,30 +1,21 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 
-import '../../../core/formatters/date_text.dart';
 import '../../../core/formatters/money_text.dart';
 import '../../../core/presentation/financial_data_changes.dart';
-import '../../../core/routing/app_locations.dart';
 import '../../../core/theme/app_finance_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/app_card.dart';
-import '../../../core/widgets/app_no_results_view.dart';
 import '../../../core/widgets/app_page_bar.dart';
 import '../../../core/widgets/app_list_row.dart';
 import '../../../core/widgets/app_money_text.dart';
 import '../../../core/widgets/app_section_header.dart';
 import '../../../core/widgets/app_responsive_grid.dart';
-import '../../../core/widgets/app_row_action.dart';
 import '../../../core/widgets/app_state_views.dart';
-import '../../../core/widgets/app_status_chip.dart';
-import '../../../core/widgets/app_unknown_amount.dart';
 import '../data/planning_models.dart';
 import '../data/planning_repository.dart';
 import 'planning_controller.dart';
-import 'recurring_plans_page.dart';
-import 'recurring_pay_sheet.dart';
 import 'recurring_plan_form_page.dart';
 
 class PlanningPage extends StatefulWidget {
@@ -66,22 +57,11 @@ class _PlanningPageState extends State<PlanningPage> {
   }
 
   @override
-  Widget build(BuildContext context) => DefaultTabController(
-    length: 3,
-    child: Scaffold(
-      appBar: AppPageBar(
-        title: const Text('Planlama ve raporlar'),
-        bottom: const TabBar(
-          isScrollable: true,
-          tabs: [
-            Tab(text: 'Tekrarlayanlar'),
-            Tab(text: 'Yaklaşanlar'),
-            Tab(text: 'Raporlar'),
-          ],
-        ),
-      ),
-      body: _body(),
-    ),
+  Widget build(BuildContext context) => Scaffold(
+    // Eski "Planlama ve raporlar"dan yalnız raporlar kaldı (kullanıcı kararı,
+    // 25 Kasım 2026): Tekrarlayanlar ve Planlananlar'ın kendi sayfaları var.
+    appBar: AppPageBar(title: const Text('Raporlar')),
+    body: _body(),
   );
 
   Widget _body() {
@@ -123,241 +103,15 @@ class _PlanningPageState extends State<PlanningPage> {
               ),
             ],
           ),
-        Expanded(
-          child: TabBarView(
-            children: [
-              _recurringTab(snapshot),
-              _upcomingTab(snapshot),
-              _reportsTab(snapshot.report),
-            ],
-          ),
-        ),
+        Expanded(child: _reportsTab(snapshot.report)),
       ],
-    );
-  }
-
-  // Tekrarlayanlar kendi sayfasıyla aynı listeyi çizer (22 Kasım 2026);
-  // iki ayrı görünüm ayrışmasın.
-  Widget _recurringTab(PlanningSnapshot snapshot) => RefreshIndicator(
-    onRefresh: controller.load,
-    child: RecurringPlanList(snapshot: snapshot, controller: controller),
-  );
-
-  /// Seçili vade ufkundan bir sonraki; en genişte yoktur.
-  int? get _widerDays => switch (controller.daysAhead) {
-    7 => 30,
-    30 => 90,
-    _ => null,
-  };
-
-  Widget _upcomingTab(PlanningSnapshot snapshot) => RefreshIndicator(
-    onRefresh: controller.load,
-    child: ListView(
-      padding: AppPageInsets.underTabs,
-      children: [
-        Text('Vade ufku', style: Theme.of(context).textTheme.labelLarge),
-        const SizedBox(height: AppGaps.sectionTitle),
-        Wrap(
-          spacing: AppSpacing.small,
-          children: [
-            for (final days in [7, 30, 90])
-              ChoiceChip(
-                label: Text('$days gün'),
-                selected: controller.daysAhead == days,
-                onSelected: controller.isLoading
-                    ? null
-                    : (_) => controller.changeDaysAhead(days),
-              ),
-          ],
-        ),
-        const SizedBox(height: AppGaps.block),
-        // `Bugüne kadar üret` düğmesi kaldırıldı.
-        //
-        // Tek işi, gerçekleştirilebilir bir satır üretebilmekti; artık
-        // gerçekleştirmenin kendisi eksik kaydı sunucuda üretiyor. Geriye
-        // kullanıcının hiçbir zaman vermek zorunda olmadığı bir karar kalıyordu:
-        // üretmek sistemin defter işi ve düğmenin bastıktan sonra ekranda
-        // değiştirdiği tek şey, projeksiyon satırlarının aynı bilgiyle bekleyen
-        // kayıt olarak yeniden çizilmesiydi.
-        OutlinedButton.icon(
-          onPressed: controller.isLoading ? null : _pickAsOfDate,
-          icon: const Icon(Icons.today),
-          label: Text('Referans tarihi: ${_formatDate(controller.asOfDate)}'),
-        ),
-        const SizedBox(height: AppGaps.block),
-        if (snapshot.upcomingPayments.isEmpty)
-          AppNoResultsView(
-            reason: AppNoResultsReason.period,
-            title: '${controller.daysAhead} gün içinde yaklaşan ödeme yok',
-            message: _widerDays == null
-                ? null
-                : 'Daha ilerisi için dönemi genişletin.',
-            actionLabel: _widerDays == null ? null : '$_widerDays güne bak',
-            onAction: _widerDays == null || controller.isLoading
-                ? null
-                : () => controller.changeDaysAhead(_widerDays!),
-          )
-        else
-          for (final timing in ['overdue', 'today', 'upcoming']) ...[
-            if (snapshot.upcomingPayments.any((item) => item.timing == timing))
-              Padding(
-                padding: const EdgeInsets.only(
-                  top: AppSpacing.medium,
-                  bottom: AppSpacing.small,
-                ),
-                child: Text(
-                  _timingLabel(timing),
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-              ),
-            for (final item in snapshot.upcomingPayments.where(
-              (item) => item.timing == timing,
-            ))
-              Padding(
-                padding: const EdgeInsets.only(bottom: AppGaps.card),
-                child: AppCard(
-                  padding: EdgeInsets.zero,
-                  child: AppListRow(
-                    icon: _sourceIcon(item.sourceType),
-                    title: item.title,
-                    subtitle:
-                        '${DateText.dayMonth(item.dueDate)} • '
-                        '${_sourceLabel(item.sourceType)}'
-                        '${item.description == null ? '' : '\n${item.description}'}',
-                    badge: _upcomingBadge(snapshot, item, timing),
-                    trailing: item.amount == null
-                        ? const AppUnknownAmount()
-                        : AppMoneyText(
-                            amount: item.amount!,
-                            currency: item.currency,
-                          ),
-                  ),
-                ),
-              ),
-          ],
-      ],
-    ),
-  );
-
-  /// Yaklaşan bir yükümlülüğün durumu ve — varsa — eylemi.
-  ///
-  /// Onay bekleyen tekrarlayan kayıtlar bu listede **zaten** vardı; eksik olan
-  /// tek şey onları buradan onaylayabilmekti. Ayrı bir "Planlanan kayıtlar"
-  /// bölümü aynı satırları ikinci kez, başka bir sekmede gösteriyordu.
-  ///
-  /// Onaylanabilirliği `sourceType`'tan tahmin etmiyoruz: sunucunun kendi
-  /// `canRealize` cevabı kaynak kayıtta duruyor ve kimlikten eşleşiyor. Pasif
-  /// planın kaydı gibi durumları ekranın yeniden karar vermesi gerekmiyor.
-  Widget? _upcomingBadge(
-    PlanningSnapshot snapshot,
-    UpcomingPaymentItem item,
-    String timing,
-  ) {
-    // Vergi kalemi burada gerçekleştirilmez; vadesi gelmemişi de ödenebilir.
-    if (item.isTax) {
-      return Wrap(
-        spacing: AppSpacing.small,
-        runSpacing: AppSpacing.small,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          if (timing == 'overdue')
-            const AppStatusChip(
-              label: 'Gecikmiş',
-              icon: Icons.warning_amber_outlined,
-              tone: AppStatusTone.expense,
-            ),
-          AppRowAction(
-            label: 'Ödedim →',
-            onPressed: () => context.push(taxesLocation),
-          ),
-        ],
-      );
-    }
-    final generated = snapshot.occurrences.any(
-      (occurrence) => occurrence.id == item.sourceId && occurrence.canRealize,
-    );
-    // Vadesi gelmemiş kalem de gerçekleştirilir: kayıt vadeye değil ödendiği
-    // güne yazılır (kullanıcı kararı, 12 Ekim 2026), yani kirayı erken ödemek
-    // parayı çıkmadığı bir aya koymaz. Tutarı olmayan kalem burada
-    // gerçekleşmez.
-    final approvable =
-        item.sourceType == 'recurring-occurrence' && item.amount != null;
-    if (timing != 'overdue' && !approvable) return null;
-
-    return Wrap(
-      alignment: WrapAlignment.spaceBetween,
-      spacing: AppSpacing.small,
-      runSpacing: AppSpacing.small,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        // Gecikme kartın tümünü kırmızıya boyamak yerine rozetle söyleniyor:
-        // dolu bir hata zemini satırdaki tutarın kendi finansal rengini de
-        // bastırıyordu.
-        if (timing == 'overdue')
-          const AppStatusChip(
-            label: 'Gecikmiş',
-            icon: Icons.warning_amber_outlined,
-            tone: AppStatusTone.expense,
-          )
-        else if (timing != 'upcoming')
-          const AppStatusChip(
-            label: 'Onay bekliyor',
-            icon: Icons.schedule,
-            tone: AppStatusTone.planned,
-          ),
-        // Kimlik occurrence varsa onun, yoksa planındır; ekran ikisini ayırt
-        // edip doğru ucu seçiyor. Kullanıcı için ikisi de tek bir eylem.
-        if (approvable)
-          AppRowAction(
-            label: 'Gerçekleştir',
-            onPressed: controller.isSubmitting
-                ? null
-                : () => _confirmRealize(snapshot, item, generated),
-          ),
-      ],
-    );
-  }
-
-  /// Para hareket etmeden önce açık onay ister, **hangi hesaptan** çıkacağını
-  /// söyler ve hangi gün ödendiğini sorar.
-  ///
-  /// Kaynak planda duruyor — tekrarlayan planın kaynağı kuruluşta seçilir —
-  /// ve panelde yalnız gösterilir. Gün kullanıcınındır: kayıt vadeye değil
-  /// ödendiği güne yazılır.
-  Future<void> _confirmRealize(
-    PlanningSnapshot snapshot,
-    UpcomingPaymentItem item,
-    bool generated,
-  ) async {
-    final planId = generated
-        ? snapshot.occurrences
-              .where((occurrence) => occurrence.id == item.sourceId)
-              .map((occurrence) => occurrence.recurringTransactionId)
-              .firstOrNull
-        : item.sourceId;
-
-    final plan = planId == null
-        ? null
-        : snapshot.recurringTransactions
-              .where((candidate) => candidate.id == planId)
-              .firstOrNull;
-    await payRecurringFromPlanning(
-      context,
-      controller: controller,
-      plan: plan,
-      title: item.title,
-      dueDate: item.dueDate,
-      amount: item.amount,
-      isIncome: plan?.kind == 'income',
-      occurrenceId: generated ? item.sourceId : null,
-      planId: generated ? null : item.sourceId,
     );
   }
 
   Widget _reportsTab(AdvancedReport report) => RefreshIndicator(
     onRefresh: controller.load,
     child: ListView(
-      padding: AppPageInsets.underTabs,
+      padding: AppPageInsets.list,
       children: [
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -482,16 +236,6 @@ class _PlanningPageState extends State<PlanningPage> {
     if (value > 0) return AppMoneyEffect.income;
     if (value < 0) return AppMoneyEffect.expense;
     return AppMoneyEffect.neutral;
-  }
-
-  Future<void> _pickAsOfDate() async {
-    final selected = await showDatePicker(
-      context: context,
-      initialDate: controller.asOfDate,
-      firstDate: DateTime(2000),
-      lastDate: DateTime(2200),
-    );
-    if (selected != null) await controller.changeAsOfDate(selected);
   }
 }
 
@@ -810,29 +554,3 @@ class _EmptyNote extends StatelessWidget {
     child: Text(message, style: Theme.of(context).textTheme.bodySmall),
   );
 }
-
-String _formatDate(DateTime value) =>
-    '${value.year.toString().padLeft(4, '0')}-'
-    '${value.month.toString().padLeft(2, '0')}-'
-    '${value.day.toString().padLeft(2, '0')}';
-
-String _timingLabel(String timing) => switch (timing) {
-  'overdue' => 'Gecikmiş',
-  'today' => 'Bugün',
-  _ => 'Yaklaşan',
-};
-
-String _sourceLabel(String source) => switch (source) {
-  'recurring-occurrence' => 'Tekrarlayan plan',
-  'credit-card-statement' => 'Kredi kartı ekstresi',
-  'installment' => 'Taksit',
-  'debt-installment' => 'Borç taksiti',
-  _ => source,
-};
-
-IconData _sourceIcon(String source) => switch (source) {
-  'credit-card-statement' => Icons.credit_card,
-  'installment' => Icons.calendar_view_month,
-  'debt-installment' => Icons.handshake_outlined,
-  _ => Icons.event_repeat,
-};

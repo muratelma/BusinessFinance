@@ -1362,7 +1362,7 @@ Claude Design teslimiyle (27 Eylül 2026, 06.2 Grup 1'in ilk adımı) menü
 | (kart) | Hesabım — 64 dp avatar, kullanıcı adı (yoksa `Hesabım`), `Hesap, güvenlik ve oturumlar`; doğrulanmamışsa kırmızı `E-posta doğrulanmadı`, doğrulanmışsa avatarda yeşil tik. E-posta adresi kartta yazmaz |
 | Para ve hesaplar | Hesaplar · Kredi kartlarım · (kişisel profilde) Kasa · Borç ve alacak (herkese; `Cari hesap` 23 Kasım 2026'da kalktı, cari bu sayfanın `İşletme` görünümüdür) |
 | Kategoriler | Kategori özeti · Kategori yönetimi |
-| Planlama | (işletme profilinde) Bütçeler · Planlananlar · Tekrarlayanlar · Tasarruf hedefleri · Planlama ve raporlar (`Yükümlülükler` 23 Kasım 2026'da kalktı) |
+| Planlama | (işletme profilinde) Bütçeler · Planlananlar · Tekrarlayanlar · Tasarruf hedefleri · Raporlar (eski `Planlama ve raporlar`, 25 Kasım 2026; `Yükümlülükler` 23 Kasım 2026'da kalktı) |
 | Vergi | Vergi takibi — yalnız işletmesi olana (muhasebeci paketi Aşama 06.3 Grup 2'de, `Vergi takvimi` Grup 3'te kalktı) |
 | Ayarlar | Hatırlatmalar · Veri ve yedek |
 
@@ -2435,3 +2435,25 @@ kareleri `tasarim-onizleme/tekrarlayanlar-uygulama-2026-11-24/`.
   `İptal edecekseniz ücret başlamadan iptal edin.`, devamda `Devam ederseniz
   ücretli dönem başlar.`). Tür kovalarına bağlı değildir.
 - **Henüz yok:** deneme bilgisini sonradan düzenleme.
+
+## Tekrarlayanlar ve ödeme paneli düzeltmeleri · 25 Kasım 2026
+
+- **Ödeme paneli** (tekrarlayan ödeme, kişinin `Tahsilat` / `Ödeme`'si):
+  başlıkta logo ve `Plan ›` / `Abonelik ›` hapı (Planlananlar'dan açılınca da
+  logolu); büyük tutar bloğu ve altında plan tutarı satırı; gün ve kaynak tek
+  liste grubunda. Gecikmiş ödemede gün `Bugün · Vade günü · Başka gün`
+  kutucuklarıyla sorulur. Tahsilat/Ödeme panelinde açıklama ve `Kalanı
+  indirim say` aynı grubun satırlarıdır; düğme `Tahsilatı kaydet` /
+  `Ödemeyi kaydet` yazar.
+- **Eski `Planlama ve raporlar` kalktı:** Diğer menüsünde yerine `Raporlar`
+  (nakit akışı eğilimi ve aylık döküm). Hızlı eklemedeki `Tekrarlayan plan`
+  Tekrarlayanlar'ı açar.
+- **Devam niyetli deneme Planlananlar'da tek satırdır:** ilk ücretli vade
+  deneme bitişiyle aynı gündeyse ayrı deneme satırı çizilmez, ödeme satırı
+  `Deneme bitiyor · ilk ödeme` yazar. İptal niyetinde `Ücretsiz deneme
+  bitiyor` satırı kalır.
+- **Geçmiş ödeme satırı** `›` taşır ve ödemenin İşlemler'deki ayrıntısını
+  açar. Plan silinince ayrıntı sayfası da kalkar; ödemeler İşlemler'den
+  açılır.
+- **Abonelik formunda kapsam** ödeme kaynağının altında açılır seçim
+  alanıdır (İşletme / Şahsi, alt yazısız).

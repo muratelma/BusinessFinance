@@ -116,13 +116,46 @@ class PlannedActivityController extends ChangeNotifier {
 
   /// Seçimden önce gecikenler (vadesi hem başlangıçtan hem bugünden önce).
   List<PlannedActivity> get earlierItems => [
-    ...?page?.items.where((item) => _isBeforeStart(item.dueDate)),
+    ..._merged.where((item) => _isBeforeStart(item.dueDate)),
   ];
 
   /// Seçilen aralıktaki kayıtlar, vade sırasıyla.
   List<PlannedActivity> get periodItems => [
-    ...?page?.items.where((item) => !_isBeforeStart(item.dueDate)),
+    ..._merged.where((item) => !_isBeforeStart(item.dueDate)),
   ];
+
+  /// "Devam edeceğim" denilen denemenin bitişi ile ilk ücretli vadesi aynı
+  /// gündeyse tek satırdır (kullanıcı kararı, 25 Kasım 2026): ödeme satırı
+  /// kalır ve denemenin bittiğini söyler, ayrı deneme satırı çizilmez.
+  /// İptal niyetinde ödeme yoktur; deneme satırı tek başına durur.
+  List<PlannedActivity> get _merged {
+    final items = page?.items ?? const <PlannedActivity>[];
+    final firstPayments = <String>{
+      for (final item in items)
+        if (item.isTrialEnd && item.trialIntent == 'continue')
+          '${item.recurringTransactionId}|${item.dueDate}',
+    };
+    if (firstPayments.isEmpty) return items;
+    final paid = <String>{
+      for (final item in items)
+        if (item.plannedKind == PlannedKind.recurringOccurrence &&
+            firstPayments.contains(
+              '${item.recurringTransactionId}|${item.dueDate}',
+            ))
+          '${item.recurringTransactionId}|${item.dueDate}',
+    };
+    return [
+      for (final item in items)
+        if (item.isTrialEnd &&
+            paid.contains('${item.recurringTransactionId}|${item.dueDate}'))
+          ...const <PlannedActivity>[]
+        else if (item.plannedKind == PlannedKind.recurringOccurrence &&
+            paid.contains('${item.recurringTransactionId}|${item.dueDate}'))
+          item.asTrialFirstPayment()
+        else
+          item,
+    ];
+  }
 
   bool _isBeforeStart(String iso) {
     final due = DateTime.tryParse(iso);

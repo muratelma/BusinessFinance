@@ -849,7 +849,7 @@ GoRouter createAppRouter({
         ],
       ),
       GoRoute(
-        path: '/more/planning',
+        path: reportsLocation,
         pageBuilder: (context, state) => _sessionPage(
           state,
           planningRepository == null

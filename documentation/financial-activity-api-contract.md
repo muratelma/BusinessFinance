@@ -1379,3 +1379,7 @@ alanlarıdır (`stages/06.3-planlananlar/README.md`, K1).
   `false`'tur. `type=recurring` seçimi onu da kapsar. Eski istemci yeni türü
   tanımadığı için yalnız istenirse döner; Planlananlar ve hatırlatmalar ister,
   Özet'in Yaklaşanlar okuması istemez.
+- **Tekrarlayan satırda hizmet** (25 Kasım 2026): planlanan görünümün
+  `recurring-occurrence` satırı plan bir abonelikse `serviceKey` taşır
+  (ödeme panelinin logosu); sıradan planda `null`. Alan isteğe bağlıdır,
+  eski istemciyi etkilemez.

@@ -99,6 +99,9 @@ class _AppAnimatedMenuState extends State<AppAnimatedMenu>
   double _maxHeight = AppSizes.menuMaxHeight;
   final _scroll = ScrollController();
 
+  /// Alanın durduğu yüzeyin rengi (sayfa ya da panel); açılışta okunur.
+  Color? _surface;
+
   @override
   void initState() {
     super.initState();
@@ -120,7 +123,35 @@ class _AppAnimatedMenuState extends State<AppAnimatedMenu>
 
   bool get _still => MediaQuery.of(context).disableAnimations;
 
-  void _toggle() => _open ? _close() : _show();
+  void _toggle() {
+    if (!_open) {
+      final field = _fieldKey.currentContext;
+      _surface = field == null ? null : _surfaceOf(field);
+    }
+    _open ? _close() : _show();
+  }
+
+  /// Alanın üstündeki en yakın boyalı yüzey: panel, kart ya da sayfa.
+  static Color? _surfaceOf(BuildContext context) {
+    Color? found;
+    context.visitAncestorElements((element) {
+      final widget = element.widget;
+      final color = switch (widget) {
+        Material(:final color, :final type)
+            when type != MaterialType.transparency =>
+          color,
+        Scaffold(:final backgroundColor) =>
+          backgroundColor ?? Theme.of(context).scaffoldBackgroundColor,
+        _ => null,
+      };
+      if (color != null && color.a > 0) {
+        found = color;
+        return false;
+      }
+      return true;
+    });
+    return found;
+  }
 
   /// Alanın altındaki ve üstündeki yer. Alt sınır ekranın görünen sonu ve
   /// alanın içinde durduğu kaydırılan gövdenin sonudur: menü panelin sabit
@@ -377,6 +408,26 @@ class _AppAnimatedMenuState extends State<AppAnimatedMenu>
           child: GestureDetector(
             behavior: HitTestBehavior.translucent,
             onTap: _close,
+          ),
+        ),
+        // Alan ile menü arasındaki 8 dp: alanın durduğu yüzeyin rengiyle
+        // kapanır. Saydam kalınca alttaki alanın başlığı aradan görünüyordu
+        // (kullanıcı, 25 Kasım 2026).
+        CompositedTransformFollower(
+          link: _link,
+          showWhenUnlinked: false,
+          targetAnchor: _below ? Alignment.bottomLeft : Alignment.topLeft,
+          followerAnchor: _below ? Alignment.topLeft : Alignment.bottomLeft,
+          offset: Offset(_dx, _below ? _dy : 0),
+          child: IgnorePointer(
+            child: FadeTransition(
+              opacity: _motion,
+              child: SizedBox(
+                width: _width,
+                height: _gap,
+                child: ColoredBox(color: _surface ?? surfaces.card),
+              ),
+            ),
           ),
         ),
         CompositedTransformFollower(

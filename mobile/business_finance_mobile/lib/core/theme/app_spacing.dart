@@ -153,12 +153,15 @@ abstract final class AppSheetInsets {
     AppSpacing.small,
   );
 
-  /// Alttaki eylem satırı.
+  /// Alttaki eylem satırı. Altı 20 dp (kullanıcı kararı, 25 Kasım 2026):
+  /// 16 dp'de düğme telefonun hareket çizgisine yapışıyordu; sistem payının
+  /// tamamı eklenince (32 dp) çizgi kaybolduğunda altta büyük boşluk
+  /// kalıyordu.
   static const EdgeInsets actions = EdgeInsets.fromLTRB(
     edge,
     AppSpacing.small,
     edge,
-    AppSpacing.medium,
+    AppSpacing.step20,
   );
 }
 

@@ -88,3 +88,7 @@ const plannedLocation = '/transactions/planned';
 
 /// Tekrarlayan planların kendi sayfası (22 Kasım 2026).
 const recurringLocation = '/more/recurring';
+
+/// Raporlar (nakit akışı eğilimi, aylık döküm). Eski "Planlama ve
+/// raporlar"dan kalan tek bölüm (kullanıcı kararı, 25 Kasım 2026).
+const reportsLocation = '/more/reports';

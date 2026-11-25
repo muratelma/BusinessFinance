@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import '../features/activities/data/activity_repository.dart';
+
 import '../features/debt_book/data/debt_book_repository.dart';
 import '../core/input/tap_outside_dismisses_keyboard.dart';
 import '../core/localization/app_locale.dart';
@@ -117,6 +119,11 @@ class BusinessFinanceApp extends StatelessWidget {
           ),
           Provider<ProfileRepositoryContract>.value(
             value: dependencies.profileRepository,
+          ),
+          // Ayrıntı panelini başka sayfalardan açmak için (tekrarlayan planın
+          // geçmiş ödemesi, 25 Kasım 2026).
+          Provider<ActivityRepositoryContract>.value(
+            value: dependencies.activityRepository,
           ),
         ],
       ],

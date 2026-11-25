@@ -170,6 +170,11 @@ class _AppPickFieldState<T> extends State<AppPickField<T>> {
                 AppSpacing.small,
               ),
               suffixIcon: AppMenuArrow(open: open),
+              // Hesap seçiciyle aynı: ok 36 dp'lik alanda (25 Kasım 2026).
+              suffixIconConstraints: const BoxConstraints(
+                minWidth: AppSizes.rowButton,
+                minHeight: AppSizes.rowButton,
+              ),
             ),
             // Alan boşken de seçiliyken de 56 dp: 8 + 40 + 8. Yalnız büyük
             // yazıda uzar (kullanıcı, 13 Kasım 2026: boş alan kısa kalıyordu).

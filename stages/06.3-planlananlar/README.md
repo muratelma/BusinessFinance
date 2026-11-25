@@ -325,6 +325,36 @@ istemez. Bildirimin devam metni panodaki tutarı yazmaz ("Devam ederseniz
 ücretli dönem başlar."): satır para taşımadığı için tutar gelmiyor.
 Hâlâ yok: deneme bilgisini (bitiş, hatırlatma, niyet) sonradan düzenleme.
 
+## 25 Kasım 2026 (öğleden sonra) · Kullanıcının emülatör incelemesi
+
+Kareler ve panolar `tasarim-onizleme/tekrarlayanlar-test-2026-11-25/`
+(üreteçler `_uretim/`). Kullanıcı kararları ve yapılanlar:
+
+- **Ödeme paneli yeniden tasarlandı** (pano 01, gün seçimi 03 → kutucuklar):
+  logo + `Plan ›` hapı, büyük tutar bloğu ve altında plan tutarı satırı,
+  gün ve kaynak tek liste grubunda, gecikmede `Bugün · Vade günü · Başka gün`
+  kutucukları. **Borç ve alacak'ın Tahsilat/Ödeme paneli de aynı parçalarla**
+  (kullanıcı: "borç alacağa da uygula"); düğmesi `Tahsilatı kaydet` /
+  `Ödemeyi kaydet` (onaylandı); kartla ödemede `Kart borcunuza eklenir`
+  notu kalktı (onaylandı).
+- **Panellerin eylem satırının altı 20 dp** (kullanıcı; 32 önerisi
+  reddedildi: iPhone'da hareket çizgisi kaybolunca altta boşluk kalıyordu).
+- **Eski `Planlama ve raporlar` → `Raporlar`** (seçenek a).
+- **Devam niyetli deneme tek satır** (karar bana bırakıldı): ödeme satırı
+  `Deneme bitiyor · ilk ödeme`.
+- **Kart taksidi** satırında tutarın sonunda `›`; **geçmiş ödeme** satırı
+  ödemenin İşlemler ayrıntısını açar (pano 02'deki `›` eksikti).
+- **Ayrıntı kartı D1** (pano 11, 14): iki katlı kart; gri bölümde eşit iki
+  hücre, kapsam kaynak hücresinin başlığında.
+- **Kapsam** abonelik formunda açılır seçim alanı, alt yazısız; **simgeli
+  seçim alanları 12 dp'den başlar** (genele yayıldı); **açılır alanların oku
+  36 dp'lik alanda**; **menü boşluğu** yüzey rengiyle dolar.
+- Sunucu: planlanan tekrarlayan satır `serviceKey` taşır (panel logosu).
+
+Sıradaki: Sıklık, Bitiş ve Vade panelleri (pano 23, 24, 27 onaylandı), sonra
+hatırlatma alanı, hizmet logoları, iptal onayı, arama çubuğu ve özet kartı,
+zaman çizgisi, tutamaç boşluğu; en sonda bütün tasarımların nesnel incelemesi.
+
 ## Günlük
 
 ### 22 Kasım 2026 — klasör açıldı, A1 başladı

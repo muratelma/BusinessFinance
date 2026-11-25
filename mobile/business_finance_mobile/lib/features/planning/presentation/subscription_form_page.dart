@@ -499,11 +499,32 @@ class _SubscriptionFormPageState extends State<SubscriptionFormPage> {
             ),
             gap(),
             _sourceField(context),
+            // Kapsam hesap formundaki gibi açılır seçim alanıdır (kullanıcı,
+            // 25 Kasım 2026); alt yazı yok, seçeneğin adı yeterli.
+            if (showScope) ...[
+              gap(),
+              AppPickField<TransactionScope>(
+                label: 'Kapsam',
+                value: _effectiveScope,
+                onChanged: (value) => setState(() => _scope = value),
+                options: const [
+                  AppPickOption(
+                    value: TransactionScope.business,
+                    label: 'İşletme',
+                    icon: Icons.storefront_outlined,
+                  ),
+                  AppPickOption(
+                    value: TransactionScope.personal,
+                    label: 'Şahsi',
+                    icon: Icons.person_outline,
+                  ),
+                ],
+              ),
+            ],
           ],
           // Tekrar ayarları ve kapsam tek liste grubunda: her satır kendi
           // seçicisini açar (ayrı başlık ve yüzen çipler yok).
-          if (((_creating && !_trial) || _toPaid) ||
-              (showScope && _asksPayment)) ...[
+          if ((_creating && !_trial) || _toPaid) ...[
             gap(AppSpacing.compact),
             RecurringRowsCard(
               indent: RecurringManageRow.dividerIndent,
@@ -524,15 +545,6 @@ class _SubscriptionFormPageState extends State<SubscriptionFormPage> {
                     onTap: _pickFirstPayment,
                   ),
                 ],
-                if (showScope && _asksPayment)
-                  RecurringManageRow(
-                    icon: _effectiveScope == TransactionScope.business
-                        ? Icons.storefront_outlined
-                        : Icons.person_outline,
-                    label: 'Kapsam',
-                    value: _effectiveScope.label,
-                    onTap: _pickScope,
-                  ),
               ],
             ),
           ],
@@ -612,16 +624,6 @@ class _SubscriptionFormPageState extends State<SubscriptionFormPage> {
 
   TransactionScope get _effectiveScope =>
       _scope ?? _sourceScope ?? TransactionScope.personal;
-
-  Future<void> _pickScope() async {
-    final picked = await _choose<TransactionScope>(
-      title: 'Kapsam',
-      values: const [TransactionScope.business, TransactionScope.personal],
-      selected: _effectiveScope,
-      labelOf: (value) => value.label,
-    );
-    if (picked != null) setState(() => _scope = picked);
-  }
 
   /// Kapsamın ön değeri ödeme kaynağının etiketidir.
   TransactionScope? get _sourceScope {

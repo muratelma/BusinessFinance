@@ -91,7 +91,19 @@ class AppAccountField extends StatefulWidget {
     this.manualLabel,
     this.manualNote,
     this.manualValue = 'manual',
+    this.asRow = false,
+    this.contentStart = AppSpacing.compact,
   });
+
+  /// Seçili değerin soldan payı: 12 (kullanıcı kararı, 25 Kasım 2026).
+  /// Simgeli bütün seçim alanları (hesap, kategori, ortak seçim) aynı
+  /// hizadan başlar; simge daha solda durur.
+  final double contentStart;
+
+  /// Ödeme panelinin liste grubundaki satır görünümü (25 Kasım 2026): kapalı
+  /// alan kenarlıksız bir satırdır (simge, etiket, ad, alt yazı, bakiye, ok);
+  /// menü ve seçenekler aynıdır.
+  final bool asRow;
 
   final String label;
   final List<AppAccountOption> options;
@@ -229,6 +241,15 @@ class _AppAccountFieldState extends State<AppAccountField> {
     final blank = selected == null && !none && !manual;
     final open = menuOpen || _emptyOpen;
     final theme = Theme.of(context);
+    if (widget.asRow && (selected != null || blank)) {
+      return _RowValue(
+        label: widget.label,
+        option: selected,
+        open: open,
+        onTap: widget.onChanged == null ? null : toggle,
+        sentence: selected == null ? 'Seçilmedi' : _sentence(selected),
+      );
+    }
     return Semantics(
       button: true,
       expanded: open,
@@ -255,14 +276,21 @@ class _AppAccountFieldState extends State<AppAccountField> {
               enabled: widget.onChanged != null,
               contentPadding: selected == null && !manual
                   ? null
-                  : const EdgeInsets.fromLTRB(
-                      AppSpacing.medium,
+                  : EdgeInsets.fromLTRB(
+                      widget.contentStart,
                       AppSpacing.small,
                       // Değer ile ok arası 6 (teslim, 28 Ekim).
                       AppSpacing.step6,
                       AppSpacing.small,
                     ),
               suffixIcon: AppMenuArrow(open: open),
+              // Ok 48 değil 36 dp'lik alanda: bakiye oka yaklaşır, sağa
+              // hizalı kalır ve büyüdükçe sola uzar (kullanıcı, 25 Kasım
+              // 2026: tutar çok solda duruyordu).
+              suffixIconConstraints: const BoxConstraints(
+                minWidth: AppSizes.rowButton,
+                minHeight: AppSizes.rowButton,
+              ),
             ),
             child: manual || selected != null
                 // Alan içerik ne olursa olsun 56 dp: 8 + 40 + 8 (teslim,
@@ -502,6 +530,112 @@ class _ClosedValue extends StatelessWidget {
           amount,
         ],
       ],
+    );
+  }
+}
+
+/// [AppAccountField.asRow] kapalı hâli: ödeme panelinin grup satırı.
+class _RowValue extends StatelessWidget {
+  const _RowValue({
+    required this.label,
+    required this.option,
+    required this.open,
+    required this.onTap,
+    required this.sentence,
+  });
+
+  final String label;
+
+  /// Boşsa satır `Seçin` yazar.
+  final AppAccountOption? option;
+  final bool open;
+  final VoidCallback? onTap;
+  final String sentence;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final surfaces = AppSurfaces.of(context);
+    final small = theme.textTheme.bodySmall?.copyWith(
+      fontSize: AppTextSizes.micro,
+      color: surfaces.inkMuted,
+      height: 1.3,
+    );
+    final option = this.option;
+    final detail = option == null
+        ? null
+        : [
+            accountKindLabel(option.kind),
+            ?(option.note ?? option.scope),
+          ].join(' · ');
+    return Semantics(
+      button: true,
+      expanded: open,
+      label: label,
+      value: sentence,
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 60),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppSpacing.step10),
+            child: Row(
+              children: [
+                AppIconCapsule(
+                  icon: option == null
+                      ? Icons.account_balance_wallet_outlined
+                      : _icon(option.kind),
+                  size: AppSizes.rowButton,
+                  iconColor: option == null
+                      ? null
+                      : accountKindColor(context, option.kind),
+                ),
+                const SizedBox(width: AppSpacing.compact),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(label, style: small),
+                      Text(
+                        option?.name ?? 'Seçin',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontSize: AppTextSizes.compact,
+                          fontWeight: FontWeight.w600,
+                          height: 1.35,
+                          color: option == null ? surfaces.inkMuted : null,
+                        ),
+                      ),
+                      if (detail != null)
+                        Text(
+                          detail,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: small,
+                        ),
+                    ],
+                  ),
+                ),
+                if (option?.amount != null) ...[
+                  const SizedBox(width: AppSpacing.small),
+                  Text(
+                    MoneyText.format(option!.amount!, 'TRY'),
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: surfaces.inkMuted,
+                      fontFeatures: AppTypography.tabularFigures,
+                    ),
+                  ),
+                ],
+                const SizedBox(width: AppSpacing.xSmall),
+                AppMenuArrow(open: open),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

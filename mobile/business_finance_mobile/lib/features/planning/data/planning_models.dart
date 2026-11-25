@@ -237,9 +237,16 @@ class RecurringOccurrenceItem {
     required this.scheduledDate,
     required this.description,
     required this.status,
+    this.budgetTransactionId,
+    this.creditCardChargeId,
   });
 
   final String id;
+
+  /// Ödenmiş kalemin yazdığı kayıt: hesaptan gelir/gider ya da kart
+  /// harcaması. Geçmiş ödemenin satırı İşlemler'deki ayrıntısını açar.
+  final String? budgetTransactionId;
+  final String? creditCardChargeId;
 
   /// Kaydı üreten plan.
   ///
@@ -257,21 +264,24 @@ class RecurringOccurrenceItem {
 
   bool get canRealize => status == 'planned';
 
-  factory RecurringOccurrenceItem.fromJson(Map<String, dynamic> json) =>
-      RecurringOccurrenceItem(
-        id: JsonReaders.string(json, 'id'),
-        recurringTransactionId: JsonReaders.string(
-          json,
-          'recurringTransactionId',
-        ),
-        categoryId: JsonReaders.string(json, 'categoryId'),
-        amount: JsonReaders.money(json, 'amount'),
-        currency: JsonReaders.string(json, 'currency'),
-        kind: JsonReaders.string(json, 'kind'),
-        scheduledDate: JsonReaders.date(json, 'scheduledDate'),
-        description: JsonReaders.nullableString(json, 'description'),
-        status: JsonReaders.string(json, 'status'),
-      );
+  factory RecurringOccurrenceItem.fromJson(
+    Map<String, dynamic> json,
+  ) => RecurringOccurrenceItem(
+    id: JsonReaders.string(json, 'id'),
+    recurringTransactionId: JsonReaders.string(json, 'recurringTransactionId'),
+    categoryId: JsonReaders.string(json, 'categoryId'),
+    amount: JsonReaders.money(json, 'amount'),
+    currency: JsonReaders.string(json, 'currency'),
+    kind: JsonReaders.string(json, 'kind'),
+    scheduledDate: JsonReaders.date(json, 'scheduledDate'),
+    description: JsonReaders.nullableString(json, 'description'),
+    status: JsonReaders.string(json, 'status'),
+    budgetTransactionId: JsonReaders.nullableString(
+      json,
+      'budgetTransactionId',
+    ),
+    creditCardChargeId: JsonReaders.nullableString(json, 'creditCardChargeId'),
+  );
 }
 
 class UpcomingPaymentItem {

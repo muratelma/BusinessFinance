@@ -223,7 +223,7 @@ internal sealed class EfPlannedActivityRepository(BusinessFinanceDbContext dbCon
                       (scope == null || occurrence.Scope == scope) &&
                       occurrence.ScheduledDate <= horizonDate &&
                       (schedule.IsActive || schedule.NextOccurrenceDate == null)
-                select new { Occurrence = occurrence, schedule.TaxKind })
+                select new { Occurrence = occurrence, schedule.TaxKind, schedule.ServiceKey })
             .ToArrayAsync(cancellationToken);
         var schedules = await dbContext.RecurringTransactions.AsNoTracking()
             .Where(recurring => recurring.UserId == userId &&
@@ -237,7 +237,7 @@ internal sealed class EfPlannedActivityRepository(BusinessFinanceDbContext dbCon
 
         var items = new List<PlannedActivityDto>();
         var covered = new HashSet<(Guid ScheduleId, DateOnly Date)>();
-        foreach (var (occurrence, taxKind) in occurrences.Select(row => (row.Occurrence, row.TaxKind)))
+        foreach (var (occurrence, taxKind, serviceKey) in occurrences.Select(row => (row.Occurrence, row.TaxKind, row.ServiceKey)))
         {
             covered.Add((occurrence.RecurringTransactionId, occurrence.ScheduledDate));
             items.Add(BuildRecurring(
@@ -252,6 +252,7 @@ internal sealed class EfPlannedActivityRepository(BusinessFinanceDbContext dbCon
                 occurrence.ScheduledDate,
                 occurrence.Description,
                 taxKind,
+                serviceKey,
                 isProjected: false,
                 asOfDate,
                 accounts,
@@ -282,6 +283,7 @@ internal sealed class EfPlannedActivityRepository(BusinessFinanceDbContext dbCon
                         date,
                         schedule.Description,
                         schedule.TaxKind,
+                        schedule.ServiceKey,
                         isProjected: true,
                         asOfDate,
                         accounts,
@@ -317,6 +319,7 @@ internal sealed class EfPlannedActivityRepository(BusinessFinanceDbContext dbCon
         DateOnly dueDate,
         string? description,
         TaxKind? taxKind,
+        string? serviceKey,
         bool isProjected,
         DateOnly asOfDate,
         IReadOnlyDictionary<Guid, Account> accounts,
@@ -403,7 +406,8 @@ internal sealed class EfPlannedActivityRepository(BusinessFinanceDbContext dbCon
             null,
             scheduleId,
             taxKind,
-            PostsToCard: sourceType == RecurringSourceType.CreditCard);
+            PostsToCard: sourceType == RecurringSourceType.CreditCard,
+            ServiceKey: serviceKey);
     }
 
     /// <summary>

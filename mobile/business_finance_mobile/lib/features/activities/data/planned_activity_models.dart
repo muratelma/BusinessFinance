@@ -182,6 +182,7 @@ class PlannedActivity {
     this.serviceKey,
     this.trialIntent,
     this.trialReminderDays,
+    this.isTrialFirstPayment = false,
   });
 
   factory PlannedActivity.fromJson(Map<String, dynamic> json) =>
@@ -286,37 +287,47 @@ class PlannedActivity {
 
   bool get isTrialEnd => plannedKind == PlannedKind.trialEnd;
 
+  /// Ekranın işareti (sunucudan gelmez): bu vade, deneme bitince başlayan
+  /// ilk ücretli ödemedir. Planlananlar ayrı deneme satırı çizmez.
+  final bool isTrialFirstPayment;
+
+  PlannedActivity asTrialFirstPayment() => _copy(isTrialFirstPayment: true);
+
   /// Aynı kalem, bu dönem için yazılmış tutarla ("Tutarı gir"). Sunucudan
   /// yeni okuma gelene kadar açık panel eski tutarı göstermesin diye.
-  PlannedActivity withAmount(String value) => PlannedActivity(
-    plannedActivityId: plannedActivityId,
-    plannedKind: plannedKind,
-    effect: effect,
-    timing: timing,
-    readiness: readiness,
-    attentionCode: attentionCode,
-    actionKind: actionKind,
-    dueDate: dueDate,
-    amount: value,
-    currency: currency,
-    title: title,
-    description: description,
-    sourceId: sourceId,
-    sourceName: sourceName,
-    categoryId: categoryId,
-    categoryName: categoryName,
-    isProjected: isProjected,
-    isPaymentObligation: isPaymentObligation,
-    actionTargetId: actionTargetId,
-    actionSequence: actionSequence,
-    recurringTransactionId: recurringTransactionId,
-    taxKind: taxKind,
-    postsToCard: postsToCard,
-    isMixedStatement: isMixedStatement,
-    serviceKey: serviceKey,
-    trialIntent: trialIntent,
-    trialReminderDays: trialReminderDays,
-  );
+  PlannedActivity withAmount(String value) => _copy(amount: value);
+
+  PlannedActivity _copy({String? amount, bool? isTrialFirstPayment}) =>
+      PlannedActivity(
+        plannedActivityId: plannedActivityId,
+        plannedKind: plannedKind,
+        effect: effect,
+        timing: timing,
+        readiness: readiness,
+        attentionCode: attentionCode,
+        actionKind: actionKind,
+        dueDate: dueDate,
+        amount: amount ?? this.amount,
+        currency: currency,
+        title: title,
+        description: description,
+        sourceId: sourceId,
+        sourceName: sourceName,
+        categoryId: categoryId,
+        categoryName: categoryName,
+        isProjected: isProjected,
+        isPaymentObligation: isPaymentObligation,
+        actionTargetId: actionTargetId,
+        actionSequence: actionSequence,
+        recurringTransactionId: recurringTransactionId,
+        taxKind: taxKind,
+        postsToCard: postsToCard,
+        isMixedStatement: isMixedStatement,
+        serviceKey: serviceKey,
+        trialIntent: trialIntent,
+        trialReminderDays: trialReminderDays,
+        isTrialFirstPayment: isTrialFirstPayment ?? this.isTrialFirstPayment,
+      );
 
   bool get needsAttention => readiness == PlannedReadiness.needsAttention;
 

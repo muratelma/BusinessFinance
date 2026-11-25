@@ -41,7 +41,7 @@ void main() {
       'Planlananlar',
       'Tekrarlayanlar',
       'Tasarruf hedefleri',
-      'Planlama ve raporlar',
+      'Raporlar',
       'Hatırlatmalar',
       'Veri ve yedek',
     ]);
@@ -144,7 +144,7 @@ Widget _host({required bool hasBusiness}) {
             '/more/debts',
             '/more/debt-book',
             '/more/goals',
-            '/more/planning',
+            '/more/reports',
             '/more/tax-calendar',
             '/more/reminders',
             '/more/data-tools',

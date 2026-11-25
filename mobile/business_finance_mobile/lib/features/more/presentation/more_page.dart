@@ -126,9 +126,9 @@ class MorePage extends StatelessWidget {
           onTap: () => go('/more/goals'),
         ),
         _MenuItem(
-          icon: Icons.event_repeat,
-          title: 'Planlama ve raporlar',
-          onTap: () => go('/more/planning'),
+          icon: Icons.insights_outlined,
+          title: 'Raporlar',
+          onTap: () => go(reportsLocation),
         ),
       ]),
       // Vergi tarafı yalnız işletmesi olana açılır (06.2 Grup 1).

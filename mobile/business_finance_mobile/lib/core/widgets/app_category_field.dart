@@ -461,8 +461,9 @@ class _AppCategoryFieldState extends State<AppCategoryField>
               enabled: widget.onChanged != null,
               contentPadding: selected == null
                   ? null
+                  // Simgeli seçim alanları 12 dp'den başlar (25 Kasım 2026).
                   : const EdgeInsets.fromLTRB(
-                      AppSpacing.medium,
+                      AppSpacing.compact,
                       AppSpacing.small,
                       // Değer ile ok arası 6 (teslim, 28 Ekim).
                       AppSpacing.step6,
@@ -471,6 +472,11 @@ class _AppCategoryFieldState extends State<AppCategoryField>
               suffixIcon: Icon(
                 open ? Icons.arrow_drop_up : Icons.arrow_drop_down,
                 size: 24,
+              ),
+              // Bütün açılır alanlarda ok 36 dp'lik alanda (25 Kasım 2026).
+              suffixIconConstraints: const BoxConstraints(
+                minWidth: AppSizes.rowButton,
+                minHeight: AppSizes.rowButton,
               ),
             ),
             child: selected == null

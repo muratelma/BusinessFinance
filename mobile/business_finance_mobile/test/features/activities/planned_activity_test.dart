@@ -393,6 +393,44 @@ void main() {
       expect(find.textContaining('Ödedim'), findsNothing);
     });
 
+    testWidgets('devam edilecek denemede ilk ödeme tek satırdır', (
+      tester,
+    ) async {
+      PlannedActivity row(String kind, String action, String? amount) =>
+          PlannedActivity.fromJson({
+            'plannedActivityId': '$kind-1',
+            'plannedKind': kind,
+            'effect': kind == 'subscription-trial-end' ? 'neutral' : 'expense',
+            'timing': 'upcoming',
+            'readiness': 'ready',
+            'actionKind': action,
+            'dueDate': '2026-08-20',
+            'amount': amount,
+            'currency': 'TRY',
+            'title': 'ChatGPT',
+            'isProjected': true,
+            'isPaymentObligation': false,
+            'postsToCard': true,
+            'actionTargetId': 'plan-1',
+            'recurringTransactionId': 'plan-1',
+            'serviceKey': 'chatgpt',
+            'trialIntent': kind == 'subscription-trial-end' ? 'continue' : null,
+          });
+      await _pumpPageWith(
+        tester,
+        _FakeRepository(
+          page: _page([
+            row('recurring-occurrence', 'realize', '899.0000'),
+            row('subscription-trial-end', 'review-trial', null),
+          ]),
+        ),
+      );
+
+      expect(find.text('ChatGPT'), findsOneWidget);
+      expect(find.text('Deneme bitiyor · ilk ödeme'), findsOneWidget);
+      expect(find.text('Ücretsiz deneme bitiyor'), findsNothing);
+    });
+
     testWidgets('adresi olmayan kişi vadesi bilgi satırıdır', (tester) async {
       await _pumpPageWith(
         tester,

@@ -53,6 +53,6 @@ Future<void> openQuickAdd(BuildContext context) async {
     case QuickAddOption.cardPayment:
       context.push('/more/cards');
     case QuickAddOption.recurringPlan:
-      context.push('/more/planning');
+      context.push(recurringLocation);
   }
 }

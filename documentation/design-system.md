@@ -898,7 +898,7 @@ Alan yalnız kapsam boyutunu gören kullanıcıda çizilir.
 ## Hatırlatma ayarı ekranı (Aşama 06 Grup 3)
 
 Ekranın tamamı cihaz ayarıdır; hiçbir alanı sunucuya yazılmaz. Kapısı `Diğer`
-menüsünde, `Planlama ve raporlar` ile `Veri ve yedek` arasında —
+menüsünde, `Raporlar` (eski `Planlama ve raporlar`) ile `Veri ve yedek` arasında —
 kurduğunuz şeyler ile dosya işleri arasındaki doğal yer.
 
 Yapı **kademelidir**: kapalıyken tek bir anahtar durur, tür ve saat bölümleri
@@ -2371,3 +2371,42 @@ Kullanıcının emülatör incelemesinden (kararlar `stages/06.3-planlananlar/RE
   Tekrarlayanlar satırı ve Planlananlar'ın deneme bitişi satırı kullanır.
 - Renk: `AppFinanceColors.trialContainer` / `onTrialContainer` (deneme
   etiketi ve şeridi). Tarih: `DateText.dayShortMonthYear`.
+
+## Ödeme paneli ve ortak seçim ayarları · 25 Kasım 2026
+
+Kullanıcının emülatör incelemesinden; panolar ve kareler
+`tasarim-onizleme/tekrarlayanlar-test-2026-11-25/`.
+
+- **Ödeme ve tahsilat paneli parçaları** (`lib/core/widgets/app_pay_parts.dart`):
+  `AppPayHeader` (işaret, ad, durum; sağda gri zeminli `AppPayLinkPill`
+  `Plan ›` / `Abonelik ›`), `AppPayAmountBlock` (gri blokta 32'lik düzenlenir
+  tutar; kısayollar ayrı çip satırı değil, bloğun altında doğal satır:
+  eşitse `✓ Plan tutarı`, değilse mavi bağlantı ya da `Plan tutarına dön`),
+  `AppPayGroup` + `AppPayRow` (kenarlıklı liste grubu, 36'lık simge
+  kapsülü, küçük etiket + kalın değer), `AppPayDayRow` (gün satırı, takvim)
+  ve `AppPayDayTiles` (gecikmiş ödemede `Bugün · Vade günü · Başka gün`
+  kutucukları; seçili beyaz zemin, koyu çerçeve). Tekrarlayan ödeme paneli
+  ve Borç ve alacak'ın Tahsilat/Ödeme paneli aynı parçalarla kurulur.
+- **`AppAccountField.asRow`**: kapalı alan grubun satırıdır (simge, etiket,
+  ad, alt yazı, bakiye, ok); menü aynıdır. Seçilmemişte `Seçin` yazar.
+- **Eylem satırının altı 20 dp** (`AppSheetInsets.actions`; kullanıcı kararı):
+  16'da düğme hareket çizgisine yapışıyordu, sistem payının tamamı (32)
+  çizgi kaybolunca altta boşluk bırakıyordu. Tam genişlik düğmenin üstüne
+  ayrıca pay eklenmez (gövdenin 16'sı yeter).
+- **Açılır alanlar:** simgeli değer bütün seçim alanlarında 12 dp'den başlar
+  (`AppAccountField.contentStart`, kategori ve ortak seçim alanı); ok 36 dp'lik
+  alanda durur (`suffixIconConstraints`), bakiye oka yakın, sağa hizalı ve
+  büyüdükçe sola uzar. Menü ile alan arasındaki 8 dp alanın durduğu yüzeyin
+  rengiyle dolar (`AppAnimatedMenu`); saydamken alttaki alanın başlığı
+  aradan görünüyordu.
+- **`RecurringIdentityCard` iki katlı (D1):** üstte işaret, küçük etiket
+  (`Abonelik`, kategori), büyük tutar ve dönem; altta kartın devamı olan gri
+  bölümde eşit genişlikte iki hücre (`Ödeme günü`, `Kaynak · Şahsi`),
+  simgeler iki satırı kapsayan beyaz kapsülde; durum şeridi gri bölümün
+  içinde.
+- **`RecurringDueTimeline`:** tek vadede tarih yaprağı satırın dikey
+  ortasında; çok vadede başlıkla aynı hizadan başlar.
+- Planlananlar satırında eylemi olmayan ama açılan satır (günü gelmemiş kart
+  taksidi) tutarın sonunda aynı satırda `›` taşır; okun ucu diğer tutarlarla
+  aynı kenarda biter. Geçmiş ödeme satırlarının oku yönetim satırlarıyla
+  aynı hizada.

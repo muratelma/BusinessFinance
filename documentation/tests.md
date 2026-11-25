@@ -1418,7 +1418,7 @@ planlayıcı saf bir sınıftır.
 | Ekran kapalıyken sade | `reminder_settings_page_test` | Yalnız ana anahtar; tür ve saat bölümleri yok |
 | Hiç tür seçili değilken | aynı dosya | "Hatırlatma kurulmadı" yazıyor |
 | Gizlilik notu her hâlde duruyor | aynı dosya | Kilit ekranı uyarısı ekranda |
-| Menüdeki yeri | `more_page_test` | `Hatırlatmalar` satırı `Planlama ve raporlar` ile `Veri ve yedek` arasında |
+| Menüdeki yeri | `more_page_test` | `Hatırlatmalar` satırı `Raporlar` ile `Veri ve yedek` arasında |
 
 ## Varsayılan kapsamın uygulamadan ayarlanması (27 Ağustos 2026, Aşama 06 Grup 4)
 
@@ -2762,3 +2762,6 @@ kaydı `POST /api/v1/debts` ile açar, kalanın tamamını `/payments` ile kapat
 | Deneme bitişi yalnız istenirse döner, tutarsızdır, hiçbir toplama ve sayaca girmez; `type=recurring` onu kapsar; abonelik iptalinde kalkar | `FinancialActivityEndpointTests.PlannedView_ShowsATrialEndOnlyWhenAsked_AndNeverCountsIt` | Gerçek SQL |
 | Deneme hatırlatması bitişten seçilen gün önce, niyete göre metinle; günlük bildirime sayılmaz | `reminder_planner_test` "deneme hatırlatması" | Flutter |
 | Planlananlar'da deneme bitişi satırı tutarsız, `Deneme` etiketli, eylemsiz | `planned_activity_test` "deneme bitişi tutarsız satırdır…" | Flutter |
+| Devam niyetli denemede ilk ödeme tek satır (`Deneme bitiyor · ilk ödeme`) | `planned_activity_test` "devam edilecek denemede ilk ödeme tek satırdır" | Flutter |
+| Raporlar sayfası yalnız raporları gösterir; Tekrarlayanlar testleri `RecurringPlansPage` üzerinden | `planning_feature_test` | Eski sayfanın Yaklaşanlar sekmesine ait üç test silindi (davranış `planned_activity_test`te) |
+| Menü: `Raporlar` girişi `/more/reports` | `more_page_test` | |
