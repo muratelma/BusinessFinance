@@ -355,6 +355,32 @@ Sıklık, Bitiş ve Vade panelleri uygulandı (pano 23, 24, 27; seçilen aylar V
 hatırlatma alanı, hizmet logoları, iptal onayı, arama çubuğu ve özet kartı,
 zaman çizgisi, tutamaç boşluğu; en sonda bütün tasarımların nesnel incelemesi.
 
+### 25 Kasım 2026 akşam · oturum kapanışı
+
+Commitler `4a48fcd`, `dc1b7c0`, `6002427` (Daha ileri: dönem gezgini). Pano 37 (deneme ve hatırlatma, tek kart) ve 38 (hizmet seçimi A/B) kullanıcının değerlendirmesini bekliyor; sonraki oturum onlarla başlar. Kuyruk ve ortam: `research/DEVIR-2026-11-27.md`.
+
+### 26 Kasım 2026 · hizmet seçimi, baş harf, hatırlatma günü
+
+Kullanıcı kararları (panolar `39`–`41`, cihaz kareleri `44`, `45`):
+
+- **Deneme kartı** şimdiki hâliyle kalır (pano 37 reddedildi); hatırlatma
+  panelinde seçeneklerin alt yazısı hatırlatmanın günüdür (`1 Aralık Salı`).
+  Günü geçmişe düşen seçenek listelenmez; bitiş değişince geçmişe düşen
+  hatırlatma en erken geçerli güne çekilir.
+- **Hizmet seç** iki sütun kalır (pano 38 B reddedildi); kutular büyüdü: logo
+  32 dp, ad 16 sp, en küçük boy 60 dp. 56 dp önerildi, reddedildi: iki satıra
+  inen ad (`YouTube Premium`; 360 dp'de `Microsoft 365`) 60 dp eder, 56'da
+  kutular iki farklı boy olurdu.
+- **Listede olmayan hizmet** her zaman en altta; kesik çizgili ortalı alan,
+  başlık + açıklama (`Adını yazarak ekleyin`), köşe ve boy hizmet kutusuyla
+  aynı (boy telefonda denendi: 44 dp küçük, 66 dp büyük bulundu). Aramada sonuç
+  yoksa aynı alan `“Ad” adıyla ekle` / `“Ad” listede yok`.
+- **`Eklediklerim` grubu** önerildi, reddedildi: aynı özel hizmeti yeniden
+  açmak nadir, liste kalabalıklaşır.
+- **Kendi eklenen hizmet** her ekranda adının baş harfiyle görünür (dolu zemin,
+  beyaz harf; pano 40 B). Abonelikler hapındaki üç logo yalnız katalog
+  hizmetlerinden seçilmeye devam eder.
+
 ## Günlük
 
 ### 22 Kasım 2026 — klasör açıldı, A1 başladı

@@ -2356,9 +2356,18 @@ Kullanıcının emülatör incelemesinden (kararlar `stages/06.3-planlananlar/RE
 ## Tekrarlayanlar ve abonelik parçaları · 24 Kasım 2026
 
 - **`ServiceMark`** (`features/planning/subscriptions/service_catalog.dart`):
-  hizmet logosu ya da ad baş harfli yedek; köşe `AppRadius.logoRatio` ile
-  boyuta oranlıdır. Katalog ve logolar tek yerde (`assets/services/`,
-  `service_catalog.dart`); App Store simgeleri şimdilik, lisans yayından önce.
+  hizmet logosu; listede olmayan hizmette `name` verilirse **`ServiceInitial`**
+  (26 Kasım 2026): dolu zeminde beyaz baş harf, Türkçe büyük harf (`i` → `İ`),
+  renk adın arama anahtarından sabit seçilir (yedi ton; yeşil ve kırmızı yok,
+  para anlamı taşırlar). Ad yoksa ortak abonelik simgesi. Köşe
+  `AppRadius.logoRatio` ile boyuta oranlıdır. Katalog ve logolar tek yerde
+  (`assets/services/`, `service_catalog.dart`); App Store simgeleri şimdilik,
+  lisans yayından önce.
+- **Hizmet seç** (26 Kasım 2026): iki sütun kutu, logo `AppSizes.catalogLogo`
+  (32), ad 16 sp, en küçük boy `AppSizes.catalogTile` (60; iki satıra inen ad
+  tam bu boya sığar, kutular eşit kalır). En altta kesik çizgili ortalı alan
+  `+ Listede olmayan hizmet` / `Adını yazarak ekleyin`, aynı köşe ve boy;
+  aramada sonuç yoksa aynı alan `+ “Ad” adıyla ekle` / `“Ad” listede yok`.
 - **`RecurringIdentityCard`**, **`RecurringStrip`**, **`RecurringDueTimeline`**,
   **`RecurringManageRow`**, **`RecurringRowsCard`**, **`RecurringEmptyRow`**
   (`features/planning/presentation/recurring_parts.dart`): ayrıntının kimlik

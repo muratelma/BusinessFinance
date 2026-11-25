@@ -94,7 +94,12 @@ class RecurringMark extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (plan.serviceKey case final key?) {
-      return ServiceMark(serviceKey: key, size: size, dimmed: dimmed);
+      return ServiceMark(
+        serviceKey: key,
+        name: plan.description,
+        size: size,
+        dimmed: dimmed,
+      );
     }
     final income = plan.kind == 'income';
     return AppIconCapsule(

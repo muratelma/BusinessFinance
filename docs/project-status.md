@@ -5,6 +5,10 @@ uygulanmış veya tamamlanmış gibi gösterilmez.
 
 ## Aktif konum
 
+- **26 Kasım 2026 · Hizmet seçimi ve deneme hatırlatması (dal `borc-alacak-cari`).** Hizmet kutuları büyüdü (60 dp), listede olmayan hizmet en altta kesik çizgili alan (aramada sonuç yoksa aynı alan), kendi eklenen hizmet baş harfiyle, hatırlatma panelinde gerçek günler. Uygulama analizi temiz, testler geçti; sunucu değişmedi. Kalan kuyruk `stages/06.3-planlananlar/README.md` 26 Kasım bölümü ve `research/DEVIR-2026-11-27.md` §3 (iptal onayından başlayarak).
+
+- **25 Kasım 2026 akşam · oturum kapandı.** Son commit `6002427`. Sıradaki oturum pano 37 (deneme/hatırlatma) ve 38 (hizmet seçimi) değerlendirmesiyle başlar; kuyruk `research/DEVIR-2026-11-27.md`.
+
 - **25 Kasım 2026 (öğleden sonra) · Emülatör incelemesinin ilk düzeltmeleri (dal `borc-alacak-cari`).** Ödeme paneli yeni tasarım (tekrarlayan ve kişinin Tahsilat/Ödeme paneli ortak parçalarla), panel eylem satırının altı 20 dp, `Planlama ve raporlar` → `Raporlar`, devam niyetli deneme tek satır, kart taksidi oku, geçmiş ödemeden İşlemler ayrıntısı, ayrıntı kartı D1, kapsam seçim alanı, açılır alanların ortak hizası ve menü boşluğu. Uygulama ve sunucu testleri geçti. Ardından Sıklık/Bitiş/Vade panelleri yeni tasarımla uygulandı. Kalanlar `stages/06.3-planlananlar/README.md`.
 
 - **25 Kasım 2026 · Tekrarlayanlar ve abonelik tamamlandı (dal `borc-alacak-cari`).** Devir §0 kontrolleri koşuldu ve kırılanlar düzeltildi (ölçek dışı boşluk, yedek sürüm beklentileri, rol sayısı, sahiplik denetimine yeni uçlar); göçün geri dönüşü veri varken durur (`THROW 50027`); göç, yedek v15 ve deneme bitişi için kalıcı testler eklendi. Yeni: Planlananlar'da deneme bitişi satırı (yalnız istenirse, tutarsız, hiçbir toplama girmez) ve deneme hatırlatma bildirimi. Belgeler güncel. Kalan: deneme bilgisini sonradan düzenleme; kullanıcının emülatör incelemesi. Sonra borç-alacak Faz 9.

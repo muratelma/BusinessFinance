@@ -1,5 +1,11 @@
 # Test Kapsam Haritası
 
+### Kendi eklenen hizmetin işareti · 26 Kasım 2026
+
+- `service_mark_test.dart`: baş harf Türkçe büyük harfle (`iCloud+` → `İ`);
+  aynı ad yazımı ne olursa olsun aynı renk; adı olan özel hizmet baş harf, adı
+  boş olan ortak simge gösterir.
+
 ### Planı vadeden itibaren değiştirme ve sona erdirme · 22 Kasım 2026
 
 - `RecurringEndpointTests.ChangeFromADueDate_…`: önceki dönemler eski tutarla

@@ -2409,7 +2409,11 @@ kareleri `tasarim-onizleme/tekrarlayanlar-uygulama-2026-11-24/`.
   `tekrar sınırı` alanı yoktur. Tarafı kategori belirler; kapsam formda liste
   grubunun satırıdır (`Kapsam · Şahsi ›`).
 - **Abonelik:** `Abonelikler` sayfasından ya da `+`tan hizmet kataloğu açılır
-  (listede yoksa ad yazılır). Formda kategori sorulmaz (sunucu "Abonelikler"i
+  (listede yoksa ad yazılır: listenin altındaki alan ya da aramada sonuç
+  yoksa `“Ad” adıyla ekle`; kendi eklenen hizmet her ekranda adının baş
+  harfiyle görünür). Hatırlatma panelinde seçeneklerin altında hatırlatmanın
+  günü yazar; günü geçmişe düşen seçenek listelenmez, deneme bitişi
+  değişince geçmişe düşen hatırlatma en erken geçerli güne çekilir. Formda kategori sorulmaz (sunucu "Abonelikler"i
   rolüyle bulur ya da açar). `Ücretsiz deneme sürümündeyim` anahtarı açılınca
   deneme bitişi, hatırlatma ve `Deneme bitince` altında `Devam edeceğim` /
   `İptal edeceğim`; ücret ve kaynak yalnız devamda sorulur. İptal niyetli deneme

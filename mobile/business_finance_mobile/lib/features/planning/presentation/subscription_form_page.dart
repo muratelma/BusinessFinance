@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -9,8 +11,10 @@ import '../../../core/presentation/scope_controller.dart';
 import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_surfaces.dart';
+import '../../../core/theme/app_typography.dart';
 import '../../../core/widgets/app_account_field.dart';
 import '../../../core/widgets/app_card.dart';
+import '../../../core/widgets/app_dashed_border.dart';
 import '../../../core/widgets/app_date_field.dart';
 import '../../../core/widgets/app_page_bar.dart';
 import '../../../core/widgets/app_pick_field.dart';
@@ -155,28 +159,101 @@ class _ServiceCatalogPageState extends State<ServiceCatalogPage> {
                 onTap: (service) => _open(service.key, service.name),
               ),
             ],
-          if (matches.isEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: AppSpacing.large),
-              child: Text(
-                '“${_query.trim()}” listede yok.',
-                textAlign: TextAlign.center,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: surfaces.inkMuted,
+          SizedBox(
+            height: matches.isEmpty ? AppSpacing.medium : AppSpacing.large,
+          ),
+          if (matches.isEmpty && _query.trim().isNotEmpty)
+            _CustomServiceBox(
+              label: '“${_query.trim()}” adıyla ekle',
+              detail: '“${_query.trim()}” listede yok',
+              onTap: () => _open(customServiceKey, _query.trim()),
+            )
+          else
+            _CustomServiceBox(
+              label: 'Listede olmayan hizmet',
+              detail: 'Adını yazarak ekleyin',
+              onTap: () => _open(customServiceKey, _query.trim()),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Listede olmayan hizmet: listenin en altında, kesik çizgili ortalı alan;
+/// aramada sonuç yoksa aynı alan yazılan adla ekler (kullanıcı kararı,
+/// 26 Kasım 2026; pano `41-listede-olmayan`, A).
+class _CustomServiceBox extends StatelessWidget {
+  const _CustomServiceBox({
+    required this.label,
+    required this.detail,
+    required this.onTap,
+  });
+
+  final String label;
+
+  /// Başlığın altındaki soluk satır (`Adını yazarak ekleyin`).
+  final String detail;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final surfaces = AppSurfaces.of(context);
+    // Köşe ve en küçük boy hizmet kutularıyla aynı: liste tek ölçüyle biter.
+    final radius = BorderRadius.circular(AppRadius.inner + 2);
+    return Semantics(
+      button: true,
+      label: '$label. $detail',
+      excludeSemantics: true,
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: radius,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: CustomPaint(
+            foregroundPainter: AppDashedBorder(surfaces.borderStrong, radius),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                minHeight: AppSizes.catalogTile,
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.medium,
+                  vertical: AppSpacing.small,
+                ),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(Icons.add, size: AppSpacing.step20),
+                        const SizedBox(width: AppSpacing.step6),
+                        Flexible(
+                          child: Text(
+                            label,
+                            textAlign: TextAlign.center,
+                            style: theme.textTheme.titleSmall,
+                          ),
+                        ),
+                      ],
+                    ),
+                    Text(
+                      detail,
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: surfaces.inkMuted,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
-          const SizedBox(height: AppSpacing.compact),
-          Center(
-            child: AppTextAction(
-              label: matches.isEmpty && _query.trim().isNotEmpty
-                  ? '“${_query.trim()}” adıyla ekle'
-                  : 'Listede olmayan hizmet',
-              icon: Icons.add,
-              onPressed: () => _open(customServiceKey, _query.trim()),
-            ),
           ),
-        ],
+        ),
       ),
     );
   }
@@ -194,18 +271,21 @@ class _ServiceGrid extends StatelessWidget {
     for (var i = 0; i < services.length; i += 2) {
       if (i > 0) rows.add(const SizedBox(height: AppSpacing.small));
       rows.add(
-        Row(
-          children: [
-            Expanded(
-              child: _ServiceTile(service: services[i], onTap: onTap),
-            ),
-            const SizedBox(width: AppSpacing.small),
-            Expanded(
-              child: i + 1 < services.length
-                  ? _ServiceTile(service: services[i + 1], onTap: onTap)
-                  : const SizedBox.shrink(),
-            ),
-          ],
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: _ServiceTile(service: services[i], onTap: onTap),
+              ),
+              const SizedBox(width: AppSpacing.small),
+              Expanded(
+                child: i + 1 < services.length
+                    ? _ServiceTile(service: services[i + 1], onTap: onTap)
+                    : const SizedBox.shrink(),
+              ),
+            ],
+          ),
         ),
       );
     }
@@ -236,7 +316,7 @@ class _ServiceTile extends StatelessWidget {
         child: InkWell(
           onTap: () => onTap(service),
           child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: AppSizes.button + 4),
+            constraints: const BoxConstraints(minHeight: AppSizes.catalogTile),
             child: Padding(
               padding: const EdgeInsets.symmetric(
                 horizontal: AppSpacing.compact,
@@ -244,12 +324,16 @@ class _ServiceTile extends StatelessWidget {
               ),
               child: Row(
                 children: [
-                  ServiceMark(serviceKey: service.key, size: 28),
+                  ServiceMark(
+                    serviceKey: service.key,
+                    size: AppSizes.catalogLogo,
+                  ),
                   const SizedBox(width: AppSpacing.step10),
                   Expanded(
                     child: Text(
                       service.name,
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                        fontSize: AppTextSizes.row,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -396,6 +480,7 @@ class _SubscriptionFormPageState extends State<SubscriptionFormPage> {
           _ServiceCard(
             serviceKey: widget.serviceKey,
             name: service?.name ?? widget.serviceName,
+            customName: _custom ? _name : null,
             subtitle: _toPaid
                 ? 'Deneme ${DateText.dayMonth(widget.toPaid!.trialEndsOn!)} günü bitti'
                 : _editing
@@ -676,8 +761,20 @@ class _SubscriptionFormPageState extends State<SubscriptionFormPage> {
     setState(() {
       _trialEnd = picked;
       _firstPayment = picked;
+      // Hatırlatma günü geçmişe düştüyse olabilecek en erken güne çekilir.
+      final valid = _reminderChoices.where(_reminderAhead);
+      if (!valid.contains(_reminderDays)) {
+        _reminderDays = valid.isEmpty ? 0 : valid.reduce(math.max);
+      }
     });
   }
+
+  static const _reminderChoices = [0, 1, 3];
+
+  DateTime _reminderDate(int days) => DateUtils.addDaysToDate(_trialEnd, -days);
+
+  /// Hatırlatma günü bugünden önce değil mi.
+  bool _reminderAhead(int days) => !_reminderDate(days).isBefore(_today);
 
   Future<void> _pickReminder() async {
     final picked = await showRecurringChoiceSheet<int>(
@@ -685,25 +782,19 @@ class _SubscriptionFormPageState extends State<SubscriptionFormPage> {
       title: 'Hatırlatma',
       subtitle: 'Deneme bitmeden ne zaman hatırlatılsın?',
       selected: _reminderDays,
-      options: const [
-        AppPickOption(
-          value: 0,
-          label: 'Aynı gün',
-          icon: Icons.notifications_none,
-          subtitle: 'Denemenin bittiği gün',
-        ),
-        AppPickOption(
-          value: 1,
-          label: '1 gün önce',
-          icon: Icons.notifications_none,
-          subtitle: 'Bitişten bir gün önce',
-        ),
-        AppPickOption(
-          value: 3,
-          label: '3 gün önce',
-          icon: Icons.notifications_none,
-          subtitle: 'Bitişten üç gün önce',
-        ),
+      // Alt yazı hatırlatmanın günüdür (26 Kasım 2026); günü geçmişe düşen
+      // seçenek listelenmez.
+      options: [
+        for (final days in _reminderChoices)
+          if (_reminderAhead(days))
+            AppPickOption(
+              value: days,
+              label: _reminderLabel(days),
+              icon: Icons.notifications_none,
+              subtitle: DateText.dayMonthWeekday(
+                AppDateField.format(_reminderDate(days)),
+              ),
+            ),
       ],
     );
     if (picked != null) setState(() => _reminderDays = picked);
@@ -847,16 +938,33 @@ class _ServiceCard extends StatelessWidget {
     required this.serviceKey,
     required this.name,
     required this.subtitle,
+    this.customName,
     this.onChange,
   });
 
   final String serviceKey;
   final String name;
   final String subtitle;
+
+  /// Listede olmayan hizmette formdaki ad alanı: başlık ve baş harf yazıldıkça
+  /// değişir.
+  final TextEditingController? customName;
   final VoidCallback? onChange;
 
   @override
   Widget build(BuildContext context) {
+    final field = customName;
+    if (field == null) return _card(context, name);
+    return ValueListenableBuilder<TextEditingValue>(
+      valueListenable: field,
+      builder: (context, value, _) {
+        final typed = value.text.trim();
+        return _card(context, typed.isEmpty ? 'Yeni hizmet' : typed);
+      },
+    );
+  }
+
+  Widget _card(BuildContext context, String name) {
     final theme = Theme.of(context);
     return AppCard(
       padding: const EdgeInsets.fromLTRB(
@@ -867,7 +975,7 @@ class _ServiceCard extends StatelessWidget {
       ),
       child: Row(
         children: [
-          ServiceMark(serviceKey: serviceKey),
+          ServiceMark(serviceKey: serviceKey, name: name),
           const SizedBox(width: AppSpacing.compact),
           Expanded(
             child: Column(

@@ -48,4 +48,10 @@ abstract final class AppSizes {
   /// okunur, halka kutunun tutarıyla dengededir.
   static const double ring = 60;
   static const double ringStroke = 6;
+
+  /// Hizmet seçimindeki kutu: logo ve en küçük boy. İki satıra inen ad
+  /// (`YouTube Premium`, 360 dp'de `Microsoft 365`) tam bu boya sığar; bütün
+  /// kutular eşit kalır (kullanıcı kararı, 26 Kasım 2026).
+  static const double catalogLogo = 32;
+  static const double catalogTile = 60;
 }

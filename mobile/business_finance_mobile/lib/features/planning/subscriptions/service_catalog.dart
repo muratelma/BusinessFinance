@@ -84,25 +84,35 @@ String serviceSearchKey(String value) => value
     .replaceAll('ı', 'i')
     .trim();
 
-/// Hizmetin işareti: katalogdaki hizmette logo, listede olmayanda ortak
-/// abonelik simgesi. Boyutu satır kapsülüyle aynı ölçüden gelir.
+/// Hizmetin işareti: katalogdaki hizmette logo, listede olmayanda adın baş
+/// harfi (kullanıcı kararı, 26 Kasım 2026; pano `40-kendi-hizmet-isareti`).
+/// Ad yoksa ortak abonelik simgesi. Boyutu satır kapsülüyle aynı ölçüden
+/// gelir.
 class ServiceMark extends StatelessWidget {
   const ServiceMark({
     required this.serviceKey,
     super.key,
+    this.name,
     this.size = AppSizes.menuButton,
     this.dimmed = false,
   });
 
   final String serviceKey;
+
+  /// Listede olmayan hizmetin adı; baş harfi ve rengi ondan gelir.
+  final String? name;
   final double size;
   final bool dimmed;
 
   @override
   Widget build(BuildContext context) {
     final service = serviceOf(serviceKey);
-    final Widget mark = service == null
+    final custom = name?.trim() ?? '';
+    final Widget fallback = custom.isEmpty
         ? AppIconCapsule(icon: Icons.subscriptions_outlined, size: size)
+        : ServiceInitial(name: custom, size: size);
+    final Widget mark = service == null
+        ? fallback
         : ClipRRect(
             borderRadius: BorderRadius.circular(size * AppRadius.logoRatio),
             child: Image.asset(
@@ -119,4 +129,76 @@ class ServiceMark extends StatelessWidget {
           );
     return dimmed ? Opacity(opacity: 0.55, child: mark) : mark;
   }
+}
+
+/// Listede olmayan hizmetin işareti: dolu zeminde beyaz baş harf. Renk addan
+/// sabit seçilir; aynı ad her ekranda aynı renktir. Yeşil ve kırmızı yoktur:
+/// uygulamada para anlamı taşırlar.
+class ServiceInitial extends StatelessWidget {
+  const ServiceInitial({
+    required this.name,
+    super.key,
+    this.size = AppSizes.menuButton,
+  });
+
+  final String name;
+  final double size;
+
+  static const _tones = <Color>[
+    Color(0xFF2563EB),
+    Color(0xFF7C3AED),
+    Color(0xFF0F8A7E),
+    Color(0xFFDB2777),
+    Color(0xFFE2580B),
+    Color(0xFF475569),
+    Color(0xFF0E7490),
+  ];
+  static const _letter = Color(0xFFFFFFFF);
+
+  /// Harfin kutuya oranı.
+  static const _letterRatio = 0.46;
+
+  /// Adın rengi: arama anahtarından (harf büyüklüğü ve i/ı farkı ad farkı
+  /// değildir) türetilen sabit sıra.
+  static Color toneOf(String name) {
+    final hash = serviceSearchKey(
+      name,
+    ).codeUnits.fold<int>(0, (a, c) => (a * 31 + c) & 0x7fffffff);
+    return _tones[hash % _tones.length];
+  }
+
+  /// Türkçe büyük harf: `i` → `İ`, `ı` → `I`.
+  static String initialOf(String name) {
+    final trimmed = name.trim();
+    if (trimmed.isEmpty) return '';
+    final first = String.fromCharCode(trimmed.runes.first);
+    return switch (first) {
+      'i' => 'İ',
+      'ı' => 'I',
+      _ => first.toUpperCase(),
+    };
+  }
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: toneOf(name),
+        borderRadius: BorderRadius.circular(size * AppRadius.logoRatio),
+      ),
+      child: Text(
+        initialOf(name),
+        textScaler: TextScaler.noScaling,
+        style: TextStyle(
+          fontSize: size * _letterRatio,
+          fontWeight: FontWeight.w700,
+          height: 1,
+          color: _letter,
+        ),
+      ),
+    ),
+  );
 }

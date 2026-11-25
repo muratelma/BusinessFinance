@@ -429,7 +429,11 @@ class _PlannedActivityPageViewState extends State<PlannedActivityPageView> {
       isSubscription: activity.serviceKey != null,
       mark: activity.serviceKey == null
           ? null
-          : ServiceMark(serviceKey: activity.serviceKey!, size: 44),
+          : ServiceMark(
+              serviceKey: activity.serviceKey!,
+              name: activity.title,
+              size: 44,
+            ),
       sourceId: activity.sourceId,
       sources: sources,
       today: _controller.today,
