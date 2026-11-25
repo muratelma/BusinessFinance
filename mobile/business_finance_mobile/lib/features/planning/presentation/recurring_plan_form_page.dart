@@ -402,6 +402,7 @@ class _RecurringPlanFormPageState extends State<RecurringPlanFormPage> {
         context,
         dates: dates,
         selected: _lastDue ?? widget.editing?.endDate,
+        frequency: widget.editing?.frequency ?? _frequency,
         openEnded: false,
         counted: false,
       );
@@ -413,6 +414,7 @@ class _RecurringPlanFormPageState extends State<RecurringPlanFormPage> {
       context,
       dates: _due.following(_frequency, _horizon(_frequency)),
       selected: _endDate,
+      frequency: _frequency,
     );
     if (picked == null || !mounted) return;
     setState(() => _endDate = picked.isEmpty ? null : picked);

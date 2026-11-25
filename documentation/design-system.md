@@ -2427,7 +2427,7 @@ Kullanıcının emülatör incelemesinden; panolar ve kareler
   kutucukları; `İlk ödeme` kutucukları; düğme `Vadeyi kaydet`.
 - **`showRecurringEndSheet`** (Bitiş): `Süresiz` ve `Belirli bir vadede
   bitsin` kartları; ikincisinde planın vadeleri (`1. ödeme` …), beşinciden
-  sonrası `Daha ileri` (ritme uyan vadeler yıl yıl ay hapı); altta sonuç
+  sonrası `Daha ileri` (dönem gezgini: haftalık ve günlükte ‹ ay ›, diğerlerinde ‹ yıl ›; altında yalnız o dönemin vadeleri; sonuç satırı baştan durur, panel zıplamaz); altta sonuç
   (`toplam N ödeme`); ön değer yok. Düzenlemede yalnız vadeler (`Son vade`).
 - **`AppChoiceTile`** (`app_pay_parts.dart`): ödeme günü, ilk vade ve son vade
   kutucuğu; seçili beyaz zemin ve koyu çerçeve.

@@ -519,6 +519,7 @@ Future<String?> showRecurringEndSheet(
   BuildContext context, {
   required List<DateTime> dates,
   required String? selected,
+  required String frequency,
   bool openEnded = true,
   bool counted = true,
 }) => AppAdaptiveSheet.show<String>(
@@ -526,6 +527,7 @@ Future<String?> showRecurringEndSheet(
   builder: (_) => _EndSheet(
     dates: dates,
     selected: selected,
+    frequency: frequency,
     openEnded: openEnded,
     counted: counted,
   ),
@@ -535,12 +537,14 @@ class _EndSheet extends StatefulWidget {
   const _EndSheet({
     required this.dates,
     required this.selected,
+    required this.frequency,
     required this.openEnded,
     required this.counted,
   });
 
   final List<DateTime> dates;
   final String? selected;
+  final String frequency;
   final bool openEnded;
 
   /// Kutucuk `3. ödeme` yazar (yeni plan); düzenlemede yıl yazar.
@@ -652,6 +656,7 @@ class _EndSheetState extends State<_EndSheet> {
       builder: (_) => _LaterSheet(
         dates: widget.dates,
         selected: _date,
+        frequency: widget.frequency,
         counted: widget.counted,
       ),
     );
@@ -659,16 +664,20 @@ class _EndSheetState extends State<_EndSheet> {
   }
 }
 
-/// `Daha ileri`: ritme uyan vadeler yıl yıl, ay hapı olarak.
+/// `Daha ileri`: dönem dönem gezilen sade seçici (kullanıcı, 25 Kasım 2026:
+/// bütün vadeleri döken liste ekranı kaplıyordu). Haftalık ve günlük planda
+/// ay gezgini, diğerlerinde yıl gezgini; altında yalnız o dönemin vadeleri.
 class _LaterSheet extends StatefulWidget {
   const _LaterSheet({
     required this.dates,
     required this.selected,
+    required this.frequency,
     required this.counted,
   });
 
   final List<DateTime> dates;
   final String? selected;
+  final String frequency;
   final bool counted;
 
   @override
@@ -678,17 +687,48 @@ class _LaterSheet extends StatefulWidget {
 class _LaterSheetState extends State<_LaterSheet> {
   late String? _date = widget.selected;
 
+  bool get _byMonth =>
+      widget.frequency == 'weekly' || widget.frequency == 'daily';
+
+  /// Dönemin anahtarı: ayda yıl × 12 + ay, yılda yıl.
+  int _keyOf(DateTime date) =>
+      _byMonth ? date.year * 12 + date.month - 1 : date.year;
+
+  late final List<int> _periods = [
+    for (final date in widget.dates)
+      if (!_seen.contains(_keyOf(date))) _remember(_keyOf(date)),
+  ];
+  final Set<int> _seen = {};
+  int _remember(int key) {
+    _seen.add(key);
+    return key;
+  }
+
+  late int _period = _initialPeriod();
+
+  int _initialPeriod() {
+    final chosen = AppDateField.parse(_date ?? '');
+    if (chosen != null && _periods.contains(_keyOf(chosen))) {
+      return _keyOf(chosen);
+    }
+    final later = widget.dates.length > 5 ? widget.dates[5] : widget.dates.last;
+    return _keyOf(later);
+  }
+
+  String get _periodLabel => _byMonth
+      ? '${DateText.months[_period % 12]} ${_period ~/ 12}'
+      : '$_period';
+
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final surfaces = AppSurfaces.of(context);
-    final byYear = <int, List<DateTime>>{};
-    for (final date in widget.dates) {
-      byYear.putIfAbsent(date.year, () => []).add(date);
-    }
     final index = widget.dates.indexWhere(
       (d) => AppDateField.format(d) == _date,
     );
+    final at = _periods.indexOf(_period);
+    final inPeriod = [
+      for (final (i, date) in widget.dates.indexed)
+        if (_keyOf(date) == _period) (i, date),
+    ];
     return AppFormSheet<String>(
       title: 'Son vade',
       header: const _SheetTitle(
@@ -699,34 +739,199 @@ class _LaterSheetState extends State<_LaterSheet> {
       submitLabel: 'Son vadeyi seç',
       onSubmit: _date == null ? null : () async => _date,
       children: [
-        if (_date != null && index >= 0)
-          _Summary(
-            text: widget.counted
-                ? 'Son ödeme ${DateText.dayMonthYear(_date!)} · toplam ${index + 1} ödeme'
-                : 'Son vade ${DateText.dayMonthYear(_date!)}',
-          ),
-        for (final entry in byYear.entries) ...[
-          _Label('${entry.key}'),
+        // Satır baştan durur: seçimle panel boy değiştirip zıplamaz.
+        _Summary(
+          text: _date == null || index < 0
+              ? 'Son vadeyi seçin'
+              : widget.counted
+              ? 'Son ödeme ${DateText.dayMonthYear(_date!)} · toplam ${index + 1} ödeme'
+              : 'Son vade ${DateText.dayMonthYear(_date!)}',
+        ),
+        _PeriodStepper(
+          label: _periodLabel,
+          onPrevious: at > 0
+              ? () => setState(() => _period = _periods[at - 1])
+              : null,
+          onNext: at >= 0 && at < _periods.length - 1
+              ? () => setState(() => _period = _periods[at + 1])
+              : null,
+        ),
+        if (widget.frequency == 'daily')
+          _MonthDays(
+            dates: [for (final (_, d) in inPeriod) d],
+            selected: _date,
+            onSelected: (iso) => setState(() => _date = iso),
+          )
+        else if (_byMonth)
+          Row(
+            children: [
+              for (final (n, (i, date)) in inPeriod.indexed) ...[
+                if (n > 0) const SizedBox(width: AppSpacing.small),
+                AppChoiceTile(
+                  top: widget.counted ? '${i + 1}. ödeme' : '${date.year}',
+                  bottom: DateText.dayShortMonth(AppDateField.format(date)),
+                  height: AppSizes.button + AppSpacing.small,
+                  selected: _date == AppDateField.format(date),
+                  onTap: () =>
+                      setState(() => _date = AppDateField.format(date)),
+                ),
+              ],
+            ],
+          )
+        else
           LayoutBuilder(
             builder: (context, constraints) => Wrap(
               spacing: AppSpacing.small,
               runSpacing: AppSpacing.small,
               children: [
-                for (final date in entry.value)
+                for (final (_, date) in inPeriod)
                   _Pill(
                     width: (constraints.maxWidth - 3 * AppSpacing.small) / 4,
                     label: DateText.dayShortMonth(AppDateField.format(date)),
                     selected: _date == AppDateField.format(date),
                     onTap: () =>
                         setState(() => _date = AppDateField.format(date)),
-                    theme: theme,
-                    surfaces: surfaces,
+                    theme: Theme.of(context),
+                    surfaces: AppSurfaces.of(context),
                   ),
               ],
             ),
           ),
-        ],
       ],
+    );
+  }
+}
+
+/// ‹ Ocak 2027 ›: dönem gezgini; uçta düğme kapalı.
+class _PeriodStepper extends StatelessWidget {
+  const _PeriodStepper({
+    required this.label,
+    required this.onPrevious,
+    required this.onNext,
+  });
+
+  final String label;
+  final VoidCallback? onPrevious;
+  final VoidCallback? onNext;
+
+  @override
+  Widget build(BuildContext context) {
+    final surfaces = AppSurfaces.of(context);
+    Widget button(IconData icon, String tip, VoidCallback? onTap) => Material(
+      color: surfaces.cardMuted,
+      shape: const CircleBorder(),
+      child: IconButton(
+        tooltip: tip,
+        onPressed: onTap,
+        icon: Icon(icon),
+        color: surfaces.ink,
+        disabledColor: surfaces.inkFaint,
+      ),
+    );
+    return Padding(
+      padding: const EdgeInsets.only(
+        top: AppSpacing.medium,
+        bottom: AppSpacing.compact,
+      ),
+      child: Row(
+        children: [
+          button(Icons.chevron_left, 'Önceki', onPrevious),
+          Expanded(
+            child: Center(
+              child: Text(
+                label,
+                style: Theme.of(
+                  context,
+                ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+              ),
+            ),
+          ),
+          button(Icons.chevron_right, 'Sonraki', onNext),
+        ],
+      ),
+    );
+  }
+}
+
+/// Günlük planın ay takvimi: ayın günleri, yalnız planın vadeleri seçilir.
+class _MonthDays extends StatelessWidget {
+  const _MonthDays({
+    required this.dates,
+    required this.selected,
+    required this.onSelected,
+  });
+
+  final List<DateTime> dates;
+  final String? selected;
+  final ValueChanged<String> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final surfaces = AppSurfaces.of(context);
+    final theme = Theme.of(context);
+    if (dates.isEmpty) return const SizedBox.shrink();
+    final month = dates.first;
+    final last = DateUtils.getDaysInMonth(month.year, month.month);
+    final open = {for (final d in dates) d.day};
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.small),
+      decoration: BoxDecoration(
+        color: surfaces.cardMuted,
+        borderRadius: BorderRadius.circular(AppRadius.field),
+      ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final width = constraints.maxWidth / 7;
+          return Wrap(
+            children: [
+              for (var day = 1; day <= last; day++)
+                SizedBox(
+                  width: width,
+                  height: AppSizes.button - AppSpacing.small,
+                  child: Center(
+                    child: Builder(
+                      builder: (context) {
+                        final iso = AppDateField.format(
+                          DateTime(month.year, month.month, day),
+                        );
+                        final on = iso == selected;
+                        final enabled = open.contains(day);
+                        return InkResponse(
+                          onTap: enabled ? () => onSelected(iso) : null,
+                          radius: AppSizes.rowButton / 2,
+                          child: Container(
+                            width: AppSizes.rowButton,
+                            height: AppSizes.rowButton,
+                            alignment: Alignment.center,
+                            decoration: on
+                                ? BoxDecoration(
+                                    color: surfaces.ink,
+                                    shape: BoxShape.circle,
+                                  )
+                                : null,
+                            child: Text(
+                              '$day',
+                              style: theme.textTheme.bodyLarge?.copyWith(
+                                fontWeight: on
+                                    ? FontWeight.w700
+                                    : FontWeight.w500,
+                                color: on
+                                    ? surfaces.card
+                                    : enabled
+                                    ? surfaces.ink
+                                    : surfaces.inkFaint,
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ),
+            ],
+          );
+        },
+      ),
     );
   }
 }
