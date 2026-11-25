@@ -381,6 +381,14 @@ Kullanıcı kararları (panolar `39`–`41`):
   değişince `Değişiklik hangi vadeden geçerli` kalkar, yeni ilk vadeden önceki
   ödenmemiş vadeler için not çıkar. Deneme bilgisinin düzenlenmesi sunucu
   değişikliği ister; açık kalanlarda.
+- **Ritim değişikliği sunucuda denendi** (Spor salonu vadesi 1 → 10, Netflix
+  28 Kasım → 5 Aralık; kareler `42/`). İki hata bulundu ve düzeltildi:
+  üretilmemiş sıradaki vade silinecekler arasında sayılmıyordu; gelmemiş vade
+  için de "Ödenmemiş" yazıyordu.
+- **`Değişiklik hangi vadeden geçerli`** tek açık vade varken çizilmez.
+- **Deneme sorusu hatırlatma gününden başlar** (kullanıcı önerisi): bitişten
+  önce `Deneme 18 Kasım'da bitiyor`, sonra `… günü bitti`; iki niyette de.
+  Soru dururken açık vadeler gizlidir, cevap verilince döner.
 - **`Eklediklerim` grubu** önerildi, reddedildi: aynı özel hizmeti yeniden
   açmak nadir, liste kalabalıklaşır.
 - **Kendi eklenen hizmet** her ekranda adının baş harfiyle görünür (dolu zemin,

@@ -217,7 +217,7 @@ class RecurringPlanDetailPage extends StatelessWidget {
                 strip: view.strip,
               ),
               if (view.awaitsTrialAnswer) ...[
-                _section('Deneme bitti'),
+                _section(view.trialEnded ? 'Deneme bitti' : 'Deneme bitiyor'),
                 _TrialQuestion(
                   view: view,
                   enabled: enabled,
@@ -588,9 +588,29 @@ class RecurringPlanView {
     return DateUtils.dateOnly(end).difference(DateUtils.dateOnly(today)).inDays;
   }
 
-  /// Deneme bitti ve kullanıcı henüz sonucunu söylemedi.
+  /// Deneme sonucunun sorulduğu dönem (kullanıcı kararı, 26 Kasım 2026):
+  /// hatırlatma gününden başlar, kullanıcı cevaplayana kadar sürer. Böylece
+  /// hatırlatma gelince karar ücret başlamadan verilebilir.
   bool get awaitsTrialAnswer =>
-      plan.isTrial && plan.isActive && (_trialDaysLeft ?? 0) < 0;
+      plan.isTrial &&
+      plan.isActive &&
+      (_trialDaysLeft ?? 0) <= (plan.trialReminderDays ?? 0);
+
+  /// Deneme bitiş günü geçti.
+  bool get trialEnded => (_trialDaysLeft ?? 0) < 0;
+
+  /// Sorunun başlığı: `Deneme 18 Kasım günü bitti`, `Deneme yarın bitiyor`,
+  /// `Deneme 18 Kasım'da bitiyor`.
+  String get trialQuestionTitle {
+    final end = plan.trialEndsOn!;
+    if (trialEnded) return 'Deneme ${DateText.dayMonth(end)} günü bitti';
+    final date = DateTime.parse(end);
+    return switch (_trialDaysLeft) {
+      0 => 'Deneme bugün bitiyor',
+      1 => 'Deneme yarın bitiyor',
+      _ => 'Deneme ${date.day} ${DateText.monthLocative(date.month)} bitiyor',
+    };
+  }
 
   /// Kartın tutar etiketi: `Abonelik`, kategori ya da `Gelir` / `Gider`.
   String get kindLabel => plan.isSubscription
@@ -766,7 +786,6 @@ class _TrialQuestion extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final end = view.plan.trialEndsOn!;
     return AppCard(
       padding: EdgeInsets.zero,
       child: Column(
@@ -784,7 +803,7 @@ class _TrialQuestion extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Deneme ${DateText.dayMonth(end)} günü bitti',
+                    view.trialQuestionTitle,
                     style: theme.textTheme.titleSmall,
                   ),
                   const SizedBox(height: AppSpacing.xxSmall),

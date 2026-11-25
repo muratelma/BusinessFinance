@@ -2269,8 +2269,10 @@ aboneliğin formunda (deneme değilse) `Yenilenme` ve `Sıradaki ödeme`
 düzenlemede de açıktır; kendi eklenen hizmetin adı da düzenlenir. Yeni ilk
 vade bugünden ve son ödenen vadenin ertesi gününden önce olamaz. Ritim
 değişince `Değişiklik hangi vadeden geçerli` kalkar (sunucu ikisini birlikte
-kabul etmez), yeni ilk vadeden önceki ödenmemiş vadeler için not çıkar
-(`Ödenmemiş 5 Kasım vadesi silinir.`) ve bitiş yeni ritmin vadelerinden
+kabul etmez; tek açık vade varken alan zaten çizilmez, o vade kullanılır),
+yeni ilk vadeden önce kalan vadeler için not çıkar (`Ödenmemiş 5 Kasım
+vadesi silinir.`; yalnız gelmemiş vade kalkıyorsa `28 Kasım vadesi
+silinir.`) ve bitiş yeni ritmin vadelerinden
 seçilir. Sunucu bekleyen vadeleri silip planı yeni ilk vadeden yeniden kurar.
 Deneme bilgisini (bitiş, hatırlatma, niyet) düzenlemek sunucu değişikliği
 ister; henüz yok.
@@ -2436,8 +2438,10 @@ kareleri `tasarim-onizleme/tekrarlayanlar-uygulama-2026-11-24/`.
   duraklat` / `Planı sürdür` ve `Planı sil`; bitiş `Düzenle`nin `Bitiş`
   satırından (açık vadelerden son vade). Abonelik: `Aboneliği iptal ettim`
   (bugünden sonraki vadeler silinir) ve `Aboneliği sil`; denemede `Denemeyi
-  iptal ettim`. Abonelikte duraklatma yoktur. Deneme bitişi geçmişse ayrıntı
-  `Abonelik devam ediyor mu?` diye sorar: `Ücretli devam ediyor` → `Ücretliye
+  iptal ettim`. Abonelikte duraklatma yoktur. Hatırlatma gününden (bitişten
+  seçilen gün kadar önce; 26 Kasım 2026) itibaren ayrıntı `Abonelik devam
+  ediyor mu?` diye sorar; başlık bitişten önce `Deneme 18 Kasım'da bitiyor` /
+  `yarın` / `bugün bitiyor`, sonra `Deneme 18 Kasım günü bitti`: `Ücretli devam ediyor` → `Ücretliye
   geç` formu (ücret ve kaynak; deneme kalkar), `İptal ettim`, `Henüz bakmadım`
   (soru durur).
 - **Silme:** geçmişi olan plan da silinir; listelerden kalkar, ödenmiş

@@ -272,8 +272,7 @@ class _RecurringPlanFormPageState extends State<RecurringPlanFormPage> {
               ],
             ),
             if (_rhythmChanged)
-              if (RecurringRhythmEdit.droppedNotice(_rhythm!.dropped(_due))
-                  case final notice?)
+              if (_rhythm!.notice(_due) case final notice?)
                 AppInlineNotice(
                   message: notice,
                   icon: Icons.event_busy_outlined,
@@ -281,7 +280,9 @@ class _RecurringPlanFormPageState extends State<RecurringPlanFormPage> {
                 ),
             if (_editing &&
                 !_rhythmChanged &&
-                widget.effectiveDates.isNotEmpty) ...[
+                // Tek açık vade varsa seçilecek bir şey yoktur; o vade
+                // sessizce kullanılır (kullanıcı kararı, 26 Kasım 2026).
+                widget.effectiveDates.length > 1) ...[
               const SizedBox(height: AppGaps.section),
               AppPickField<String>(
                 label: 'Değişiklik hangi vadeden geçerli',

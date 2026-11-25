@@ -20,11 +20,14 @@ class RecurringRhythmEdit {
     required PlanningSnapshot snapshot,
     required DateTime today,
     required List<String> openDates,
-  }) : _pending = [
+  }) : _pending = {
          for (final item in snapshot.occurrences)
            if (item.recurringTransactionId == plan.id && item.canRealize)
              item.scheduledDate,
-       ]..sort(),
+         // Henüz üretilmemiş sıradaki vade de ritimle birlikte kayar.
+         ...openDates,
+       }.toList()..sort(),
+       _today = today,
        earliest = _earliest(plan, snapshot, today) {
     final first =
         AppDateField.parse(openDates.firstOrNull ?? '') ??
@@ -55,6 +58,7 @@ class RecurringRhythmEdit {
   final DateTime earliest;
 
   final List<String> _pending;
+  final DateTime _today;
 
   static DateTime _earliest(
     RecurringTransactionItem plan,
@@ -101,14 +105,20 @@ class RecurringRhythmEdit {
     ];
   }
 
-  /// Kaydetmeden önceki not: `Ödenmemiş 5 Kasım vadesi silinir.`
-  static String? droppedNotice(List<String> dates) => switch (dates.length) {
-    0 => null,
-    1 => 'Ödenmemiş ${DateText.dayMonth(dates.single)} vadesi silinir.',
-    _ =>
-      'Ödenmemiş ${dates.length} vade silinir: '
-          '${dates.map(DateText.dayMonth).join(', ')}.',
-  };
+  /// Kaydetmeden önceki not: günü geçmiş vade varsa `Ödenmemiş 5 Kasım
+  /// vadesi silinir.`; yalnız gelmemiş vadeler kalkıyorsa `28 Kasım vadesi
+  /// silinir.` ("ödenmemiş" gecikmiş borç gibi okunur).
+  String? notice(DueChoice due) {
+    final dates = dropped(due);
+    if (dates.isEmpty) return null;
+    final todayIso = AppDateField.format(_today);
+    final overdue = dates.any((date) => date.compareTo(todayIso) < 0);
+    final prefix = overdue ? 'Ödenmemiş ' : '';
+    return dates.length == 1
+        ? '$prefix${DateText.dayMonth(dates.single)} vadesi silinir.'
+        : '$prefix${dates.length} vade silinir: '
+              '${dates.map(DateText.dayMonth).join(', ')}.';
+  }
 
   /// Bitiş yeni ritimde kalır mı: yeni ilk vadeden önceyse kalkar.
   String? keptEnd(DueChoice due) {

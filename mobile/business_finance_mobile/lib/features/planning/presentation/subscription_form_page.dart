@@ -617,8 +617,7 @@ class _SubscriptionFormPageState extends State<SubscriptionFormPage> {
             ),
           ],
           if (_rhythmChanged)
-            if (RecurringRhythmEdit.droppedNotice(_rhythm!.dropped(_editDue!))
-                case final notice?)
+            if (_rhythm!.notice(_editDue!) case final notice?)
               AppInlineNotice(
                 message: notice,
                 icon: Icons.event_busy_outlined,
@@ -626,7 +625,8 @@ class _SubscriptionFormPageState extends State<SubscriptionFormPage> {
               ),
           if (_editing &&
               !_rhythmChanged &&
-              widget.effectiveDates.isNotEmpty) ...[
+              // Tek açık vade varsa alan çizilmez; o vade kullanılır.
+              widget.effectiveDates.length > 1) ...[
             gap(AppSpacing.compact),
             AppPickField<String>(
               label: 'Değişiklik hangi vadeden geçerli',

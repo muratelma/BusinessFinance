@@ -5,7 +5,9 @@
 - `planning_feature_test.dart` (`düzenlemede ritim`): dokunulmamış ritim
   değişmiş sayılmaz; yeni ilk vade bugünden ve son ödemenin ertesinden önce
   olamaz; yeni ilk vadeden önceki ödenmemiş vadeler sayılır ve not yazılır;
-  gönderilen ritim alanları.
+  gönderilen ritim alanları; "Ödenmemiş" yalnız günü geçmiş vadede yazar.
+- `planning_feature_test.dart`: deneme sorusu hatırlatma gününden başlar,
+  başlığı bitişten önce `… bitiyor`, sonra `… günü bitti`.
 
 ### Kendi eklenen hizmetin işareti · 26 Kasım 2026
 

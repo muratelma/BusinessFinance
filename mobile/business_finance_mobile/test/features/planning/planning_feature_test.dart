@@ -15,11 +15,62 @@ import 'package:business_finance_mobile/features/planning/data/planning_models.d
 import 'package:business_finance_mobile/features/planning/data/planning_repository.dart';
 import 'package:business_finance_mobile/features/planning/presentation/planning_controller.dart';
 import 'package:business_finance_mobile/features/planning/presentation/planning_page.dart';
+import 'package:business_finance_mobile/features/planning/presentation/recurring_plan_detail_page.dart';
 import 'package:business_finance_mobile/features/planning/presentation/recurring_plans_page.dart';
 import 'package:business_finance_mobile/features/planning/presentation/recurring_repeat_sheets.dart';
 import 'package:business_finance_mobile/features/planning/presentation/recurring_rhythm_edit.dart';
 
 void main() {
+  test('deneme sorusu hatırlatma gününden başlar, bitince geçmiş yazar', () {
+    RecurringPlanView view(DateTime today) => RecurringPlanView.of(
+      const RecurringTransactionItem(
+        id: 't1',
+        sourceType: 'account',
+        accountId: 'account',
+        creditCardId: null,
+        categoryId: 'category',
+        amount: null,
+        currency: 'TRY',
+        kind: 'expense',
+        frequency: 'monthly',
+        startDate: '2026-11-18',
+        endDate: null,
+        occurrenceLimit: null,
+        generatedOccurrenceCount: 0,
+        nextOccurrenceDate: '2026-11-18',
+        monthEndBehavior: 'clamp-to-last-day',
+        description: 'Exxen',
+        isActive: true,
+        serviceKey: 'exxen',
+        trialEndsOn: '2026-11-18',
+        trialIntent: 'cancel',
+        trialReminderDays: 3,
+      ),
+      PlanningSnapshot(
+        recurringTransactions: const [],
+        occurrences: const [],
+        upcomingPayments: const [],
+        report: AdvancedReport.fromJson(_reportJson),
+        accounts: const [],
+        categories: const [],
+        creditCards: const [],
+      ),
+      today,
+    );
+
+    expect(view(DateTime(2026, 11, 14)).awaitsTrialAnswer, isFalse);
+    final reminded = view(DateTime(2026, 11, 15));
+    expect(reminded.awaitsTrialAnswer, isTrue);
+    expect(reminded.trialQuestionTitle, "Deneme 18 Kasım'da bitiyor");
+    expect(
+      view(DateTime(2026, 11, 17)).trialQuestionTitle,
+      'Deneme yarın bitiyor',
+    );
+    final ended = view(DateTime(2026, 11, 19));
+    expect(ended.trialEnded, isTrue);
+    expect(ended.trialQuestionTitle, 'Deneme 18 Kasım günü bitti');
+  });
+
   group('düzenlemede ritim', () {
     RecurringOccurrenceItem occurrence(String date, String status) =>
         RecurringOccurrenceItem(
@@ -76,9 +127,27 @@ void main() {
       final moved = DueChoice(day: 25, firstDue: DateTime(2026, 9, 25));
       expect(rhythm.changed('monthly', moved), isTrue);
       expect(rhythm.dropped(moved), ['2026-09-15']);
+      expect(rhythm.notice(moved), 'Ödenmemiş 15 Eylül vadesi silinir.');
+      // Gelmemiş vade kayıyorsa "ödenmemiş" denmez.
+      final later = DueChoice(day: 25, firstDue: DateTime(2026, 10, 25));
       expect(
-        RecurringRhythmEdit.droppedNotice(rhythm.dropped(moved)),
+        rhythm.notice(later),
+        'Ödenmemiş 2 vade silinir: 15 Eylül, 15 Ekim.',
+      );
+      final fresh = edit(const []);
+      expect(
+        fresh.notice(DueChoice(day: 20, firstDue: DateTime(2026, 9, 20))),
         'Ödenmemiş 15 Eylül vadesi silinir.',
+      );
+      final ahead = RecurringRhythmEdit(
+        plan: plan,
+        snapshot: snapshot(const []),
+        today: DateTime(2026, 9, 10),
+        openDates: const ['2026-09-15'],
+      );
+      expect(
+        ahead.notice(DueChoice(day: 20, firstDue: DateTime(2026, 9, 20))),
+        '15 Eylül vadesi silinir.',
       );
       expect(RecurringRhythmEdit.fields('monthly', moved, endDate: null), {
         'frequency': 'monthly',
