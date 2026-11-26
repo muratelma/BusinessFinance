@@ -15,6 +15,7 @@ import '../../../core/theme/app_finance_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_surfaces.dart';
 import '../../../core/widgets/app_adaptive_sheet.dart';
+import '../../../core/widgets/app_icon_capsule.dart';
 import '../../../core/widgets/app_confirm_dialog.dart';
 import '../../../core/widgets/app_date_field.dart';
 import '../../../core/widgets/app_detail_block.dart';
@@ -873,21 +874,28 @@ class _PaidSheet extends StatelessWidget {
   }
 
   Future<void> _confirmUndo(BuildContext context) async {
-    final message = payment.isBulk
-        ? 'Gider iptal edilir; kapattığı ${payment.closedItems.length} '
-              'kalem yeniden bekler.'
-        : payment.realizedItem != null
-        ? 'Gider iptal edilir; kalem yeniden bekleyene döner.'
-        : 'Gider iptal edilir ve toplamları artık etkilemez.';
     final confirmed = await AppConfirmDialog.show(
       context: context,
       destructive: true,
       subject: AppConfirmSubject(
         title: payment.title,
-        detail: '${DateText.dayMonth(payment.paidOn)} · ${payment.sourceName}',
-        amount: MoneyText.format(payment.amount, payment.currency),
+        detail:
+            '${MoneyText.format(payment.amount, payment.currency)} · '
+            '${DateText.dayMonth(payment.paidOn)} · ${payment.sourceName}',
+        mark: const AppIconCapsule(icon: Icons.receipt_long_outlined),
       ),
-      message: message,
+      title: 'Ödeme geri alınsın mı?',
+      lines: [
+        const AppConfirmLine.removed(
+          'Gider iptal edilir; toplamları artık etkilemez',
+        ),
+        if (payment.isBulk)
+          AppConfirmLine.restored(
+            'Kapattığı ${payment.closedItems.length} kalem yeniden bekler',
+          )
+        else if (payment.realizedItem != null)
+          const AppConfirmLine.restored('Kalem yeniden bekleyene döner'),
+      ],
       confirmLabel: 'Ödemeyi geri al',
     );
     if (!confirmed || !context.mounted) return;

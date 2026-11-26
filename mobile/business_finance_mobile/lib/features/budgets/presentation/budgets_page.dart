@@ -268,19 +268,25 @@ class _BudgetsPageState extends State<BudgetsPage> {
     BudgetsController controller,
     BudgetItem item,
   ) async {
+    final month = _monthText(controller.selectedMonth);
     final confirmed = await AppConfirmDialog.show(
       context: context,
-      title: 'Bütçeyi sil',
-      highlight:
-          '${item.categoryName} · ${_monthText(controller.selectedMonth)}',
+      subject: AppConfirmSubject(
+        title: '${item.categoryName} bütçesi',
+        detail: '$month · limit ${MoneyText.format(item.limit, item.currency)}',
+        mark: AppIconCapsule(
+          icon: AppFinanceIcons.forCategory(item.categoryName),
+        ),
+      ),
+      title: 'Bütçe silinsin mi?',
       // Silmenin ne yaptığını ve **ne yapmadığını** birlikte söylüyor: bütçe
       // bir sınırdır, harcama değil. Kullanıcının burada kaybetmekten korktuğu
       // şey kayıtlarıdır ve onlara dokunulmuyor.
-      message:
-          'Bu aylık limit kaldırılır. Harcamalarınız olduğu gibi kalır; '
-          'yalnız bu kategorinin sınırı silinir.',
-      confirmLabel: 'Sil',
-      icon: Icons.delete_outline,
+      lines: [
+        AppConfirmLine.removed('$month limiti kaldırılır'),
+        const AppConfirmLine.kept('Harcamalarınız olduğu gibi kalır'),
+      ],
+      confirmLabel: 'Bütçeyi sil',
       destructive: true,
     );
     if (!confirmed) return;

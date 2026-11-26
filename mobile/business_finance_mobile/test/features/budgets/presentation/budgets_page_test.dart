@@ -316,7 +316,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Bütçeyi sil'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Sil'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Bütçeyi sil'));
     await tester.pumpAndSettle();
 
     expect(repository.deletedIds, ['budget']);

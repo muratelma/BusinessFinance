@@ -423,7 +423,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('POS tahsilatı iptal edilsin mi?'), findsOneWidget);
     expect(repository.cancelledId, isNull);
-    await tester.tap(find.text('İptal et'));
+    await tester.tap(find.text('Tahsilatı iptal et'));
     await tester.pumpAndSettle();
     expect(repository.cancelledId, 'pos-settlement');
 

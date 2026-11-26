@@ -505,7 +505,7 @@ void main() {
 
       await tester.tap(find.text('Karta yansıt ›'));
       await tester.pumpAndSettle();
-      expect(find.text('Karta yansıtılsın mı?'), findsOneWidget);
+      expect(find.text('Taksit karta yansıtılsın mı?'), findsOneWidget);
       expect(repository.realizedPlanned, isEmpty);
 
       await tester.tap(find.widgetWithText(FilledButton, 'Karta yansıt'));
@@ -550,7 +550,7 @@ void main() {
       }
 
       await openAndSubmit();
-      expect(find.text('Önceki kalem bekliyor'), findsOneWidget);
+      expect(find.text('Önceki vade bekliyor'), findsOneWidget);
       await tester.tap(find.text('Yine de gerçekleştir'));
       await tester.pumpAndSettle();
 

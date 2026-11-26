@@ -122,7 +122,7 @@ void main() {
     );
     await tester.tap(find.text('Hareketi iptal et'));
     await tester.pumpAndSettle();
-    expect(find.text('Ödendiyse ödemesi de iptal edilir.'), findsOneWidget);
+    expect(find.text('Ödendiyse ödemesi de iptal edilir'), findsOneWidget);
     await tester.tap(find.text('Vazgeç'));
     await tester.pumpAndSettle();
 
@@ -138,7 +138,7 @@ void main() {
     await tester.tap(find.text('Hareketi iptal et'));
     await tester.pumpAndSettle();
     expect(
-      find.text('Tahsil edildiyse tahsilatı da iptal edilir.'),
+      find.text('Tahsil edildiyse tahsilatı da iptal edilir'),
       findsOneWidget,
     );
   });
@@ -174,7 +174,12 @@ void main() {
       paidNowAmount: '4000.0000',
       direction: ActivityDirection.receivable,
     );
-    for (final choice in ['Yalnız satışı', 'İkisini de iptal et']) {
+    // Tek panel iki seçenek sunar; vazgeçmek hiçbir şeyi iptal etmez.
+    for (final choice in [
+      'Yalnız satışı iptal et',
+      'İkisini de iptal et',
+      'Vazgeç',
+    ]) {
       await _pump(
         tester,
         sale,
@@ -183,9 +188,10 @@ void main() {
       );
       await tester.tap(find.text('Hareketi iptal et'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Hareketi iptal et').last);
-      await tester.pumpAndSettle();
-      expect(find.text('Peşin alınan da iptal edilsin mi?'), findsOneWidget);
+      expect(
+        find.text('Peşin alınan ₺4.000,00 da iptal edilsin mi?'),
+        findsOneWidget,
+      );
       await tester.tap(find.text(choice));
       await tester.pumpAndSettle();
     }

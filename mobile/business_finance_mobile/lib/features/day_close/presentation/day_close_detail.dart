@@ -257,18 +257,31 @@ class _DayCloseDaySheetState extends State<DayCloseDaySheet> {
   Future<void> _confirmRevert(BuildContext context, DayClose close) async {
     final count = close.recordCount;
     final navigator = Navigator.of(context);
+    final name = close.isAdditional ? 'Ek gün sonu' : 'Gün sonu';
     final confirmed = await AppConfirmDialog.show(
       context: context,
-      icon: Icons.undo,
-      title: close.isAdditional
-          ? 'Ek gün sonu geri alınsın mı?'
-          : 'Gün sonu geri alınsın mı?',
-      message: count == 0
-          ? 'Gün yeniden açılır.'
-          : 'Yazdığı $count kayıt birlikte iptal edilir. Saydığı kayıtlar '
-                'yerinde kalır.',
-      highlight: DateText.dayMonthYear(close.closedOn),
+      subject: AppConfirmSubject(
+        title: '$name · ${DateText.dayMonth(close.closedOn)}',
+        detail: [
+          if (close.zNumber != null) 'Z no ${close.zNumber}',
+          count == 0 ? 'kayıt yazmadı' : '$count kayıt yazdı',
+        ].join(' · '),
+        mark: const AppIconCapsule(icon: Icons.point_of_sale_outlined),
+      ),
+      title: '$name geri alınsın mı?',
+      lines: [
+        if (count > 0) ...[
+          AppConfirmLine.removed('Yazdığı $count kayıt iptal edilir'),
+          const AppConfirmLine.kept('Saydığı kayıtlar yerinde kalır'),
+        ],
+        // Ek geri alınınca ana gün sonu durur; gün kapalı kalır.
+        if (!close.isAdditional)
+          const AppConfirmLine.restored('Gün yeniden açılır')
+        else
+          const AppConfirmLine.kept('Ana gün sonu yerinde kalır'),
+      ],
       confirmLabel: 'Geri al',
+      destructive: count > 0,
     );
     if (!confirmed || !mounted) return;
     final reverted = await controller.revert(close.id);

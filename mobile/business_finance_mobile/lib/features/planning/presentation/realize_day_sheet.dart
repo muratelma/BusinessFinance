@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/formatters/date_text.dart';
+import '../../../core/widgets/app_icon_capsule.dart';
 import '../../../core/widgets/app_confirm_dialog.dart';
 
 /// Sıra atlamanın onayı. Bekleyen kalemi sunucu söyler
@@ -17,28 +18,34 @@ Future<bool> confirmSkippingEarlierItem(
   int? pendingCount,
 }) => AppConfirmDialog.show(
   context: context,
-  icon: Icons.low_priority,
-  title: 'Önceki kalem bekliyor',
-  highlight: '$title\nvade ${DateText.dayMonth(dueDate)}',
-  message:
-      '${_pendingSentence(pendingDate, pendingCount)}\n'
-      'Kayıt günü: ${DateText.dayMonthYear(paidOn)}.',
+  subject: AppConfirmSubject(
+    title: title,
+    detail: 'Vade ${DateText.dayMonth(dueDate)}',
+    mark: const AppIconCapsule(icon: Icons.event_repeat),
+  ),
+  title: 'Önceki vade bekliyor',
+  lines: [
+    AppConfirmLine.note(_pendingSentence(pendingDate, pendingCount)),
+    AppConfirmLine.note(
+      'Bu kayıt yalnız ${DateText.dayMonth(dueDate)} vadesini kapatır; '
+      '${(pendingCount ?? 1) > 1 ? 'öncekiler' : 'önceki'} beklemeye devam '
+      'eder.',
+    ),
+    AppConfirmLine.note('Kayıt günü: ${DateText.dayMonthYear(paidOn)}.'),
+  ],
   confirmLabel: 'Yine de gerçekleştir',
 );
 
-/// Hangi kalemin beklediğini söyler. Günü sunucu gönderir; göndermediyse
-/// (eski sunucu) kalem adı verilmeden sorulur.
+/// Hangi vadenin beklediğini söyler. Günü sunucu gönderir; göndermediyse
+/// (eski sunucu) gün verilmeden söylenir.
 String _pendingSentence(String? pendingDate, int? pendingCount) {
   if (pendingDate == null) {
-    return 'Bu plandan daha önceki bir kalem hâlâ bekliyor. Bu kayıt yalnız '
-        'seçtiğiniz kalemi kapatır; önceki kalem beklemeye devam eder.';
+    return 'Bu planın daha önceki bir vadesi hâlâ bekliyor.';
   }
   final day = DateText.dayMonth(pendingDate);
   if ((pendingCount ?? 1) > 1) {
-    return 'Bu planın daha önceki $pendingCount kalemi hâlâ bekliyor; ilki '
-        '$day vadeli. Bu kayıt yalnız seçtiğiniz kalemi kapatır; öncekiler '
-        'beklemeye devam eder.';
+    return 'Bu planın daha önceki $pendingCount vadesi hâlâ bekliyor; ilki '
+        '$day.';
   }
-  return 'Bu planın $day vadeli kalemi hâlâ bekliyor. Bu kayıt yalnız '
-      'seçtiğiniz kalemi kapatır; o beklemeye devam eder.';
+  return 'Bu planın $day vadesi hâlâ bekliyor.';
 }

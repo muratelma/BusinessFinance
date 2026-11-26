@@ -2457,6 +2457,25 @@ kareleri `tasarim-onizleme/tekrarlayanlar-uygulama-2026-11-24/`.
   ücretli dönem başlar.`). Tür kovalarına bağlı değildir.
 - **Henüz yok:** deneme bilgisini sonradan düzenleme.
 
+## Onaylar alttan açılan panelde · 27 Kasım 2026
+
+Geri alınması zor her eylemin onayı (silme, iptal, geri alma, çıkış, oturum
+kapatma, taksiti karta yansıtma, sıra atlama) alttan açılan paneldir: üstte
+kayıt logosu ya da simgesiyle, altında soru, sonuç satırları (ne kalkar, ne
+kalır, ne geri döner; kural ve bilgi gri not) ve ne olacağını söyleyen düğme
+(`Aboneliği sil`, `Yatışı geri al`), en altta `Vazgeç`. Vazgeçmek, paneli
+aşağı çekmek ya da dışına dokunmak hiçbir istek göndermez.
+
+- **Peşin alınan da iptal edilsin mi** (satışı iptal): tek panelde iki
+  seçenek, `İkisini de iptal et` (kayıt yanlış girildiyse) ve `Yalnız satışı
+  iptal et` (iş olmadıysa); `Vazgeç` artık "yalnız satış" demek değildir,
+  hiçbir şeyi iptal etmez.
+- **Kişiyi sil**: kaydı, bakiyesi ya da hareketi olan kişide panel silmeyi
+  değil `Pasife al`ı sunar ve nedenini söyler; kaydı olan pasif kişinin
+  menüsünde `Kişiyi sil` yoktur. Hiç kaydı olmayan kişi silinir.
+- **Aboneliği iptal ettim**: vadesi gelmiş açık ödeme varsa ödenebilir kaldığı
+  yazılır.
+
 ## Özetin ay şeridi ve yıldız · 26 Kasım 2026
 
 Tekrarlayanlar'ın ve Abonelikler'in üst kartı ay şerididir: tek satırda
@@ -2465,8 +2484,10 @@ sunucudan) ve altında ayın çizgisi. Ayın vadeleri günlerinde nokta (kırmı
 geciken, yeşil gelir, koyu sıradaki), geçen günler koyu çizgi, bugün mavi;
 sonda ayın gerçek son günü yazar. Yıldızlı planlar logosu (abonelik) ya da
 kategori simgesiyle görünür; hiç yıldız yoksa ücreti en yüksek altı plan.
-Yakın günde işaret sağa kayar ve eğik sapla gününe bağlanır, sığmazsa nokta
-kalır (412 dp'de altı, 360 dp'de çoğunlukla beş). Günlük planlar şeride
+Yakın günlerin işaretleri bir küme olur, küme günlerinin ortasına oturur ve
+her işaret eğik sapla gününe bağlanır; kenara dayanan küme içeri kayar (27
+Kasım 2026: ayın sonundaki 29 ve 30 sessizce nokta kalıyordu). Şeritte en çok
+altı işaret olduğundan hiçbiri düşmez. Günlük planlar şeride
 girmez. Yıldız plan ya da abonelik ayrıntısının başlığında, kalem simgesinin
 (`Düzenle`) solundadır; ikisi aynı boyda simgedir (27 Kasım 2026, pano 51 D).
 İki şeridin yıldızı ayrıdır: planda yıldıza dokunmak Tekrarlayanlar şeridini

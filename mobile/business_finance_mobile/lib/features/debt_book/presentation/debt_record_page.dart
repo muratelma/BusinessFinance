@@ -6,6 +6,7 @@ import '../../../core/formatters/money_text.dart';
 import '../../../core/presentation/financial_data_changes.dart';
 import '../../../core/presentation/scope_controller.dart';
 import '../../../core/theme/app_spacing.dart';
+import '../../../core/widgets/app_icon_capsule.dart';
 import '../../../core/widgets/app_confirm_dialog.dart';
 import '../../../core/widgets/app_date_field.dart';
 import '../../../core/widgets/app_filter_sheet.dart';
@@ -104,12 +105,28 @@ class _DebtRecordPageState extends State<DebtRecordPage> {
       context: context,
       subject: AppConfirmSubject(
         title: closing.isDiscount ? 'İndirim' : (closing.sourceName ?? 'Ödeme'),
-        detail: DateText.dayMonthYear(closing.date),
-        amount: MoneyText.format(closing.amount, 'TRY'),
+        detail:
+            '${MoneyText.format(closing.amount, 'TRY')} · '
+            '${DateText.dayMonthYear(closing.date)}',
+        mark: AppIconCapsule(
+          icon: closing.isDiscount
+              ? Icons.sell_outlined
+              : Icons.payments_outlined,
+        ),
       ),
-      message: installments
-          ? 'Kapattığı taksitler yeniden açılır.'
-          : 'Kalan tutar yeniden açılır.',
+      title: closing.isDiscount
+          ? 'İndirim geri alınsın mı?'
+          : 'Ödeme geri alınsın mı?',
+      lines: [
+        AppConfirmLine.removed(
+          closing.isDiscount ? 'İndirim iptal edilir' : 'Ödeme iptal edilir',
+        ),
+        AppConfirmLine.restored(
+          installments
+              ? 'Kapattığı taksitler yeniden açılır'
+              : 'Kalan tutar yeniden artar',
+        ),
+      ],
       confirmLabel: '$payment geri al',
       destructive: true,
     );
@@ -141,16 +158,26 @@ class _DebtRecordPageState extends State<DebtRecordPage> {
           ),
         );
       case _RecordAction.cancel:
+        final person = record.counterpartyName;
         final confirmed = await AppConfirmDialog.show(
           context: context,
           subject: AppConfirmSubject(
             title: record.title,
-            detail: record.counterpartyName,
-            amount: MoneyText.format(record.remaining, 'TRY'),
+            detail: [
+              ?person,
+              'kalan ${MoneyText.format(record.remaining, 'TRY')}',
+            ].join(' · '),
+            mark: person == null
+                ? const AppIconCapsule(icon: Icons.receipt_long_outlined)
+                : PersonInitials(name: person),
           ),
-          message:
-              'Kayıt ödemeleri ve indirimleriyle birlikte iptal edilir; '
-              'yazdığı para hareketleri geri alınır.',
+          title: 'Kayıt iptal edilsin mi?',
+          lines: const [
+            AppConfirmLine.removed(
+              'Kayıt, ödemeleri ve indirimleriyle birlikte iptal edilir',
+            ),
+            AppConfirmLine.restored('Ödemelerin para hareketleri geri alınır'),
+          ],
           confirmLabel: 'Kaydı iptal et',
           destructive: true,
         );

@@ -1341,10 +1341,7 @@ void main() {
 
       await tester.tap(find.text('Gün sonunu geri al'));
       await tester.pumpAndSettle();
-      expect(
-        find.textContaining('Yazdığı 2 kayıt birlikte iptal edilir'),
-        findsOneWidget,
-      );
+      expect(find.text('Yazdığı 2 kayıt iptal edilir'), findsOneWidget);
       await tester.tap(find.text('Vazgeç'));
       await tester.pumpAndSettle();
       expect(repository.reverted, isEmpty);

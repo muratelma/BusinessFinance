@@ -844,51 +844,90 @@ class _Actions extends StatelessWidget {
   }
 
   Future<void> _confirm(BuildContext context) async {
+    final subject = AppConfirmSubject(
+      title: activity.title.isEmpty ? activity.kindLabel : activity.title,
+      detail: [
+        effectLabel,
+        MoneyText.format(activity.amount, activity.currency),
+        DateText.dayMonth(activity.activityDate),
+        ?activity.sourceName,
+      ].join(' · '),
+      mark: AppIconCapsule(
+        icon: activityIcon(activity),
+        tone: switch (activity.effect) {
+          ActivityEffect.income => AppStatusTone.income,
+          ActivityEffect.expense => AppStatusTone.expense,
+          ActivityEffect.neutral => AppStatusTone.neutral,
+        },
+      ),
+    );
+    // Satışla alınan peşin tutar (`paidNow`) ayrı bir tahsilattır: iş
+    // olmadıysa para kişinin hesabında kalır; kayıt yanlış girildiyse ikisi
+    // birlikte iptal edilir (17 Kasım kararı). Soru tek panelde iki seçenek
+    // olarak sorulur; vazgeçmek hiçbir şeyi iptal etmez.
+    final paidNow = activity.paidNowAmount;
+    if (paidNow != null && activity.kind == ActivityKind.counterpartyCharge) {
+      final sale = activity.direction != ActivityDirection.payable;
+      final paid = MoneyText.format(paidNow, activity.currency);
+      final withPaidNow = await AppConfirmDialog.choose<bool>(
+        context: context,
+        subject: subject,
+        title: sale
+            ? 'Peşin alınan $paid da iptal edilsin mi?'
+            : 'Peşin ödenen $paid da iptal edilsin mi?',
+        choices: [
+          const AppConfirmChoice(
+            value: true,
+            label: 'İkisini de iptal et',
+            detail: 'Kayıt yanlış girildiyse.',
+            icon: Icons.layers_clear_outlined,
+          ),
+          AppConfirmChoice(
+            value: false,
+            label: sale ? 'Yalnız satışı iptal et' : 'Yalnız alımı iptal et',
+            detail: sale
+                ? 'İş olmadıysa. Peşin alınan kişinin hesabında kalır; ona '
+                      'borçlu görünürsünüz.'
+                : 'İş olmadıysa. Peşin ödenen kişinin hesabında kalır; size '
+                      'borçlu görünür.',
+            icon: Icons.remove_circle_outline,
+          ),
+        ],
+      );
+      if (withPaidNow == null || !context.mounted) return;
+      await onCancel!(withPaidNow: withPaidNow);
+      return;
+    }
     final confirmed = await AppConfirmDialog.show(
       context: context,
-      icon: Icons.block,
       destructive: true,
+      subject: subject,
       title: 'Hareket iptal edilsin mi?',
-      highlight:
-          '$effectLabel · ${MoneyText.format(activity.amount, activity.currency)}',
       // Yükümlülük bir bütün olarak iptal edilir: ödendiyse ödemesi de
       // birlikte iptal olur. Satır ödenip ödenmediğini bilmez; cümle iki
-      // hâli de söyler (`Yükümlülükler` ekranındaki onayla aynı bilgi).
-      message: switch (activity.kind) {
+      // hâli de söyler.
+      lines: switch (activity.kind) {
         ActivityKind.obligation when activity.effect == ActivityEffect.income =>
-          'Tahsil edildiyse tahsilatı da iptal edilir.',
-        ActivityKind.obligation => 'Ödendiyse ödemesi de iptal edilir.',
-        _ =>
-          'Kayıt silinmez; iptal edildi olarak işaretlenir ve toplamları '
-              'artık etkilemez.',
+          const [
+            AppConfirmLine.removed('Alacak kaydı iptal edilir'),
+            AppConfirmLine.removed(
+              'Tahsil edildiyse tahsilatı da iptal edilir',
+            ),
+          ],
+        ActivityKind.obligation => const [
+          AppConfirmLine.removed('Borç kaydı iptal edilir'),
+          AppConfirmLine.removed('Ödendiyse ödemesi de iptal edilir'),
+        ],
+        _ => const [
+          AppConfirmLine.removed('Toplamları ve bakiyeleri artık etkilemez'),
+          AppConfirmLine.kept(
+            "Kayıt silinmez; İşlemler'de iptal edildi olarak görünür",
+          ),
+        ],
       },
       confirmLabel: 'Hareketi iptal et',
     );
     if (!confirmed || !context.mounted) return;
-    // Satışla alınan peşin tutar (`paidNow`) ayrı bir tahsilattır: iş
-    // olmadıysa para kişinin hesabında kalır; kayıt yanlış girildiyse ikisi
-    // birlikte iptal edilir. Varsayılan bırakmaktır (17 Kasım kararı).
-    final paidNow = activity.paidNowAmount;
-    var withPaidNow = false;
-    if (paidNow != null && activity.kind == ActivityKind.counterpartyCharge) {
-      final sale = activity.direction != ActivityDirection.payable;
-      withPaidNow = await AppConfirmDialog.show(
-        context: context,
-        title: sale
-            ? 'Peşin alınan da iptal edilsin mi?'
-            : 'Peşin ödenen de iptal edilsin mi?',
-        highlight: MoneyText.format(paidNow, activity.currency),
-        message: sale
-            ? 'İş olmadıysa peşin alınan para kişinin hesabında kalır; ona '
-                  'borçlu görünürsünüz. Kayıt yanlış girildiyse ikisini '
-                  'birlikte iptal edin.'
-            : 'İş olmadıysa peşin ödenen para kişinin hesabında kalır; size '
-                  'borçlu görünür. Kayıt yanlış girildiyse ikisini birlikte '
-                  'iptal edin.',
-        confirmLabel: 'İkisini de iptal et',
-        cancelLabel: sale ? 'Yalnız satışı' : 'Yalnız alımı',
-      );
-    }
-    await onCancel!(withPaidNow: withPaidNow);
+    await onCancel!(withPaidNow: false);
   }
 }

@@ -10,6 +10,7 @@ import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_surfaces.dart';
 import '../../../core/widgets/app_card.dart';
+import '../../../core/widgets/app_icon_capsule.dart';
 import '../../../core/widgets/app_confirm_dialog.dart';
 import '../../../core/widgets/app_date_leaf.dart';
 import '../../../core/widgets/app_detail_block.dart';
@@ -296,13 +297,19 @@ class _TaxPlanDetailPageState extends State<TaxPlanDetailPage> {
       destructive: true,
       subject: AppConfirmSubject(
         title: plan.name,
-        detail: TaxSchedule.planRhythm(plan),
-        amount: plan.amount == null
-            ? null
-            : MoneyText.format(plan.amount!, plan.currency),
+        detail: [
+          if (plan.amount != null)
+            MoneyText.format(plan.amount!, plan.currency),
+          TaxSchedule.planRhythm(plan),
+        ].join(' · '),
+        mark: const AppIconCapsule(icon: Icons.account_balance_outlined),
       ),
-      message: 'Tanım ve bekleyen kalemleri silinir; ödemeler etkilenmez.',
-      confirmLabel: 'Sil',
+      title: 'Vergi silinsin mi?',
+      lines: const [
+        AppConfirmLine.removed('Vergi ve bekleyen kalemleri silinir'),
+        AppConfirmLine.kept("Yapılmış ödemeler İşlemler'de kalır"),
+      ],
+      confirmLabel: 'Vergiyi sil',
     );
     if (!confirmed || !mounted) return;
     final deleted = await controller.deletePlan(plan.id);

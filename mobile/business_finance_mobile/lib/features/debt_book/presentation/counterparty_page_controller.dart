@@ -44,6 +44,18 @@ class CounterpartyPageController extends LoadableViewModel {
   String? get errorMessage => error?.message;
   bool get isStale => page != null && error != null && !unauthorized;
   bool get hasMore => movements.length < _totalCount;
+
+  /// Kişinin geçmişi var mı: kaydı, bakiyesi ya da (süzgeçsiz okumada)
+  /// hareketi. Hareketi olan kişi silinmez, pasife alınır. Süzgeç dar ve
+  /// hiçbir şey görünmüyorsa bilinmez (`null`); sunucu yine reddeder.
+  bool? get hasHistory {
+    final data = page;
+    if (data == null) return null;
+    if (_totalCount > 0 || data.records.isNotEmpty) return true;
+    if (data.owesYou || data.youOwe) return true;
+    return filter.isEmpty ? false : null;
+  }
+
   DateTime get today => _now();
 
   String get todayIso {

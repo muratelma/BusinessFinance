@@ -1,5 +1,19 @@
 # Test Kapsam Haritası
 
+### Onay paneli · 27 Kasım 2026
+
+- `app_confirm_dialog_test.dart`: kayıt, soru, dört tür sonuç satırı ve
+  adlı eylem çizilir; onay `true`, `Vazgeç` ve dışarı dokunmak `false`;
+  kaydı olmayan karar; `choose` seçilenin değerini, vazgeçmek `null` döner.
+- `activity_detail_sheet_test.dart`: peşinli satışın iptali tek panelde iki
+  seçenek; `Vazgeç` hiçbir şeyi iptal etmez.
+- `debt_book_test.dart`: hareketi olan kişi `hasHistory` (silinmez, pasife
+  alınır).
+- `planning_feature_test.dart` (`ay şeridi`): ayın sonundaki yakın günlerin
+  işaretleri çakışmadan ve şeridin içinde dizilir, hiçbiri düşmez.
+- Diğer ekran testleri yeni soru ve düğme adlarına göre güncellendi (bütçe,
+  POS tahsilatı ve yatış, gün sonu, plan silme, taksit, sıra atlama).
+
 ### Ay şeridi ve yıldız · 26 Kasım 2026
 
 - `RecurringEndpointTests.Star_AllowsSixPlansAndRefusesTheSeventhUntilOneIsRemoved`:

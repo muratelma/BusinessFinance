@@ -919,17 +919,36 @@ class _PosDepositDetailSheetState extends State<PosDepositDetailSheet> {
   }
 
   Future<void> _confirmRevert(BuildContext context, PosDeposit deposit) async {
+    final count = deposit.settlements.length;
     final confirmed = await AppConfirmDialog.show(
       context: context,
-      icon: Icons.undo,
+      subject: AppConfirmSubject(
+        title:
+            'Yatış · ${MoneyText.format(deposit.depositedAmount, deposit.currency)}',
+        detail:
+            '${DateText.dayMonth(deposit.depositDate)} · ${deposit.accountName}',
+        mark: const AppIconCapsule(
+          icon: Icons.move_to_inbox_outlined,
+          tone: AppStatusTone.income,
+        ),
+      ),
       title: 'Yatış geri alınsın mı?',
-      message: deposit.hasDeduction
-          ? 'Tutar hesaptan geri çekilir, tahsilatlar yeniden yolda görünür '
-                've kesinti gideri iptal edilir.'
-          : 'Tutar hesaptan geri çekilir ve tahsilatlar yeniden yolda '
-                'görünür. Satış ve komisyon olduğu gibi kalır.',
-      highlight: MoneyText.format(deposit.depositedAmount, deposit.currency),
-      confirmLabel: 'Geri al',
+      lines: [
+        AppConfirmLine.removed('Tutar ${deposit.accountName} hesabından çıkar'),
+        AppConfirmLine.restored(
+          count == 1
+              ? 'Tahsilat yeniden yolda görünür'
+              : '$count tahsilat yeniden yolda görünür',
+        ),
+        if (deposit.hasDeduction)
+          AppConfirmLine.removed(
+            '${MoneyText.format(deposit.deductionAmount, deposit.currency)} '
+            'kesinti gideri iptal olur',
+          )
+        else
+          const AppConfirmLine.kept('Satış ve komisyon olduğu gibi kalır'),
+      ],
+      confirmLabel: 'Yatışı geri al',
     );
     if (!confirmed || !context.mounted) return;
     final reverted = await controller.revert();

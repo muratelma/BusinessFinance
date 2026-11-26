@@ -1,282 +1,353 @@
 import 'package:flutter/material.dart';
 
+import '../theme/app_finance_colors.dart';
 import '../theme/app_radius.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_surfaces.dart';
-import '../theme/app_typography.dart';
+import 'app_adaptive_sheet.dart';
+import 'app_pay_parts.dart';
 
-/// Geri alınması zor bir eylemden önceki açık onay.
+/// Geri alınması zor bir eylemden önceki açık onay: alttan açılan panel
+/// (kullanıcı kararı, 27 Kasım 2026; panolar
+/// `tasarim-onizleme/tekrarlayanlar-test-2026-11-25/53`, `54`).
 ///
-/// Onay reddedilirse hiçbir istek gitmez. Metinler çağıranın işine göre
-/// verilir; "Emin misiniz?" gibi neyin olacağını söylemeyen bir kalıp
-/// kullanılmaz.
+/// Panel dört kademedir:
+/// 1. **Kayıt** ([AppConfirmSubject]): kararın konusu, ödeme panelindeki
+///    başlıkla aynı (logo ya da simge, ad, altında soluk ayrıntı). Kaydı
+///    olmayan kararda çizilmez.
+/// 2. **Soru**: neyin olacağını soran tek cümle (`Abonelik silinsin mi?`).
+/// 3. **Sonuç satırları** ([AppConfirmLine]): açıklama paragraf değildir;
+///    ne kalkar (kırmızı), ne kalır (yeşil), ne geri döner (gri) ve kural ya
+///    da bilgi (gri not) ayrı satırlardadır. Önceki ortalanmış paragrafta en
+///    önemli bilgi cümlenin içinde kayboluyordu.
+/// 4. **Eylem**: tam genişlik düğme, adı ne olacağını söyler
+///    (`Aboneliği sil`, "Evet" değil); altında `Vazgeç`. Yıkıcı karar kırmızı,
+///    ilerleten karar koyudur.
 ///
-/// **Neden düz metinden fazlası.** Önceki hâli başlık + paragraf + iki
-/// butondan ibaretti ve ekranda bir metin belgesi gibi duruyordu: en önemli
-/// bilgi — ne kadar para, hangi yönde — paragrafın ortasında bir cümlenin
-/// içinde kayboluyordu. Şimdi üç kademe var: **ikon** ne tür bir karar
-/// olduğunu (yıkıcı mı, ilerleten mi) tek bakışta söyler, **vurgu satırı**
-/// kararın konusunu taşır, paragraf ise sonucu anlatır.
-///
-/// Tasarım sistemindeki diyalogda ayrı bir başlık yoktur: büyük satır kararın
-/// konusudur (`Motorlu taşıtlar · ₺2.180,00`) ve eylemin adı onay butonunda
-/// yazar. [title] verilmezse diyalog tam olarak öyle çizilir. Başlık veren
-/// çağrılarda başlık büyük satırdır, vurgu kendi zemininde altında kalır.
-///
-/// **Kayıt kartı** ([AppConfirmSubject]): karar tek bir kayıt hakkındaysa
-/// kayıt kendi kartında, sola yaslı durur — ad, tarih ve kaynak, tutar ayrı
-/// satırlarda. Ad ile tutar tek satıra sıkıştırılmadığı için uzun adlar
-/// ortalanmış büyük satırı ikiye bölmez. Kartla açılan pencerede ikon ve
-/// büyük satır çizilmez; neyin olacağını mesaj ve onay butonu söyler.
-class AppConfirmSubject {
-  const AppConfirmSubject({required this.title, this.detail, this.amount});
-
-  /// Kaydın adı (`Motorlu taşıtlar`).
-  final String title;
-
-  /// Tarih ve kaynak gibi tek satırlık ayrıntı (`31 Temmuz · Bonus`).
-  final String? detail;
-
-  /// Gösterime hazır tutar (`₺2.180,00`).
-  final String? amount;
-}
-
+/// Panel başparmağın altında açılır; geniş ekranda aynı içerik kutudur
+/// ([AppAdaptiveSheet]). Onay reddedilirse hiçbir istek gitmez; paneli
+/// aşağı çekmek ya da dışına dokunmak vazgeçmektir.
 abstract final class AppConfirmDialog {
   static Future<bool> show({
     required BuildContext context,
-    required String message,
+    required String title,
     required String confirmLabel,
-    String? title,
-    String cancelLabel = 'Vazgeç',
-    IconData? icon,
-    bool destructive = false,
-    String? highlight,
     AppConfirmSubject? subject,
+    List<AppConfirmLine> lines = const [],
+    String cancelLabel = 'Vazgeç',
+    bool destructive = false,
   }) async {
-    assert(
-      title != null || highlight != null || subject != null,
-      'Diyalog neyin onaylandığını söylemeli: başlık, vurgu ya da kayıt.',
-    );
-    final confirmed = await showDialog<bool>(
+    final confirmed = await AppAdaptiveSheet.show<bool>(
       context: context,
-      builder: (dialogContext) => _ConfirmDialog(
+      builder: (context) => _ConfirmPanel(
         title: title,
-        message: message,
-        confirmLabel: confirmLabel,
-        cancelLabel: cancelLabel,
-        icon: icon,
-        destructive: destructive,
-        highlight: highlight,
         subject: subject,
+        lines: lines,
+        actions: [
+          _Action(
+            label: confirmLabel,
+            destructive: destructive,
+            onPressed: () => Navigator.of(context).pop(true),
+          ),
+        ],
+        cancelLabel: cancelLabel,
       ),
     );
-    // Barrier'a dokunup kapatmak da vazgeçmektir; null asla onay sayılmaz.
     return confirmed ?? false;
   }
+
+  /// İki (ya da daha çok) yolu olan soru: her seçenek ne olacağını kendi
+  /// satırında söyler (`İkisini de iptal et` · `Kayıt yanlış girildiyse.`).
+  /// Vazgeçmek `null` döner.
+  static Future<T?> choose<T>({
+    required BuildContext context,
+    required String title,
+    required List<AppConfirmChoice<T>> choices,
+    AppConfirmSubject? subject,
+    List<AppConfirmLine> lines = const [],
+    String cancelLabel = 'Vazgeç',
+  }) => AppAdaptiveSheet.show<T>(
+    context: context,
+    builder: (context) => _ConfirmPanel(
+      title: title,
+      subject: subject,
+      lines: lines,
+      choices: [
+        for (final choice in choices)
+          _ChoiceRow(
+            choice: choice,
+            onPressed: () => Navigator.of(context).pop(choice.value),
+          ),
+      ],
+      cancelLabel: cancelLabel,
+    ),
+  );
 }
 
-class _ConfirmDialog extends StatelessWidget {
-  const _ConfirmDialog({
-    required this.message,
-    required this.confirmLabel,
-    required this.cancelLabel,
-    required this.destructive,
-    this.title,
-    this.icon,
-    this.highlight,
-    this.subject,
+/// Kararın konusu olan kayıt. [detail] tek satırlık soluk ayrıntıdır
+/// (`Gider · ₺485,00 · 24 Kasım · Kasa`); tutar adla aynı satıra yazılmaz,
+/// uzun ad satırı kırmasın.
+class AppConfirmSubject {
+  const AppConfirmSubject({required this.title, this.detail, this.mark});
+
+  final String title;
+  final String? detail;
+
+  /// Logo, kategori simgesi ya da kişinin baş harfleri (40 dp).
+  final Widget? mark;
+}
+
+enum AppConfirmLineKind { removed, kept, restored, note }
+
+/// Bir sonuç satırı.
+class AppConfirmLine {
+  const AppConfirmLine.removed(this.text) : kind = AppConfirmLineKind.removed;
+
+  const AppConfirmLine.kept(this.text) : kind = AppConfirmLineKind.kept;
+
+  /// Geri dönen ya da yeniden açılan (`Tahsilatlar yeniden yolda görünür`).
+  const AppConfirmLine.restored(this.text) : kind = AppConfirmLineKind.restored;
+
+  /// Sonuç değil, kural ya da bilgi.
+  const AppConfirmLine.note(this.text) : kind = AppConfirmLineKind.note;
+
+  final AppConfirmLineKind kind;
+  final String text;
+}
+
+/// [AppConfirmDialog.choose] seçeneği.
+class AppConfirmChoice<T> {
+  const AppConfirmChoice({
+    required this.value,
+    required this.label,
+    required this.icon,
+    this.detail,
+    this.destructive = true,
   });
 
-  final AppConfirmSubject? subject;
-  final String? title;
-  final String message;
-  final String confirmLabel;
-  final String cancelLabel;
+  final T value;
+  final String label;
+
+  /// Seçeneğin ne zaman doğru olduğu ya da sonucu.
+  final String? detail;
+  final IconData icon;
   final bool destructive;
-  final IconData? icon;
-  final String? highlight;
+}
+
+class _ConfirmPanel extends StatelessWidget {
+  const _ConfirmPanel({
+    required this.title,
+    required this.subject,
+    required this.lines,
+    required this.cancelLabel,
+    this.actions = const [],
+    this.choices = const [],
+  });
+
+  final String title;
+  final AppConfirmSubject? subject;
+  final List<AppConfirmLine> lines;
+  final List<Widget> actions;
+  final List<Widget> choices;
+  final String cancelLabel;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final surfaces = AppSurfaces.of(context);
-    final headline = title ?? highlight;
-    final boxed = title == null ? null : highlight;
     final record = subject;
-
-    return Dialog(
-      insetPadding: const EdgeInsets.all(AppSpacing.large),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 360),
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(AppSpacing.large),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (record != null)
-                _SubjectCard(record)
-              else ...[
-                // İkon en üstte ve ortada: kararın türü, okumaya başlamadan
-                // önce görünür. Yıkıcı kararın rengi hata rolünden gelir;
-                // ilerleten karar akromatik kalır.
-                Container(
-                  width: 48,
-                  height: 48,
-                  decoration: BoxDecoration(
-                    color: destructive
-                        ? colors.errorContainer
-                        : surfaces.cardMuted,
-                    borderRadius: BorderRadius.circular(AppRadius.field),
-                  ),
-                  child: Icon(
-                    icon ??
-                        (destructive
-                            ? Icons.warning_amber_rounded
-                            : Icons.check),
-                    color: destructive
-                        ? colors.onErrorContainer
-                        : colors.onSurface,
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.medium),
-                Semantics(
-                  header: true,
-                  namesRoute: true,
-                  child: Text(
-                    headline!,
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.titleLarge?.copyWith(
-                      fontSize: AppTextSizes.metric,
-                      height: 1.3,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: -0.2,
-                    ),
-                  ),
-                ),
-                if (boxed != null) ...[
-                  const SizedBox(height: AppSpacing.medium),
-                  // Kararın konusu kendi zemininde: tutar ve ad, sonucu
-                  // anlatan cümlenin içinde kaybolmaz.
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.medium,
-                      vertical: AppSpacing.compact,
-                    ),
-                    decoration: BoxDecoration(
-                      color: surfaces.cardMuted,
-                      borderRadius: BorderRadius.circular(AppRadius.field),
-                    ),
-                    child: Text(
-                      boxed,
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.titleSmall,
-                    ),
-                  ),
-                ],
-              ],
-              const SizedBox(height: AppSpacing.medium),
-              SizedBox(
-                width: double.infinity,
-                child: Text(
-                  message,
-                  textAlign: record == null
-                      ? TextAlign.center
-                      : TextAlign.start,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: surfaces.inkMuted,
-                  ),
-                ),
+    return SafeArea(
+      top: false,
+      child: SingleChildScrollView(
+        // Altta ek pay yok: `Vazgeç` 48 dp'lik düğmedir ve kendi payını
+        // taşır, altında sistem çubuğunun güvenli alanı vardır (kullanıcı,
+        // 27 Kasım 2026: 16 dp daha eklenince boşluk fazla görünüyordu).
+        padding: EdgeInsets.fromLTRB(
+          AppSheetInsets.edge,
+          AppSheetInsets.top(context),
+          AppSheetInsets.edge,
+          0,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (record != null) ...[
+              AppPayHeader(
+                title: record.title,
+                mark: record.mark,
+                status: TextSpan(text: record.detail ?? ''),
               ),
-              const SizedBox(height: AppSpacing.medium),
-              // Butonlar tam genişlikte ve alt alta: yıkıcı bir kararda yan
-              // yana iki küçük hedef, yanlış olanına dokunmayı kolaylaştırıyor.
-              // Onay üstte çünkü asıl sorulan o; vazgeçmek her zaman geri
-              // dönüştür.
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton(
-                  style: destructive
-                      ? FilledButton.styleFrom(
-                          backgroundColor: colors.error,
-                          foregroundColor: colors.onError,
-                        )
-                      : null,
-                  onPressed: () => Navigator.of(context).pop(true),
-                  child: Text(confirmLabel),
-                ),
-              ),
-              const SizedBox(height: AppSpacing.small),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton.tonal(
-                  onPressed: () => Navigator.of(context).pop(false),
-                  child: Text(cancelLabel),
-                ),
-              ),
+              const SizedBox(height: AppSpacing.large),
             ],
-          ),
+            Semantics(
+              header: true,
+              namesRoute: true,
+              child: Text(
+                title,
+                style: theme.textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            if (lines.isNotEmpty) ...[
+              const SizedBox(height: AppSpacing.small),
+              for (final line in lines) _LineRow(line),
+            ],
+            ...choices,
+            SizedBox(
+              height: choices.isEmpty ? AppSpacing.large : AppSpacing.small,
+            ),
+            ...actions,
+            const SizedBox(height: AppSpacing.xSmall),
+            SizedBox(
+              height: AppSizes.button,
+              child: TextButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: Text(cancelLabel),
+              ),
+            ),
+          ],
         ),
       ),
     );
   }
 }
 
-/// Kararın konusu olan kayıt: ad, ayrıntı ve tutar; sola yaslı, kendi
-/// zemininde.
-class _SubjectCard extends StatelessWidget {
-  const _SubjectCard(this.subject);
+class _LineRow extends StatelessWidget {
+  const _LineRow(this.line);
 
-  final AppConfirmSubject subject;
+  final AppConfirmLine line;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final surfaces = AppSurfaces.of(context);
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(AppSpacing.medium),
-      decoration: BoxDecoration(
-        color: surfaces.cardMuted,
-        borderRadius: BorderRadius.circular(AppRadius.field),
+    final colors = AppFinanceColors.of(context);
+    final (icon, color) = switch (line.kind) {
+      AppConfirmLineKind.removed => (
+        Icons.remove_circle_outline,
+        colors.expense,
       ),
-      child: Column(
+      AppConfirmLineKind.kept => (Icons.check_circle_outline, colors.income),
+      AppConfirmLineKind.restored => (Icons.replay, surfaces.inkMuted),
+      AppConfirmLineKind.note => (Icons.info_outline, surfaces.inkMuted),
+    };
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.xSmall),
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
         children: [
-          Semantics(
-            header: true,
-            namesRoute: true,
+          // Simge yalnız tekrar eder: anlamı cümle taşır.
+          ExcludeSemantics(
+            child: Icon(icon, size: AppSpacing.step20, color: color),
+          ),
+          const SizedBox(width: AppSpacing.compact),
+          Expanded(
             child: Text(
-              subject.title,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.titleSmall,
+              line.text,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: line.kind == AppConfirmLineKind.note
+                    ? surfaces.inkMuted
+                    : surfaces.ink,
+              ),
             ),
           ),
-          if (subject.detail case final detail?) ...[
-            const SizedBox(height: AppSpacing.xxSmall),
-            Text(
-              detail,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: surfaces.inkMuted,
-              ),
-            ),
-          ],
-          if (subject.amount case final amount?) ...[
-            const SizedBox(height: AppSpacing.small),
-            Text(
-              amount,
-              style: theme.textTheme.titleLarge?.copyWith(
-                fontSize: AppTextSizes.metric,
-                height: 1.3,
-                fontWeight: FontWeight.w700,
-                letterSpacing: -0.2,
-              ),
-            ),
-          ],
         ],
+      ),
+    );
+  }
+}
+
+class _Action extends StatelessWidget {
+  const _Action({
+    required this.label,
+    required this.destructive,
+    required this.onPressed,
+  });
+
+  final String label;
+  final bool destructive;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return SizedBox(
+      height: AppSizes.button,
+      child: FilledButton(
+        style: destructive
+            ? FilledButton.styleFrom(
+                backgroundColor: colors.error,
+                foregroundColor: colors.onError,
+              )
+            : null,
+        onPressed: onPressed,
+        child: Text(label),
+      ),
+    );
+  }
+}
+
+/// Seçenek satırı: seçim menüsünün dili; simge, ad ve altında ne zaman
+/// doğru olduğu.
+class _ChoiceRow<T> extends StatelessWidget {
+  const _ChoiceRow({required this.choice, required this.onPressed});
+
+  final AppConfirmChoice<T> choice;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final surfaces = AppSurfaces.of(context);
+    final tone = choice.destructive
+        ? theme.colorScheme.error
+        : theme.colorScheme.onSurface;
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.small),
+      child: Material(
+        color: surfaces.card,
+        shape: RoundedRectangleBorder(
+          side: BorderSide(color: surfaces.border),
+          borderRadius: BorderRadius.circular(AppRadius.field),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onPressed,
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.compact),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(choice.icon, color: tone),
+                const SizedBox(width: AppSpacing.compact),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        choice.label,
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          color: tone,
+                        ),
+                      ),
+                      if (choice.detail case final detail?) ...[
+                        const SizedBox(height: AppSpacing.xxSmall),
+                        Text(
+                          detail,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: surfaces.inkMuted,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                Icon(Icons.chevron_right, color: surfaces.inkMuted),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

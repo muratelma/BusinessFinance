@@ -5,6 +5,7 @@ uygulanmış veya tamamlanmış gibi gösterilmez.
 
 ## Aktif konum
 
+- **27 Kasım 2026 · Onay paneli.** Uygulama genelindeki onay kutusu alttan açılan panel oldu (kayıt logosu/simgesi, soru, sonuç satırları, adlı eylem; panolar 53–54); 22 çağrı taşındı, peşin sorusu iki seçenekli tek panel, kaydı olan kişiye silme yerine `Pasife al`. Ayrıca ay şeridinde ayın sonundaki işaretler artık düşmüyor ve yıldıza değişim hareketi eklendi. Uygulama testleri 1332 geçti.
 - **26 Kasım 2026 (gece) · Özetin ay şeridi ve yıldız.** Tekrarlayanlar ve Abonelikler'in üst kartı ay şeridi; planlar iki şeritte ayrı yıldızlanır (şerit başına en çok 6; 27 Kasım kararı: başlıkta yıldız + kalem, abonelikte iki satırlı menü), yıldızlılar şeritte logo/simgeyle. Sunucu: `IsStarredInRecurring`/`IsStarredInSubscriptions`, `PATCH .../{id}/star` `{ strip, isStarred }`, migration `AddRecurringStars`, yedek v16. Ayrıca düzenlemede ritim ve deneme sorusunun hatırlatma gününden sorulması (önceki commitler). Kontroller commit notunda.
 
 - **26 Kasım 2026 · Hizmet seçimi ve deneme hatırlatması (dal `borc-alacak-cari`).** Hizmet kutuları büyüdü (60 dp), listede olmayan hizmet en altta kesik çizgili alan (aramada sonuç yoksa aynı alan), kendi eklenen hizmet baş harfiyle, hatırlatma panelinde gerçek günler. Uygulama analizi temiz, testler geçti; sunucu değişmedi. Kalan kuyruk `stages/06.3-planlananlar/README.md` 26 Kasım bölümü ve `research/DEVIR-2026-11-27.md` §3 (iptal onayından başlayarak).

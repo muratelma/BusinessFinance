@@ -226,8 +226,8 @@ Panel başlığı `titleLarge` 22/700'dür.
 **Köşe yarıçapı ve düğme boyu sayıyla yazılmaz** (10 Kasım 2026): `AppRadius`
 (`card` 20, `field` 16, `inner` 12, `small` 8, `sheet` 28, `chip`) ve
 `AppSizes` (`button` 48, `menuButton` 40, `rowButton` 36; Özet'teki bütçe halkası `ring` 52 ve çizgisi `ringStroke` 5). Tek haneli yarıçap
-grafik işaretidir ve ada bağlanmaz. Onay kutusu (`AppConfirmDialog`) panel
-değildir ve 24 dp'lik kutu payını korur.
+grafik işaretidir ve ada bağlanmaz. Onay (`AppConfirmDialog`) 27 Kasım
+2026'dan beri alttan açılan paneldir ve panel kenarlarını kullanır.
 
 **Bilgi notu ve işlem satırı tek boydur** (10 Kasım 2026): `AppInlineNotice`
 ve `ActivityTile` 13 Ekim tesliminin sıkı boyunda çizilir, `compact`
@@ -533,39 +533,34 @@ görünüyor, göz sütunu takip edemiyordu — oysa ikisi aynı bilginin iki h�
   yalnız gereken satırda. Durumun kaybolduğu satır, kullanıcıya neden buton
   olmadığını söylemez.
 
-### Onay penceresi
+### Onay paneli (27 Kasım 2026)
 
-`AppConfirmDialog` üç kademe taşır; düz metin değildir.
+`AppConfirmDialog` alttan açılan paneldir (geniş ekranda aynı içerik kutudur,
+`AppAdaptiveSheet`). Kullanıcı eski ortalanmış kutuyu modern bulmadı; panolar
+`tasarim-onizleme/tekrarlayanlar-test-2026-11-25/53` (seçenekler, A seçildi) ve
+`54` (logosuz kayıtlar ve açıklamalı onaylar).
 
 | Kademe | Ne söyler |
 |---|---|
-| **İkon** (48 dp kapsül, ortada) | Kararın türü: yıkıcı mı, ilerleten mi |
-| **Vurgu satırı** (`highlight`) | Kararın konusu: hangi kayıt, ne kadar |
-| **Paragraf** (`message`) | Sonuç: deftere ne olacak |
+| **Kayıt** (`AppConfirmSubject`: `mark`, `title`, `detail`) | Kararın konusu; ödeme panelinin başlığı (`AppPayHeader`): logo, kategori simgesi, kişinin baş harfleri ya da konunun simgesi; tutar ayrıntı satırında, adın yanında değil |
+| **Soru** (`title`, 22/700 sola yaslı) | Neyin olacağı: `Abonelik silinsin mi?` |
+| **Sonuç satırları** (`AppConfirmLine`) | `removed` kırmızı eksi (kalkan), `kept` yeşil tik (kalan), `restored` gri ok (geri dönen, yeniden açılan), `note` gri ⓘ (kural ya da bilgi, soluk yazı) |
+| **Eylem** | Tam genişlik dolgulu düğme, adı ne olacağını söyler (`Aboneliği sil`); altında `Vazgeç` yazı düğmesi |
 
-Önceki hâli başlık + paragraf + iki butondu ve ekranda bir metin belgesi gibi
-duruyordu: en önemli bilgi — ne kadar para, hangi yönde — paragrafın
-ortasındaki bir cümlenin içinde kayboluyordu.
-
-Yerleşim tasarım sistemindeki diyalogdur: en çok 360 dp genişlik, 24 dp iç
-boşluk, kademeler arası 16 dp; onay dolgulu, `Vazgeç` tonlu dolgulu ve ikisi
-alt alta tam genişlikte. **Ayrı bir başlık yoktur**: `title` verilmezse büyük
-satır (22/700) vurgunun kendisidir (`Motorlu taşıtlar · ₺2.180,00`) ve eylemin
-adı yalnız onay butonunda yazar. `title` veren eski çağrılarda büyük satır başlıktır, vurgu
-kendi zemininde altında kalır.
-
-Karar tek bir kayıt hakkındaysa **kayıt kartı** (`AppConfirmSubject`)
-kullanılır: ad (16/600), tarih ve kaynak, tutar (22/700) ayrı satırlarda ve
-sola yaslı; ikon ve büyük satır çizilmez, mesaj da sola yaslanır. Ad ile tutar
-aynı satıra sıkışmadığı için uzun adlar satırı bölmez. Vergi ödemesini geri
-alma ve vergi tanımını silme bu kartla açılır.
-
-- **`destructive: true` yalnız gerçekten yıkıcı kararda.** Onay butonunu her
-  pencerede kırmızıya boyamak, akromatik markanın bıraktığı az sayıdaki anlamlı
-  rengi tüketir. Silme ve iptal yıkıcı; gerçekleştirme ve çıkış değil.
-- **Butonlar tam genişlikte ve alt alta.** Yıkıcı bir kararda yan yana iki
-  küçük hedef, yanlış olanına dokunmayı kolaylaştırıyordu. Onay üstte, çünkü
-  asıl sorulan o; vazgeçmek her zaman geri dönüştür.
+- **Açıklama paragraf olmaz.** Eski kutuda sonuç ortalanmış bir paragrafın
+  içinde kayboluyordu; şimdi her sonuç ayrı satırdır. Sonuç olmayan cümle
+  (`Hareketi olan kişi silinemez…`) not satırıdır.
+- **İki yolu olan soru** `AppConfirmDialog.choose`: her seçenek seçim
+  menüsünün satırı gibi çerçeveli bir satırdır, altında ne zaman doğru
+  olduğu yazar (`İkisini de iptal et` · `Kayıt yanlış girildiyse.`); vazgeçmek
+  `null` döner, hiçbir şey yapılmaz.
+- **`destructive: true` yalnız gerçekten yıkıcı kararda** (kırmızı düğme).
+  Silme ve iptal yıkıcı; gerçekleştirme, çıkış, pasife alma ve kayıt
+  yazmayan gün sonunun geri alınması değil (koyu düğme).
+- Panelin altına ek pay konmaz: `Vazgeç` 48 dp'lik düğmedir, altında
+  sistem çubuğunun güvenli alanı vardır.
+- Kaydı olan kişi silinmez: `Kişiyi sil` paneli nedenini söyleyip doğrudan
+  `Pasife al`ı sunar; kaydı olan pasif kişide `Kişiyi sil` yoktur.
 - "Emin misiniz?" gibi neyin olacağını söylemeyen bir kalıp kullanılmaz.
 
 ### Panel hangi katmanda açılır
@@ -1286,8 +1281,8 @@ anlamlar uygulanmadı, satırda vergi adı ve tarih yaprağı durur.
   birincisinin kapanış animasyonu ve klavye indikten sonra açılır.
 - **`AppDateField.iconLeading`**: takvim simgesi değerin solunda (tasarımdaki
   panel alanları); varsayılan sağdadır, diğer formlar öyle çizilmiştir.
-- **`AppConfirmSubject`**: karar tek bir kayıt hakkındaysa kayıt kartı (yukarıda
-  "Onay penceresi").
+- **`AppConfirmSubject`**: karar tek bir kayıt hakkındaysa onay panelinin
+  başlığı (yukarıda "Onay paneli").
 - Ödenenler ana sayfada son 5 ödemeyi, `Tümü` hepsini ay başlıkları altında
   gösterir; başlık toplam yazmaz.
 
@@ -2398,6 +2393,8 @@ Kullanıcının emülatör incelemesinden (kararlar `stages/06.3-planlananlar/RE
   başlığında kalem simgesiyle (`Düzenle`, simge düğmesi) yan yana yıldız;
   ikisi aynı boyda. Abonelikte `AppAnimatedMenu` (260 dp, sayfa kenarına
   hizalı): soluk `Özet şeridinde göster` başlığı ve iki 48 dp satır.
+  Yıldız değişince 300 ms içinde %125'e büyüyüp döner; "animasyonları
+  kapat" açıksa hareket yoktur.
 - Pano: `tasarim-onizleme/tekrarlayanlar-test-2026-11-25/48`, `49`, `50`,
   `51` (yıldızın yeri), `52` (şeritten seçim; reddedildi).
 

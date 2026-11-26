@@ -73,6 +73,35 @@ void main() {
   });
 
   group('ay şeridi', () {
+    // Ayın sonundaki yakın günler: kenara dayanan küme sola kayar, hiçbir
+    // işaret sessizce düşmez (27 Kasım 2026: 29 ve 30 nokta kalıyordu).
+    test('işaretler çakışmadan ve şeridin içinde dizilir', () {
+      const width = 348.0;
+      const size = RecurringMonthStrip.markSize;
+      double want(int day) => (day - 1) / 29 * width - size / 2;
+      for (final days in [
+        [27, 29, 30],
+        [1, 2, 3],
+        [15, 19, 20, 27, 29, 30],
+        [28, 28, 29, 29, 30, 30],
+      ]) {
+        final lefts = RecurringMonthStrip.layoutMarks([
+          for (final day in days) want(day),
+        ], width);
+        expect(lefts, everyElement(isNotNull), reason: '$days');
+        for (var i = 0; i < lefts.length; i++) {
+          expect(lefts[i]!, greaterThanOrEqualTo(0));
+          expect(lefts[i]! + size, lessThanOrEqualTo(width + 0.001));
+          if (i > 0) {
+            expect(lefts[i]! - lefts[i - 1]!, greaterThanOrEqualTo(size));
+          }
+        }
+      }
+      // Tek başına duran işaret kendi gününün üstünde kalır.
+      final alone = RecurringMonthStrip.layoutMarks([want(15)], width);
+      expect(alone.single, want(15));
+    });
+
     RecurringTransactionItem plan(
       String id, {
       String amount = '100.0000',
@@ -542,7 +571,7 @@ void main() {
 
     await tester.tap(find.text('Planı sil'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilledButton, 'Sil'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Planı sil'));
     await tester.pumpAndSettle();
 
     expect(repository.deletedPlans, ['p1']);

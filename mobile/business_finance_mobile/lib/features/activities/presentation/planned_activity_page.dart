@@ -398,14 +398,20 @@ class _PlannedActivityPageViewState extends State<PlannedActivityPageView> {
 
     final confirmed = await AppConfirmDialog.show(
       context: context,
-      icon: Icons.playlist_add_check,
-      title: 'Karta yansıtılsın mı?',
-      highlight:
-          '${activity.displayTitle}\n'
-          '${MoneyText.format(activity.amount!, activity.currency)}',
-      message:
-          '${source == null ? 'Bu taksit' : '$source kartındaki bu taksit'} '
-          'kart harcaması olarak yazılacak.',
+      subject: AppConfirmSubject(
+        title: activity.displayTitle,
+        detail: [
+          MoneyText.format(activity.amount!, activity.currency),
+          DateText.dayMonth(activity.dueDate),
+          ?source,
+        ].join(' · '),
+        mark: const AppIconCapsule(icon: Icons.credit_card),
+      ),
+      title: 'Taksit karta yansıtılsın mı?',
+      lines: const [
+        AppConfirmLine.note('Kart harcaması olarak kendi gününe yazılır.'),
+        AppConfirmLine.note('Kart borcuna ve o günün giderine girer.'),
+      ],
       confirmLabel: 'Karta yansıt',
     );
     if (!confirmed || !mounted) return;

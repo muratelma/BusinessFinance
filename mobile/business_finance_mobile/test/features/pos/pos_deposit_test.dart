@@ -492,11 +492,11 @@ void main() {
         expect(find.text('Yatış geri alınsın mı?'), findsOneWidget);
         expect(repository.revertedId, isNull, reason: 'onaysız geri alınmaz');
         expect(
-          find.textContaining('kesinti gideri iptal edilir'),
+          find.textContaining('kesinti gideri iptal olur'),
           findsOneWidget,
         );
 
-        await tester.tap(find.text('Geri al'));
+        await tester.tap(find.widgetWithText(FilledButton, 'Yatışı geri al'));
         await tester.pumpAndSettle();
 
         expect(repository.revertedId, 'deposit-1');
@@ -677,7 +677,7 @@ void main() {
 
       await tester.tap(find.text('Yatışı geri al'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Geri al'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Yatışı geri al'));
       await tester.pumpAndSettle();
 
       expect(find.textContaining('bu sırada değişti'), findsOneWidget);

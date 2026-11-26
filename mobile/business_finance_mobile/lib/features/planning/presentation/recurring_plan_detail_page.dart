@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/formatters/date_text.dart';
+import '../../../core/formatters/money_text.dart';
 import '../../../core/presentation/financial_data_changes.dart';
 import '../../../core/presentation/scope_controller.dart';
 import '../../../core/theme/app_breakpoints.dart';
@@ -478,15 +479,29 @@ class RecurringPlanDetailPage extends StatelessWidget {
     final next = view.nextFutureDue;
     final confirmed = await AppConfirmDialog.show(
       context: context,
-      icon: Icons.event_busy_outlined,
-      highlight: view.title,
+      subject: _subject(view),
       title: trial ? 'Deneme iptal edildi mi?' : 'Abonelik iptal edildi mi?',
-      message: trial
-          ? 'Deneme bitince ödeme beklenmez; abonelik bitenlere geçer.'
-          : next == null
-          ? 'Bundan sonra ödeme beklenmez. Geçmiş ödemeler İşlemler\'de kalır.'
-          : '${DateText.dayMonth(next)} ödemesi ve sonrası beklenmez. '
-                'Geçmiş ödemeler İşlemler\'de kalır.',
+      lines: trial
+          ? const [
+              AppConfirmLine.removed('Deneme bitince ödeme beklenmez'),
+              AppConfirmLine.note('Abonelik bitenler arasına geçer.'),
+            ]
+          : [
+              AppConfirmLine.removed(
+                next == null
+                    ? 'Bundan sonra ödeme beklenmez'
+                    : '${DateText.dayMonth(next)} ödemesi ve sonrası '
+                          'beklenmez',
+              ),
+              if (view.dueOpenCount > 0)
+                AppConfirmLine.kept(
+                  view.dueOpenCount == 1
+                      ? 'Vadesi gelmiş 1 ödeme açık kalır; ödeyebilirsiniz'
+                      : 'Vadesi gelmiş ${view.dueOpenCount} ödeme açık kalır; '
+                            'ödeyebilirsiniz',
+                ),
+              const AppConfirmLine.kept("Geçmiş ödemeler İşlemler'de kalır"),
+            ],
       confirmLabel: 'İptal ettim',
     );
     if (!confirmed || !context.mounted) return;
@@ -498,20 +513,46 @@ class RecurringPlanDetailPage extends StatelessWidget {
   Future<void> _delete(BuildContext context, RecurringPlanView view) async {
     final count = view.history.length;
     final subscription = view.plan.isSubscription;
+    final open = view.allOpen.length;
     final confirmed = await AppConfirmDialog.show(
       context: context,
-      icon: Icons.delete_outline,
       destructive: true,
-      highlight: view.title,
+      subject: _subject(view),
       title: subscription ? 'Abonelik silinsin mi?' : 'Plan silinsin mi?',
-      message: count == 0
-          ? 'Bekleyen vadeleri de kalkar.'
-          : 'Bekleyen vadeleri kalkar. Geçmiş $count ödeme İşlemler\'de kalır.',
-      confirmLabel: 'Sil',
+      lines: [
+        AppConfirmLine.removed(
+          subscription
+              ? 'Abonelik listelerden kalkar'
+              : 'Plan listelerden kalkar',
+        ),
+        if (open > 0) AppConfirmLine.removed('Bekleyen $open vade silinir'),
+        if (count > 0)
+          AppConfirmLine.kept("Geçmiş $count ödeme İşlemler'de kalır"),
+      ],
+      confirmLabel: subscription ? 'Aboneliği sil' : 'Planı sil',
     );
     if (!confirmed || !context.mounted) return;
     final deleted = await controller.deleteRecurring(view.plan.id);
     if (deleted && context.mounted) Navigator.of(context).maybePop();
+  }
+
+  /// Onay panelinin başlığı: kimlik kartındaki logo ya da simge, ad ve
+  /// `Abonelik · ₺59,99 · Her ayın 10'u`.
+  AppConfirmSubject _subject(RecurringPlanView view) {
+    final amount = view.plan.amount;
+    return AppConfirmSubject(
+      title: view.title,
+      detail: [
+        view.kindLabel,
+        if (amount != null) MoneyText.format(amount, view.plan.currency),
+        if (view.rhythmLine.isNotEmpty) view.rhythmLine,
+      ].join(' · '),
+      mark: RecurringMark(
+        plan: view.plan,
+        categoryName: view.categoryName,
+        size: AppSizes.menuButton,
+      ),
+    );
   }
 }
 
@@ -765,6 +806,13 @@ class RecurringPlanView {
   }
 
   String get dueTitle => plan.isTrial ? 'Sıradaki' : 'Açık vadeler';
+
+  /// Vadesi gelmiş (bugün ya da önce) açık vadeler: abonelik iptal edilse
+  /// de ödenebilir kalırlar; yalnız bugünden sonrakiler silinir.
+  int get dueOpenCount {
+    final todayIso = _iso(today);
+    return allOpen.where((due) => due.date.compareTo(todayIso) <= 0).length;
+  }
 
   /// Bugünden sonraki ilk açık vade (iptal onayının cümlesi).
   String? get nextFutureDue {
@@ -1044,7 +1092,11 @@ class _HistoryPage extends StatelessWidget {
 /// iki şerit ayrı seçildiği için dokununca iki satırlı menü açılır (pano 51
 /// A'nın menüsü, D'nin yeri). Yıldız, kayıt bir şeritte bile yıldızlıysa
 /// doludur.
-class RecurringStarAction extends StatelessWidget {
+///
+/// Yıldız değişince bir an büyüyüp yerine döner (kullanıcı kararı, 27 Kasım
+/// 2026): göz dokunulan yerdeyken "oldu" bilgisini orada alır; bildirim altta
+/// kalır ve ek bilgiyi söyler. "Animasyonları kapat" açıksa hareket yoktur.
+class RecurringStarAction extends StatefulWidget {
   const RecurringStarAction({
     required this.plan,
     required this.enabled,
@@ -1059,16 +1111,69 @@ class RecurringStarAction extends StatelessWidget {
   static const double _menuWidth = 260;
 
   @override
+  State<RecurringStarAction> createState() => _RecurringStarActionState();
+}
+
+class _RecurringStarActionState extends State<RecurringStarAction>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _pulse = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 300),
+  );
+  late final Animation<double> _scale = TweenSequence<double>([
+    TweenSequenceItem(
+      tween: Tween(
+        begin: 1.0,
+        end: 1.25,
+      ).chain(CurveTween(curve: Curves.easeOut)),
+      weight: 40,
+    ),
+    TweenSequenceItem(
+      tween: Tween(
+        begin: 1.25,
+        end: 1.0,
+      ).chain(CurveTween(curve: Curves.easeIn)),
+      weight: 60,
+    ),
+  ]).animate(_pulse);
+
+  static bool _starredOf(RecurringTransactionItem plan) =>
+      plan.isStarredInRecurring ||
+      (plan.isSubscription && plan.isStarredInSubscriptions);
+
+  @override
+  void didUpdateWidget(RecurringStarAction old) {
+    super.didUpdateWidget(old);
+    final changed =
+        old.plan.isStarredInRecurring != widget.plan.isStarredInRecurring ||
+        old.plan.isStarredInSubscriptions !=
+            widget.plan.isStarredInSubscriptions;
+    if (changed && !MediaQuery.of(context).disableAnimations) {
+      _pulse.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _pulse.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final starred =
-        plan.isStarredInRecurring ||
-        (plan.isSubscription && plan.isStarredInSubscriptions);
+    final plan = widget.plan;
+    final enabled = widget.enabled;
+    final onToggle = widget.onToggle;
+    final starred = _starredOf(plan);
     Widget button(VoidCallback onPressed, {String? tooltip}) => IconButton(
       tooltip: tooltip,
       onPressed: enabled ? onPressed : null,
-      icon: Icon(
-        starred ? Icons.star_rounded : Icons.star_outline_rounded,
-        color: starred ? AppFinanceColors.of(context).neutral : null,
+      icon: ScaleTransition(
+        scale: _scale,
+        child: Icon(
+          starred ? Icons.star_rounded : Icons.star_outline_rounded,
+          color: starred ? AppFinanceColors.of(context).neutral : null,
+        ),
       ),
     );
     if (!plan.isSubscription) {
@@ -1081,8 +1186,9 @@ class RecurringStarAction extends StatelessWidget {
     }
     final width = MediaQuery.sizeOf(context).width;
     return AppAnimatedMenu(
-      menuWidth: _menuWidth,
-      menuScreenLeft: width - _menuWidth - AppSpacing.medium,
+      menuWidth: RecurringStarAction._menuWidth,
+      menuScreenLeft:
+          width - RecurringStarAction._menuWidth - AppSpacing.medium,
       expectedHeight: 140,
       builder: (context, open, toggle) =>
           button(toggle, tooltip: 'Özet şeridinde göster'),

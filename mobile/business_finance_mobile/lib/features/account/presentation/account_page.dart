@@ -228,11 +228,17 @@ class _AccountPageState extends State<AccountPage> {
   Future<void> _confirmRevokeOthers(int count) async {
     final confirmed = await AppConfirmDialog.show(
       context: context,
-      icon: Icons.no_accounts_outlined,
+      subject: AppConfirmSubject(
+        title: 'Diğer oturumlar',
+        detail: '$count cihaz · bu cihaz hariç',
+        mark: const AppIconCapsule(icon: Icons.devices_outlined),
+      ),
       title: 'Diğer oturumlar kapatılsın mı?',
-      message:
-          '$count cihazdaki oturum kapanır; o cihazlarda yeniden giriş '
-          'gerekir. Bu cihazdaki oturumunuz açık kalır.',
+      lines: [
+        AppConfirmLine.removed('$count cihazdaki oturum kapanır'),
+        const AppConfirmLine.kept('Bu cihazdaki oturumunuz açık kalır'),
+        const AppConfirmLine.note('O cihazlarda yeniden giriş gerekir.'),
+      ],
       confirmLabel: 'Hepsini kapat',
       destructive: true,
     );
@@ -251,13 +257,24 @@ class _AccountPageState extends State<AccountPage> {
   }
 
   Future<void> _confirmLogout() async {
+    final account = controller.account;
     final shouldLogout = await AppConfirmDialog.show(
       context: context,
-      icon: Icons.logout,
+      subject: account == null
+          ? null
+          : AppConfirmSubject(
+              title: account.username ?? account.email,
+              detail: account.email,
+              mark: AppAvatar(
+                initials: accountInitials(account.email),
+                size: 40,
+              ),
+            ),
       title: 'Çıkış yapılsın mı?',
-      message:
-          'Bu cihazdaki oturum bilgileri güvenli biçimde silinir; kayıtlarınız '
-          'sunucuda kalır.',
+      lines: const [
+        AppConfirmLine.removed('Bu cihazdaki oturum bilgileri silinir'),
+        AppConfirmLine.kept('Kayıtlarınız sunucuda kalır'),
+      ],
       confirmLabel: 'Çıkış yap',
     );
     if (shouldLogout && mounted) {

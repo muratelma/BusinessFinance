@@ -158,6 +158,8 @@ void main() {
         await page.load();
         expect(page.page?.name, _person.name);
         expect(page.movements, hasLength(2));
+        // Hareketi olan kişi silinmez; menü pasife almayı sunar.
+        expect(page.hasHistory, isTrue);
         expect(page.movements.first.kind, ActivityKind.counterpartyLoan);
         expect(page.hasMore, isTrue);
         await page.loadMore();

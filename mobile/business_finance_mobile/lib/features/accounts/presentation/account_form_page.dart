@@ -6,6 +6,8 @@ import '../../../core/network/api_exception.dart';
 import '../../../core/presentation/financial_data_changes.dart';
 import '../../../core/presentation/scope_controller.dart';
 import '../../../core/theme/app_spacing.dart';
+import '../../../core/theme/app_finance_icons.dart';
+import '../../../core/widgets/app_icon_capsule.dart';
 import '../../../core/widgets/app_confirm_dialog.dart';
 import '../../../core/widgets/app_account_field.dart';
 import '../../../core/widgets/app_pick_field.dart';
@@ -131,12 +133,22 @@ class _AccountFormPageState extends State<AccountFormPage> {
 
     final confirmed = await AppConfirmDialog.show(
       context: context,
-      icon: Icons.delete_outline,
       destructive: true,
+      subject: AppConfirmSubject(
+        title: account.name,
+        detail: account.type == 'bank' ? 'Banka' : 'Nakit',
+        mark: AppIconCapsule(
+          icon: AppFinanceIcons.forAccountType(account.type),
+        ),
+      ),
       title: 'Hesap kalıcı olarak silinsin mi?',
-      message:
-          'Yalnız finansal geçmişte hiç kullanılmamış hesaplar silinebilir. '
-          'Bu işlem geri alınamaz.',
+      lines: const [
+        AppConfirmLine.removed('Hesap silinir; bu işlem geri alınamaz'),
+        AppConfirmLine.note(
+          'Yalnız hiç kullanılmamış hesap silinebilir. Kullanılmış hesabı '
+          'pasife alabilirsiniz.',
+        ),
+      ],
       confirmLabel: 'Kalıcı olarak sil',
     );
     if (!confirmed || !mounted) return;

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/formatters/money_text.dart';
 import '../../../core/presentation/financial_data_changes.dart';
 import '../../../core/presentation/scope_controller.dart';
 import '../../../core/widgets/app_adaptive_sheet.dart';
@@ -20,6 +21,7 @@ import '../data/debt_book_repository.dart';
 import 'counterparty_manage_sheets.dart';
 import 'counterparty_page_controller.dart';
 import 'counterparty_page_view.dart';
+import 'debt_book_parts.dart';
 import 'debt_discount_sheet.dart';
 import 'debt_entry_sheet.dart';
 import 'debt_settle_sheet.dart';
@@ -179,29 +181,29 @@ class _CounterpartyPageState extends State<CounterpartyPage> {
           ),
         );
       case _PersonAction.deactivate:
-        final confirmed = await AppConfirmDialog.show(
-          context: context,
-          title: 'Kişi pasife alınsın mı?',
-          message:
-              'Geçmiş ve bakiye kalır. Yeni satış, alım ve borç yazılmaz; '
-              'tahsilat ve ödeme yazılabilir.',
-          confirmLabel: 'Pasife al',
-        );
-        if (!confirmed) return;
-        final error = await _controller.setActive(false);
-        if (error != null && mounted) _say(error);
+        await _confirmDeactivate(page);
       case _PersonAction.activate:
         final error = await _controller.setActive(true);
         if (error != null && mounted) _say(error);
       case _PersonAction.delete:
+        // Hareketi olan kişi silinmez: panel doğrudan pasife almayı sunar
+        // (kullanıcı kararı, 27 Kasım 2026). Önceden herkese "hareketi olan
+        // silinemez" deniyor ve sunucunun reddi bekleniyordu.
+        if (_controller.hasHistory ?? false) {
+          await _confirmDeactivate(page, cannotDelete: true);
+          return;
+        }
         final confirmed = await AppConfirmDialog.show(
           context: context,
+          subject: _subject(page),
           title: 'Kişi silinsin mi?',
-          message:
-              'Hareketi olan kişi silinemez; onun yerine pasife '
-              'alabilirsiniz.',
-          confirmLabel: 'Sil',
-          icon: Icons.delete_outline,
+          lines: const [
+            AppConfirmLine.removed('Kişi listeden silinir'),
+            AppConfirmLine.note(
+              'Hiç kaydı olmadığı için geçmişte bir şey değişmez.',
+            ),
+          ],
+          confirmLabel: 'Kişiyi sil',
           destructive: true,
         );
         if (!confirmed) return;
@@ -215,6 +217,44 @@ class _CounterpartyPageState extends State<CounterpartyPage> {
     }
   }
 
+  AppConfirmSubject _subject(CounterpartyPageData page) => AppConfirmSubject(
+    title: page.name,
+    // Bakiye kararın en çok işe yarayan bilgisidir; yoksa kişinin türü.
+    detail: [
+      if (page.owesYou) 'Alacağınız ${MoneyText.format(page.owedToYou, 'TRY')}',
+      if (page.youOwe) 'Borcunuz ${MoneyText.format(page.owedByYou, 'TRY')}',
+      if (!page.owesYou && !page.youOwe) page.scope?.label ?? 'Bakiye yok',
+    ].join(' · '),
+    mark: PersonInitials(name: page.name),
+  );
+
+  /// Pasife alma. Silinmek istenen kişinin hareketi varsa aynı panel nedenini
+  /// söyleyerek açılır.
+  Future<void> _confirmDeactivate(
+    CounterpartyPageData page, {
+    bool cannotDelete = false,
+  }) async {
+    final confirmed = await AppConfirmDialog.show(
+      context: context,
+      subject: _subject(page),
+      title: 'Kişi pasife alınsın mı?',
+      lines: [
+        if (cannotDelete)
+          const AppConfirmLine.note(
+            'Kaydı olan kişi silinmez; pasife alınır ve listede pasifler '
+            'arasında durur.',
+          ),
+        const AppConfirmLine.kept('Geçmiş ve bakiye kalır'),
+        const AppConfirmLine.removed('Yeni satış, alım ve borç yazılmaz'),
+        const AppConfirmLine.kept('Tahsilat ve ödeme yazılabilir'),
+      ],
+      confirmLabel: 'Pasife al',
+    );
+    if (!confirmed) return;
+    final error = await _controller.setActive(false);
+    if (error != null && mounted) _say(error);
+  }
+
   Widget _moreMenu(CounterpartyPageData page) {
     final actions = [
       (_PersonAction.edit, 'Düzenle'),
@@ -223,7 +263,9 @@ class _CounterpartyPageState extends State<CounterpartyPage> {
         (_PersonAction.deactivate, 'Pasife al')
       else
         (_PersonAction.activate, 'Yeniden etkinleştir'),
-      (_PersonAction.delete, 'Kişiyi sil'),
+      // Kaydı olan pasif kişi silinemez ve zaten pasiftir: seçenek yok.
+      if (page.isActive || !(_controller.hasHistory ?? false))
+        (_PersonAction.delete, 'Kişiyi sil'),
     ];
     return PopupMenuButton<_PersonAction>(
       tooltip: 'Diğer seçenekler',

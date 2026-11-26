@@ -116,9 +116,9 @@ class RecurringStripEntry {
   final Widget? mark;
 }
 
-/// Ayın şeridi. İşaretler gününün üstünde durur; öncekine çarpan işaret
-/// sağa kayar ve eğik sapla gününe bağlanır, bir işaret boyundan fazla
-/// kayması gerekirse nokta olarak kalır. Kartın boyu her ay aynıdır.
+/// Ayın şeridi. İşaretler gününün üstünde durur; çakışan işaretler küme olup
+/// günlerinin ortasına oturur ve eğik sapla günlerine bağlanır
+/// ([layoutMarks]). Kartın boyu her ay aynıdır.
 class RecurringMonthStrip extends StatelessWidget {
   const RecurringMonthStrip({
     required this.year,
@@ -240,18 +240,17 @@ class RecurringMonthStrip extends StatelessWidget {
           final width = constraints.maxWidth;
           double x(int day) => (day - 1) / (days - 1) * width;
 
-          final placed = <(RecurringStripEntry, double)>[];
-          var right = double.negativeInfinity;
-          for (final entry in entries) {
-            if (entry.mark == null) continue;
-            final want = x(entry.day) - markSize / 2;
-            final left = want < right + _gap ? right + _gap : want;
-            if (left - want > markSize || left + markSize > width + _gap) {
-              continue;
-            }
-            placed.add((entry, left));
-            right = left + markSize;
-          }
+          final marked = [
+            for (final entry in entries)
+              if (entry.mark != null) entry,
+          ];
+          final lefts = layoutMarks([
+            for (final entry in marked) x(entry.day) - markSize / 2,
+          ], width);
+          final placed = <(RecurringStripEntry, double)>[
+            for (final (i, entry) in marked.indexed)
+              if (lefts[i] != null) (entry, lefts[i]!),
+          ];
 
           Color dot(RecurringStripEntry entry) => entry.overdue
               ? colors.expense
@@ -348,6 +347,51 @@ class RecurringMonthStrip extends StatelessWidget {
         },
       ),
     );
+  }
+
+  /// İşaretlerin sol kenarları. Çakışan işaretler bir küme olur ve küme
+  /// günlerinin ortasına oturur; kenara dayanan küme içeri kayar (27 Kasım
+  /// 2026: 27'deki işaret sağdaki son yeri tutuyor, 29 ve 30 sessizce nokta
+  /// kalıyordu). Her işaret sapıyla gününe bağlı kalır. Yalnız şeride hiç
+  /// sığmayan işaretler (sondan) düşer; şerit başına en çok altı işaret
+  /// olduğundan telefonda bu olmaz.
+  @visibleForTesting
+  static List<double?> layoutMarks(List<double> wants, double width) {
+    const step = markSize + _gap;
+    final fit = ((width + _gap) / step).floor();
+    final count = wants.length < fit ? wants.length : fit;
+    // Küme: (ilk işaret, işaret sayısı, sol kenar).
+    final clusters = <(int, int, double)>[];
+    double clamp(double left, int size) {
+      final max = width - size * step + _gap;
+      return left < 0 ? 0 : (left > max ? max : left);
+    }
+
+    for (var i = 0; i < count; i++) {
+      var first = i;
+      var size = 1;
+      var left = clamp(wants[i], 1);
+      while (clusters.isNotEmpty) {
+        final (pFirst, pSize, pLeft) = clusters.last;
+        if (pLeft + pSize * step <= left) break;
+        clusters.removeLast();
+        first = pFirst;
+        size = pSize + size;
+        var sum = 0.0;
+        for (var k = 0; k < size; k++) {
+          sum += wants[first + k] - k * step;
+        }
+        left = clamp(sum / size, size);
+      }
+      clusters.add((first, size, left));
+    }
+    final lefts = List<double?>.filled(wants.length, null);
+    for (final (first, size, left) in clusters) {
+      for (var k = 0; k < size; k++) {
+        lefts[first + k] = left + k * step;
+      }
+    }
+    return lefts;
   }
 
   Widget _bar(Color color) => Container(

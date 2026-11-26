@@ -509,11 +509,16 @@ class _PosDefinitionFormPageState extends State<PosDefinitionFormPage> {
       subject: AppConfirmSubject(
         title: definition!.name,
         detail: definition!.summary,
+        mark: const AppIconCapsule(icon: Icons.point_of_sale_outlined),
       ),
-      message:
-          'POS silinir. Bu POS ile tahsilat yazıldıysa silinemez; pasife '
-          'alabilirsiniz.',
-      confirmLabel: 'Sil',
+      title: 'POS silinsin mi?',
+      lines: const [
+        AppConfirmLine.removed('POS listeden silinir'),
+        AppConfirmLine.note(
+          'Bu POS ile tahsilat yazıldıysa silinemez; pasife alabilirsiniz.',
+        ),
+      ],
+      confirmLabel: "POS'u sil",
     );
     if (!confirmed || !mounted) return;
     final deleted = await controller.deleteDefinition(definition!);

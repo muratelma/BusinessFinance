@@ -749,11 +749,21 @@ class PosSettlementSheet extends StatelessWidget {
   Future<void> _confirmCancel(BuildContext context) async {
     final confirmed = await AppConfirmDialog.show(
       context: context,
-      icon: Icons.block,
+      subject: AppConfirmSubject(
+        title: item.posDefinitionName ?? 'POS tahsilatı',
+        detail: [
+          MoneyText.format(item.grossAmount, item.currency),
+          DateText.dayMonth(item.settlementDate),
+          ?item.counterpartyName,
+        ].join(' · '),
+        mark: const AppIconCapsule(icon: Icons.point_of_sale_outlined),
+      ),
       title: 'POS tahsilatı iptal edilsin mi?',
-      message: 'Satış ve komisyon kayıtlardan düşer, yoldaki tutar kalkar.',
-      highlight: MoneyText.format(item.grossAmount, item.currency),
-      confirmLabel: 'İptal et',
+      lines: const [
+        AppConfirmLine.removed('Satış ve komisyon toplamlardan düşer'),
+        AppConfirmLine.removed('Yoldaki tutar kalkar'),
+      ],
+      confirmLabel: 'Tahsilatı iptal et',
       destructive: true,
     );
     if (!confirmed || !context.mounted) return;

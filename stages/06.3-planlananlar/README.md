@@ -406,7 +406,17 @@ Kullanıcı kararları (panolar `39`–`41`):
   Bildirimi üste almak önerildi; önerim altta kalması (başlığı örter,
   uygulamanın bütün bildirimleri altta), karar kullanıcıda.
 - **Şerit kartında tutar sağa yaslı** (kullanıcı, 27 Kasım): `Flexible` +
-  `Spacer` boşluğu bölüp tutarı ortada bırakıyordu. Ayın son günü gerçek gün sayısı.
+  `Spacer` boşluğu bölüp tutarı ortada bırakıyordu.
+- **Şeritte ayın sonu** (kullanıcı, 27 Kasım): 29 ve 30'a logo konamıyordu,
+  işaretler sessizce nokta kalıyordu. İşaretler küme olup günlerinin
+  ortasına oturur, kenardaki küme içeri kayar; hiçbiri düşmez.
+- **Yıldıza hareket** (27 Kasım): değişince bir an büyüyüp döner; bildirim
+  altta kalır (kullanıcı onayladı).
+- **Onay paneli** (27 Kasım; panolar 53, 54): uygulama genelindeki onay
+  kutusu alttan açılan panel oldu (A). 22 çağrı taşındı; açıklamalar sonuç
+  satırlarına bölündü, kural cümleleri not oldu, peşin sorusu iki seçenekli
+  tek panel. Kişi silmede kaydı olan kişiye doğrudan `Pasife al` sunulur
+  (kullanıcı kararı). `Vazgeç`in altındaki ek boşluk kaldırıldı (kullanıcı). Ayın son günü gerçek gün sayısı.
 - **`Eklediklerim` grubu** önerildi, reddedildi: aynı özel hizmeti yeniden
   açmak nadir, liste kalabalıklaşır.
 - **Kendi eklenen hizmet** her ekranda adının baş harfiyle görünür (dolu zemin,
