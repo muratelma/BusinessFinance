@@ -9,6 +9,12 @@
   seçenek; `Vazgeç` hiçbir şeyi iptal etmez.
 - `debt_book_test.dart`: hareketi olan kişi `hasHistory` (silinmez, pasife
   alınır).
+- `PosDefinitionEndpointTests.Definition_WithSettlements_IsDeactivatedNotDeleted`:
+  `usage` uçları; tahsilatı olan POS ve hesabı (eski elle tutulan listede
+  olmayan POS tahsilatıyla) kullanılmış, boş hesap kullanılmamış; yabancı
+  kullanıcıya 404. `OwnershipIsolationTests`: iki `usage` ucu.
+- `account_feature_test.dart`, `pos_definition_test.dart`: kullanılmış hesap
+  ve POS'ta silme yerine pasife alma paneli; onay pasif kaydeder.
 - `planning_feature_test.dart` (`ay şeridi`): ayın sonundaki yakın günlerin
   işaretleri çakışmadan ve şeridin içinde dizilir, hiçbiri düşmez.
 - Diğer ekran testleri yeni soru ve düğme adlarına göre güncellendi (bütçe,

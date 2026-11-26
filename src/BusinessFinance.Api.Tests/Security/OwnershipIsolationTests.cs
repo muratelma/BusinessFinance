@@ -319,6 +319,8 @@ public sealed class OwnershipIsolationTests
         yield return Json("hesap güncelleme", HttpMethod.Put,
             "api/v1/accounts/{accountId:guid}",
             new UpdateAccountRequest("Ele geçirilen", true), f.AccountId);
+        yield return Json("hesap kullanımı", HttpMethod.Get,
+            "api/v1/accounts/{accountId:guid}/usage", null, f.AccountId);
         yield return Json("hesap silme", HttpMethod.Delete,
             "api/v1/accounts/{accountId:guid}", null, f.AccountId);
 
@@ -518,6 +520,8 @@ public sealed class OwnershipIsolationTests
             new SetPosDefinitionActiveRequest(false), f.PosDefinitionId);
         yield return Json("POS'u ana POS yapma", HttpMethod.Put,
             "api/v1/pos-definitions/{id:guid}/default", null, f.PosDefinitionId);
+        yield return Json("POS kullanımı", HttpMethod.Get,
+            "api/v1/pos-definitions/{id:guid}/usage", null, f.PosDefinitionId);
         yield return Json("POS tanımını silme", HttpMethod.Delete,
             "api/v1/pos-definitions/{id:guid}", null, f.PosDefinitionId);
         // Sorgu dizesi imzaya girmez; doğrulamayı geçip sahiplik denetimine

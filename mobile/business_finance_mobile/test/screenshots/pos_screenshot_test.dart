@@ -346,6 +346,9 @@ class _DesignPos implements PosRepositoryContract {
   }) async {}
 
   @override
+  Future<bool> isDefinitionInUse({required String definitionId}) async => false;
+
+  @override
   Future<void> deleteDefinition({required String definitionId}) async {}
 
   @override

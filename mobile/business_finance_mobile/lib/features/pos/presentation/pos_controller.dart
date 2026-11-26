@@ -253,6 +253,16 @@ class PosController extends ChangeNotifier {
         () => _repository.setDefaultDefinition(definitionId: item.id),
       );
 
+  /// Silme onayından önce: POS kullanılıyor mu. Okunamazsa `null`; onay
+  /// silmeyi sunar ve sunucu yine reddeder.
+  Future<bool?> isDefinitionInUse(PosDefinitionItem item) async {
+    try {
+      return await _repository.isDefinitionInUse(definitionId: item.id);
+    } on Object {
+      return null;
+    }
+  }
+
   Future<bool> deleteDefinition(PosDefinitionItem item) => _mutateDefinition(
     () => _repository.deleteDefinition(definitionId: item.id),
   );

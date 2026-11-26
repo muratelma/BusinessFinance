@@ -319,6 +319,50 @@ void main() {
     expect(deleteCalls, 1);
   });
 
+  // Kullanılmış hesap silinmez: panel nedenini söyleyip pasife almayı sunar
+  // ve onay hesabı pasif kaydeder (27 Kasım 2026).
+  testWidgets('a used account offers deactivation instead of deletion', (
+    tester,
+  ) async {
+    var deleteCalls = 0;
+    final saved = <bool>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: AccountFormPage(
+          account: Account.fromJson(_accountJson),
+          onSave:
+              ({
+                account,
+                required name,
+                required type,
+                required openingBalance,
+                required isActive,
+                defaultScope,
+              }) async {
+                saved.add(isActive);
+                return true;
+              },
+          onDelete: (account) async {
+            deleteCalls++;
+            return null;
+          },
+          isInUse: (account) async => true,
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Hesabı sil'));
+    await tester.pumpAndSettle();
+    expect(find.text('Hesap pasife alınsın mı?'), findsOneWidget);
+    expect(find.text('Hesap kalıcı olarak silinsin mi?'), findsNothing);
+
+    await tester.tap(find.text('Pasife al'));
+    await tester.pumpAndSettle();
+    expect(saved, [false]);
+    expect(deleteCalls, 0);
+  });
+
   testWidgets('editing form keeps deletion conflict visible', (tester) async {
     const message = 'Bu hesap finansal geçmişte kullanıldığı için silinemez.';
     await tester.pumpWidget(
@@ -429,4 +473,10 @@ class _FakeAccountRepository implements AccountRepository {
     if (writeError case final error?) throw error;
     deletedIds.add(id);
   }
+
+  /// Kullanılmış sayılan hesaplar: silme onayı pasife almayı sunar.
+  final Set<String> usedIds = {};
+
+  @override
+  Future<bool> isInUse(String id) async => usedIds.contains(id);
 }

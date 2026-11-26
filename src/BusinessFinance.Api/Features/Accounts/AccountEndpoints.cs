@@ -42,6 +42,11 @@ public static class AccountEndpoints
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
+        group.MapGet("/{accountId:guid}/usage", UsageAsync)
+            .WithName("GetAccountUsage")
+            .Produces<UsageResponse>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status404NotFound);
         group.MapDelete("/{accountId:guid}", DeleteAsync)
             .WithName("DeleteUnusedAccount")
             .Produces(StatusCodes.Status204NoContent)
@@ -233,6 +238,18 @@ public static class AccountEndpoints
         }
 
         return await GetAsync(accountId, getUseCase, httpContext, cancellationToken);
+    }
+
+    private static async Task<IResult> UsageAsync(
+        Guid accountId,
+        GetAccountUsageUseCase useCase,
+        HttpContext httpContext,
+        CancellationToken cancellationToken)
+    {
+        var result = await useCase.ExecuteAsync(accountId, cancellationToken);
+        return result.IsSuccess
+            ? Results.Ok(new UsageResponse(result.Value))
+            : result.Error.ToProblemResult(httpContext);
     }
 
     private static async Task<IResult> DeleteAsync(

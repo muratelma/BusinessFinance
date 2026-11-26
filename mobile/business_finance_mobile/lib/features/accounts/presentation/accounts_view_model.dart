@@ -90,6 +90,18 @@ class AccountsViewModel extends ChangeNotifier {
     }
   }
 
+  /// Silme onayından önce: hesap kullanılıyor mu. Okunamazsa `null`; onay
+  /// silmeyi sunar ve sunucu yine reddeder.
+  Future<bool?> isInUse(Account account) async {
+    try {
+      return await _repository.isInUse(account.id);
+    } on ApiException {
+      return null;
+    } on FormatException {
+      return null;
+    }
+  }
+
   Future<String?> delete(Account account) async {
     if (_isSubmitting) return 'Başka bir hesap işlemi devam ediyor.';
     _isSubmitting = true;

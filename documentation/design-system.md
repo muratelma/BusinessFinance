@@ -557,10 +557,10 @@ görünüyor, göz sütunu takip edemiyordu — oysa ikisi aynı bilginin iki h�
 - **`destructive: true` yalnız gerçekten yıkıcı kararda** (kırmızı düğme).
   Silme ve iptal yıkıcı; gerçekleştirme, çıkış, pasife alma ve kayıt
   yazmayan gün sonunun geri alınması değil (koyu düğme).
-- Panelin altına ek pay konmaz: `Vazgeç` 48 dp'lik düğmedir, altında
-  sistem çubuğunun güvenli alanı vardır.
-- Kaydı olan kişi silinmez: `Kişiyi sil` paneli nedenini söyleyip doğrudan
-  `Pasife al`ı sunar; kaydı olan pasif kişide `Kişiyi sil` yoktur.
+- Panelin altı formlarla aynı kuraldır (`AppSheetInsets.actions`, 20 dp):
+  sistem çubuğunun payı eklenmez.
+- Kaydı olan kişi, kullanılmış hesap ve tahsilatı olan POS silinmez: silme
+  paneli nedenini söyleyip doğrudan `Pasife al`ı sunar.
 - "Emin misiniz?" gibi neyin olacağını söylemeyen bir kalıp kullanılmaz.
 
 ### Panel hangi katmanda açılır

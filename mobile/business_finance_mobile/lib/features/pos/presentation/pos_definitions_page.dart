@@ -503,21 +503,41 @@ class _PosDefinitionFormPageState extends State<PosDefinitionFormPage> {
   }
 
   Future<void> _delete() async {
+    final item = definition!;
+    final subject = AppConfirmSubject(
+      title: item.name,
+      detail: item.summary,
+      mark: const AppIconCapsule(icon: Icons.point_of_sale_outlined),
+    );
+    // Tahsilat yazılmış POS silinmez: panel nedenini söyler ve pasife almayı
+    // sunar (kullanıcı kararı, 27 Kasım 2026).
+    final inUse = await controller.isDefinitionInUse(item);
+    if (!mounted) return;
+    if (inUse ?? false) {
+      if (!item.isActive) return;
+      final deactivate = await AppConfirmDialog.show(
+        context: context,
+        subject: subject,
+        title: 'POS pasife alınsın mı?',
+        lines: const [
+          AppConfirmLine.note(
+            'Tahsilat yazılmış POS silinmez; pasife alınır ve listede '
+            'pasifler arasında durur.',
+          ),
+          AppConfirmLine.kept('Yazılmış tahsilatlar kalır'),
+          AppConfirmLine.removed('Yeni tahsilatta seçilmez'),
+        ],
+        confirmLabel: 'Pasife al',
+      );
+      if (deactivate && mounted) await _toggleActive();
+      return;
+    }
     final confirmed = await AppConfirmDialog.show(
       context: context,
       destructive: true,
-      subject: AppConfirmSubject(
-        title: definition!.name,
-        detail: definition!.summary,
-        mark: const AppIconCapsule(icon: Icons.point_of_sale_outlined),
-      ),
+      subject: subject,
       title: 'POS silinsin mi?',
-      lines: const [
-        AppConfirmLine.removed('POS listeden silinir'),
-        AppConfirmLine.note(
-          'Bu POS ile tahsilat yazıldıysa silinemez; pasife alabilirsiniz.',
-        ),
-      ],
+      lines: const [AppConfirmLine.removed('POS listeden silinir')],
       confirmLabel: "POS'u sil",
     );
     if (!confirmed || !mounted) return;

@@ -24,6 +24,10 @@ abstract interface class AccountRepository {
   });
 
   Future<void> delete(String id);
+
+  /// Hesabı bir kayıt kullanıyor mu: kullanılmış hesap silinmez, pasife
+  /// alınır. Silme onayı buna göre açılır.
+  Future<bool> isInUse(String id);
 }
 
 class ApiAccountRepository implements AccountRepository {
@@ -85,5 +89,11 @@ class ApiAccountRepository implements AccountRepository {
   @override
   Future<void> delete(String id) async {
     await _client.delete('/api/v1/accounts/$id');
+  }
+
+  @override
+  Future<bool> isInUse(String id) async {
+    final response = await _client.get('/api/v1/accounts/$id/usage');
+    return response.requireObject()['inUse'] == true;
   }
 }

@@ -28,6 +28,9 @@ public sealed record AccountResponse(
     string Balance,
     string? DefaultScope);
 
+/// <summary>Hesabı bir kayıt kullanıyor mu: kullanılmış hesap silinmez.</summary>
+public sealed record UsageResponse(bool InUse);
+
 public sealed record AccountListResponse(
     IReadOnlyList<AccountResponse> Items,
     PaginationMetadata Pagination);

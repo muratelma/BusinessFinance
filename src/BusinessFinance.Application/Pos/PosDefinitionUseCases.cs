@@ -260,6 +260,33 @@ public sealed class SetDefaultPosDefinitionUseCase(
 /// Hiç tahsilatı olmayan tanım silinebilir; varsa pasife alınır (boş hesap
 /// silme kuralının aynısı).
 /// </summary>
+/// <summary>
+/// Silme onayından önce sorulur: tahsilat yazılmış POS silinmez, pasife
+/// alınır (27 Kasım 2026).
+/// </summary>
+public sealed class GetPosDefinitionUsageUseCase(
+    ICurrentUser currentUser,
+    IPosDefinitionRepository repository)
+{
+    public async Task<ApplicationResult<bool>> ExecuteAsync(
+        Guid definitionId,
+        CancellationToken cancellationToken = default)
+    {
+        if (currentUser.UserId is not Guid userId || userId == Guid.Empty)
+        {
+            return ApplicationResult<bool>.Failure(PosDefinitionErrors.AuthenticationRequired);
+        }
+
+        if (await repository.FindOwnedByIdAsync(definitionId, userId, false, cancellationToken) is null)
+        {
+            return ApplicationResult<bool>.Failure(PosDefinitionErrors.NotFound(definitionId));
+        }
+
+        return ApplicationResult<bool>.Success(
+            await repository.HasSettlementsAsync(definitionId, userId, cancellationToken));
+    }
+}
+
 public sealed class DeletePosDefinitionUseCase(
     ICurrentUser currentUser,
     IPosDefinitionRepository repository)

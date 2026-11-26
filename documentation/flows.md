@@ -2473,6 +2473,11 @@ aşağı çekmek ya da dışına dokunmak hiçbir istek göndermez.
 - **Kişiyi sil**: kaydı, bakiyesi ya da hareketi olan kişide panel silmeyi
   değil `Pasife al`ı sunar ve nedenini söyler; kaydı olan pasif kişinin
   menüsünde `Kişiyi sil` yoktur. Hiç kaydı olmayan kişi silinir.
+- **Hesabı sil** ve **POS'u sil** aynı kuralı izler: uygulama önce sunucuya
+  sorar (`GET .../{id}/usage`); kullanılmış hesap ya da tahsilatı olan POS
+  için panel nedenini söyleyip `Pasife al`ı sunar ve onay kaydı pasife alır.
+  Hesap zaten pasifse formda "zaten pasif" yazar. Soru cevaplanamazsa silme
+  onayı açılır, sunucu yine reddeder.
 - **Aboneliği iptal ettim**: vadesi gelmiş açık ödeme varsa ödenebilir kaldığı
   yazılır.
 

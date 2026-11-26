@@ -94,6 +94,11 @@ public static class PosDefinitionEndpoints
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
+        group.MapGet("/{id:guid}/usage", UsageAsync)
+            .WithName("GetPosDefinitionUsage")
+            .Produces<Accounts.UsageResponse>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status404NotFound);
         group.MapGet("/{id:guid}/preview", PreviewAsync)
             .WithName("PreviewPosSettlement")
             .Produces<PosSettlementPreviewResponse>()
@@ -187,6 +192,18 @@ public static class PosDefinitionEndpoints
         var result = await useCase.ExecuteAsync(id, cancellationToken);
         return result.IsSuccess
             ? Results.NoContent()
+            : result.Error.ToProblemResult(httpContext);
+    }
+
+    private static async Task<IResult> UsageAsync(
+        Guid id,
+        GetPosDefinitionUsageUseCase useCase,
+        HttpContext httpContext,
+        CancellationToken cancellationToken)
+    {
+        var result = await useCase.ExecuteAsync(id, cancellationToken);
+        return result.IsSuccess
+            ? Results.Ok(new Accounts.UsageResponse(result.Value))
             : result.Error.ToProblemResult(httpContext);
     }
 

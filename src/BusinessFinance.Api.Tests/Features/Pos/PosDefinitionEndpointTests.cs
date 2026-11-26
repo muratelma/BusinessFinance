@@ -159,6 +159,23 @@ public sealed class PosDefinitionEndpointTests
                 Scope: "business", PosDefinitionId: used.Id));
         Assert.Equal(HttpStatusCode.Created, create.StatusCode);
 
+        // Silme onayından önce uygulama sorar: kullanılan POS ve hesap silinmez.
+        Assert.True((await owner.GetFromJsonAsync<UsageResponse>(
+            $"/api/v1/pos-definitions/{used.Id}/usage"))!.InUse);
+        Assert.False((await owner.GetFromJsonAsync<UsageResponse>(
+            $"/api/v1/pos-definitions/{unused.Id}/usage"))!.InUse);
+        // POS tahsilatı hesabın eski elle tutulan denetim listesinde yoktu;
+        // kullanım modeldeki bütün yabancı anahtarlardan okunur.
+        Assert.True((await owner.GetFromJsonAsync<UsageResponse>(
+            $"/api/v1/accounts/{account.Id}/usage"))!.InUse);
+        var spare = await CreateAccountAsync(owner, "Boş banka", "bank");
+        Assert.False((await owner.GetFromJsonAsync<UsageResponse>(
+            $"/api/v1/accounts/{spare.Id}/usage"))!.InUse);
+        using var foreignUsage = await (await CreateAuthenticatedClientAsync(
+            factory, "pos-definition-usage-stranger@example.test"))
+            .GetAsync($"/api/v1/accounts/{account.Id}/usage");
+        Assert.Equal(HttpStatusCode.NotFound, foreignUsage.StatusCode);
+
         using var deleteUsed = await owner.DeleteAsync($"/api/v1/pos-definitions/{used.Id}");
         Assert.Equal(HttpStatusCode.Conflict, deleteUsed.StatusCode);
         Assert.Contains(

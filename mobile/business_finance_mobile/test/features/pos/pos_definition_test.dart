@@ -320,6 +320,33 @@ void main() {
       controller.dispose();
     });
 
+    // Tahsilat yazılmış POS silinmez: silme paneli yerine pasife alma
+    // sunulur ve onay POS'u pasife alır (27 Kasım 2026).
+    testWidgets('kullanılmış POS silinmez, pasife alma sunulur', (
+      tester,
+    ) async {
+      final repository = _Repository(definitions: [_definition()], inUse: true);
+      final controller = PosController(repository);
+      await controller.loadDefinitions();
+      await _pumpPage(
+        tester,
+        PosDefinitionFormPage(
+          controller: controller,
+          definition: controller.definitions!.first,
+        ),
+      );
+
+      await tester.tap(find.text('Sil'));
+      await tester.pumpAndSettle();
+      expect(find.text('POS pasife alınsın mı?'), findsOneWidget);
+      expect(find.text('POS silinsin mi?'), findsNothing);
+
+      await tester.tap(find.widgetWithText(FilledButton, 'Pasife al'));
+      await tester.pumpAndSettle();
+      expect(repository.activeChanges.single.$2, isFalse);
+      controller.dispose();
+    });
+
     testWidgets('form hazır kategorileri seçili açar ve oranı kesre çevirir', (
       tester,
     ) async {
@@ -469,7 +496,11 @@ class _Repository implements PosRepositoryContract {
     this.listError,
     this.deleteError,
     this.previewFails = false,
+    this.inUse = false,
   }) : definitions = [...?definitions];
+
+  final bool inUse;
+  final List<(String, bool)> activeChanges = [];
 
   final List<PosDefinitionItem> definitions;
   final ApiException? listError;
@@ -565,7 +596,7 @@ class _Repository implements PosRepositoryContract {
   Future<void> setDefinitionActive({
     required String definitionId,
     required bool isActive,
-  }) async {}
+  }) async => activeChanges.add((definitionId, isActive));
 
   String? defaultId;
 
@@ -582,6 +613,9 @@ class _Repository implements PosRepositoryContract {
       );
     }
   }
+
+  @override
+  Future<bool> isDefinitionInUse({required String definitionId}) async => inUse;
 
   @override
   Future<void> deleteDefinition({required String definitionId}) async {

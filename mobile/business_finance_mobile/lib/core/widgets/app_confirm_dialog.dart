@@ -155,59 +155,56 @@ class _ConfirmPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final record = subject;
-    return SafeArea(
-      top: false,
-      child: SingleChildScrollView(
-        // Altta ek pay yok: `Vazgeç` 48 dp'lik düğmedir ve kendi payını
-        // taşır, altında sistem çubuğunun güvenli alanı vardır (kullanıcı,
-        // 27 Kasım 2026: 16 dp daha eklenince boşluk fazla görünüyordu).
-        padding: EdgeInsets.fromLTRB(
-          AppSheetInsets.edge,
-          AppSheetInsets.top(context),
-          AppSheetInsets.edge,
-          0,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (record != null) ...[
-              AppPayHeader(
-                title: record.title,
-                mark: record.mark,
-                status: TextSpan(text: record.detail ?? ''),
-              ),
-              const SizedBox(height: AppSpacing.large),
-            ],
-            Semantics(
-              header: true,
-              namesRoute: true,
-              child: Text(
-                title,
-                style: theme.textTheme.titleLarge?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
+    // Alt boşluk panellerin ortak kuralıdır (`AppSheetInsets.actions`, 20
+    // dp; 25 Kasım 2026): sistem çubuğunun payı eklenmez, çizgisi kaybolan
+    // telefonda altta büyük boşluk kalıyordu.
+    return SingleChildScrollView(
+      padding: EdgeInsets.fromLTRB(
+        AppSheetInsets.edge,
+        AppSheetInsets.top(context),
+        AppSheetInsets.edge,
+        AppSheetInsets.actions.bottom,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (record != null) ...[
+            AppPayHeader(
+              title: record.title,
+              mark: record.mark,
+              status: TextSpan(text: record.detail ?? ''),
             ),
-            if (lines.isNotEmpty) ...[
-              const SizedBox(height: AppSpacing.small),
-              for (final line in lines) _LineRow(line),
-            ],
-            ...choices,
-            SizedBox(
-              height: choices.isEmpty ? AppSpacing.large : AppSpacing.small,
-            ),
-            ...actions,
-            const SizedBox(height: AppSpacing.xSmall),
-            SizedBox(
-              height: AppSizes.button,
-              child: TextButton(
-                onPressed: () => Navigator.of(context).pop(),
-                child: Text(cancelLabel),
-              ),
-            ),
+            const SizedBox(height: AppSpacing.large),
           ],
-        ),
+          Semantics(
+            header: true,
+            namesRoute: true,
+            child: Text(
+              title,
+              style: theme.textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          if (lines.isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.small),
+            for (final line in lines) _LineRow(line),
+          ],
+          ...choices,
+          SizedBox(
+            height: choices.isEmpty ? AppSpacing.large : AppSpacing.small,
+          ),
+          ...actions,
+          const SizedBox(height: AppSpacing.xSmall),
+          SizedBox(
+            height: AppSizes.button,
+            child: TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: Text(cancelLabel),
+            ),
+          ),
+        ],
       ),
     );
   }

@@ -92,5 +92,16 @@ public sealed class DeleteAccountUseCaseTests
             ReceivedCancellationToken = cancellationToken;
             return Task.FromResult(result);
         }
+
+        public Task<bool?> IsInUseAsync(
+            Guid accountId,
+            Guid userId,
+            CancellationToken cancellationToken) =>
+            Task.FromResult<bool?>(result switch
+            {
+                UnusedAccountDeletionResult.NotFound => null,
+                UnusedAccountDeletionResult.InUse => true,
+                _ => false
+            });
     }
 }

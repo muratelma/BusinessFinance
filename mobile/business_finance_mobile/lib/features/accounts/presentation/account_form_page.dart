@@ -35,6 +35,7 @@ class AccountFormPage extends StatefulWidget {
     super.key,
     this.account,
     this.onDelete,
+    this.isInUse,
     this.readError,
     this.initialType,
     this.savedResult,
@@ -43,6 +44,10 @@ class AccountFormPage extends StatefulWidget {
   final Account? account;
   final SaveAccount onSave;
   final DeleteAccount? onDelete;
+
+  /// Silme onayından önce sorulur: kullanılmış hesap silinmez, panel
+  /// doğrudan pasife almayı sunar (kullanıcı kararı, 27 Kasım 2026).
+  final Future<bool?> Function(Account account)? isInUse;
 
   /// [onSave] `false` döndüğünde gösterilecek cümle. Kaydeden katman sunucunun
   /// reddini kendi içinde tutuyor; form onu okuyamazsa `Kaydet` hiçbir şey
@@ -131,6 +136,17 @@ class _AccountFormPageState extends State<AccountFormPage> {
     final account = widget.account;
     if (account == null) return;
 
+    final subject = AppConfirmSubject(
+      title: account.name,
+      detail: account.type == 'bank' ? 'Banka' : 'Nakit',
+      mark: AppIconCapsule(icon: AppFinanceIcons.forAccountType(account.type)),
+    );
+    final inUse = await widget.isInUse?.call(account);
+    if (!mounted) return;
+    if (inUse ?? false) {
+      await _offerDeactivate(account, subject);
+      return;
+    }
     final confirmed = await AppConfirmDialog.show(
       context: context,
       destructive: true,
@@ -168,6 +184,39 @@ class _AccountFormPageState extends State<AccountFormPage> {
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
+  }
+
+  /// Kullanılmış hesap silinmez: panel nedenini söyler ve pasife almayı
+  /// sunar. Hesap zaten pasifse söylenecek bir eylem yoktur.
+  Future<void> _offerDeactivate(
+    Account account,
+    AppConfirmSubject subject,
+  ) async {
+    if (!account.isActive) {
+      setState(
+        () => _error =
+            'Kaydı olan hesap silinemez. Hesap zaten pasif; listede '
+            'pasifler arasında durur.',
+      );
+      return;
+    }
+    final confirmed = await AppConfirmDialog.show(
+      context: context,
+      subject: subject,
+      title: 'Hesap pasife alınsın mı?',
+      lines: const [
+        AppConfirmLine.note(
+          'Kaydı olan hesap silinmez; pasife alınır ve listede pasifler '
+          'arasında durur.',
+        ),
+        AppConfirmLine.kept('Geçmiş kayıtlar ve bakiye kalır'),
+        AppConfirmLine.removed('Yeni kayıtlarda seçilmez'),
+      ],
+      confirmLabel: 'Pasife al',
+    );
+    if (!confirmed || !mounted) return;
+    setState(() => _isActive = false);
+    await _submit();
   }
 
   @override

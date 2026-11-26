@@ -63,6 +63,7 @@ public static class ServiceCollectionExtensions
         services.AddTransient<ResetPasswordUseCase>();
         services.AddTransient<CreateAccountUseCase>();
         services.AddTransient<DeleteAccountUseCase>();
+        services.AddTransient<GetAccountUsageUseCase>();
         services.AddTransient<ListAccountsUseCase>();
         services.AddTransient<GetAccountUseCase>();
         services.AddTransient<DeactivateAccountUseCase>();
@@ -191,6 +192,7 @@ public static class ServiceCollectionExtensions
         services.AddTransient<SetPosDefinitionActiveUseCase>();
         services.AddTransient<SetDefaultPosDefinitionUseCase>();
         services.AddTransient<DeletePosDefinitionUseCase>();
+        services.AddTransient<GetPosDefinitionUsageUseCase>();
         services.AddTransient<PreviewPosSettlementUseCase>();
         services.AddTransient<PreviewPosDepositUseCase>();
         services.AddTransient<CreatePosDepositUseCase>();

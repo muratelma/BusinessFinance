@@ -534,6 +534,9 @@ abstract interface class PosRepositoryContract {
   /// Tahsilatı olan tanım silinmez (409); pasife alınır.
   Future<void> deleteDefinition({required String definitionId});
 
+  /// Silme onayından önce: POS ile tahsilat yazılmış mı.
+  Future<bool> isDefinitionInUse({required String definitionId});
+
   Future<PosPreview> preview({
     required String definitionId,
     required String grossAmount,
@@ -695,6 +698,14 @@ class PosRepository implements PosRepositoryContract {
   @override
   Future<void> deleteDefinition({required String definitionId}) async {
     await _client.delete('/api/v1/pos-definitions/$definitionId');
+  }
+
+  @override
+  Future<bool> isDefinitionInUse({required String definitionId}) async {
+    final response = await _client.get(
+      '/api/v1/pos-definitions/$definitionId/usage',
+    );
+    return response.requireObject()['inUse'] == true;
   }
 
   @override

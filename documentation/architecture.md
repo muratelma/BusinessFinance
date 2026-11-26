@@ -1569,6 +1569,7 @@ PUT  /api/v1/pos-definitions/{id}           düzenler; yazılmış tahsilat değ
 PATCH /api/v1/pos-definitions/{id}/active   pasife alır / etkinleştirir
 PUT  /api/v1/pos-definitions/{id}/default   ana POS'u seçer (kullanıcı başına bir)
 DELETE /api/v1/pos-definitions/{id}         siler; tahsilatı varsa 409
+GET  /api/v1/pos-definitions/{id}/usage     { inUse }: silme onayından önce sorulur
 GET  /api/v1/pos-definitions/{id}/preview   komisyon, net ve beklenen gün
 ```
 
