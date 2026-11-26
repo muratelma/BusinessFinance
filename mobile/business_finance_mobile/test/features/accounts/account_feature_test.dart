@@ -222,7 +222,7 @@ void main() {
     await tester.tap(find.byType(FloatingActionButton));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextFormField).first, 'nakit');
-    await tester.tap(find.text('Kaydet'));
+    await tester.tap(find.text('Hesabı kaydet'));
     await tester.pumpAndSettle();
 
     // Form açık kalır ve cümleyi yazar.
@@ -264,7 +264,7 @@ void main() {
     );
     await tester.enterText(find.byType(TextFormField).first, 'Nakit');
     await tester.enterText(find.byType(TextFormField).last, '12.34567');
-    await tester.tap(find.text('Kaydet'));
+    await tester.tap(find.text('Hesabı kaydet'));
     await tester.pump();
     expect(
       find.text('En fazla dört ondalık basamaklı bir tutar girin.'),
@@ -273,12 +273,12 @@ void main() {
     expect(count, 0);
 
     await tester.enterText(find.byType(TextFormField).last, '12.3456');
-    await tester.tap(find.text('Kaydet'));
+    await tester.tap(find.text('Hesabı kaydet'));
     await tester.pump();
     await tester.tap(find.byType(FilledButton));
     await tester.pump();
     expect(count, 1);
-    expect(find.text('Kaydediliyor'), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
     completer.complete(false);
     await tester.pumpAndSettle();
   });

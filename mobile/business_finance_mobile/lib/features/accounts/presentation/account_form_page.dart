@@ -1,6 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/formatters/money_text.dart';
+import '../../../core/theme/app_radius.dart';
+import '../../../core/theme/app_surfaces.dart';
+import '../../../core/widgets/app_inline_notice.dart';
+import '../../../core/widgets/app_manage_rows.dart';
+import '../../../core/widgets/app_section_header.dart';
 import '../../../core/models/transaction_scope.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/presentation/financial_data_changes.dart';
@@ -190,8 +196,9 @@ class _AccountFormPageState extends State<AccountFormPage> {
   /// sunar. Hesap zaten pasifse söylenecek bir eylem yoktur.
   Future<void> _offerDeactivate(
     Account account,
-    AppConfirmSubject subject,
-  ) async {
+    AppConfirmSubject subject, {
+    bool cannotDelete = true,
+  }) async {
     if (!account.isActive) {
       setState(
         () => _error =
@@ -204,13 +211,14 @@ class _AccountFormPageState extends State<AccountFormPage> {
       context: context,
       subject: subject,
       title: 'Hesap pasife alınsın mı?',
-      lines: const [
-        AppConfirmLine.note(
-          'Kaydı olan hesap silinmez; pasife alınır ve listede pasifler '
-          'arasında durur.',
-        ),
-        AppConfirmLine.kept('Geçmiş kayıtlar ve bakiye kalır'),
-        AppConfirmLine.removed('Yeni kayıtlarda seçilmez'),
+      lines: [
+        if (cannotDelete)
+          const AppConfirmLine.note(
+            'Kaydı olan hesap silinmez; pasife alınır ve listede pasifler '
+            'arasında durur.',
+          ),
+        const AppConfirmLine.kept('Geçmiş kayıtlar ve bakiye kalır'),
+        const AppConfirmLine.removed('Yeni kayıtlarda seçilmez'),
       ],
       confirmLabel: 'Pasife al',
     );
@@ -219,37 +227,65 @@ class _AccountFormPageState extends State<AccountFormPage> {
     await _submit();
   }
 
+  AppConfirmSubject _subjectOf(Account account) => AppConfirmSubject(
+    title: account.name,
+    detail: account.type == 'bank' ? 'Banka' : 'Nakit',
+    mark: AppIconCapsule(icon: AppFinanceIcons.forAccountType(account.type)),
+  );
+
+  /// Yönetim satırı: pasife alma onay paneliyle hemen uygulanır; geri almak
+  /// sorusuzdur. Anahtar yoktur (pano 56, 27 Kasım 2026).
+  Future<void> _toggleActive(Account account) async {
+    if (_isActive) {
+      await _offerDeactivate(account, _subjectOf(account), cannotDelete: false);
+      return;
+    }
+    setState(() => _isActive = true);
+    await _submit();
+  }
+
   @override
   Widget build(BuildContext context) {
+    final account = widget.account;
+    final scopeVisible = context.watch<ScopeController?>()?.isVisible ?? false;
     return Scaffold(
       appBar: AppPageBar(
         title: Text(_editing ? 'Hesabı düzenle' : 'Hesap ekle'),
       ),
-      body: SafeArea(
-        child: Form(
-          key: _formKey,
-          child: ListView(
-            padding: AppPageInsets.form,
-            children: [
-              TextFormField(
-                controller: _nameController,
-                hintLocales: const [Locale('tr', 'TR')],
-                textInputAction: TextInputAction.next,
-                decoration: const InputDecoration(
-                  labelText: 'Hesap adı',
-                  border: OutlineInputBorder(),
-                ),
-                validator: (value) => value == null || value.trim().isEmpty
-                    ? 'Hesap adını girin.'
-                    : null,
+      body: Form(
+        key: _formKey,
+        child: ListView(
+          padding: AppPageInsets.form,
+          children: [
+            if (account != null && !account.isActive) ...[
+              const AppInlineNotice(
+                icon: Icons.pause_circle_outline,
+                message:
+                    'Hesap pasif: yeni kayıtlarda seçilmez, geçmişi ve '
+                    'bakiyesi durur.',
+                margin: EdgeInsets.only(bottom: AppGaps.field),
               ),
+            ],
+            TextFormField(
+              controller: _nameController,
+              hintLocales: const [Locale('tr', 'TR')],
+              textInputAction: TextInputAction.next,
+              decoration: const InputDecoration(
+                labelText: 'Hesap adı',
+                border: OutlineInputBorder(),
+              ),
+              validator: (value) => value == null || value.trim().isEmpty
+                  ? 'Hesap adını girin.'
+                  : null,
+            ),
+            // Tür ve açılış bakiyesi yalnız açılışta seçilir; düzenlemede
+            // kilitli satırlardır (geçmiş bakiyeler onlardan hesaplanır).
+            if (!_editing) ...[
               const SizedBox(height: AppGaps.field),
               AppPickField<String>(
                 label: 'Hesap türü',
                 value: _type,
-                onChanged: _editing
-                    ? null
-                    : (value) => setState(() => _type = value),
+                onChanged: (value) => setState(() => _type = value),
                 options: [
                   AppPickOption(
                     value: 'cash',
@@ -268,7 +304,6 @@ class _AccountFormPageState extends State<AccountFormPage> {
               const SizedBox(height: AppGaps.field),
               TextFormField(
                 controller: _balanceController,
-                enabled: !_editing,
                 keyboardType: const TextInputType.numberWithOptions(
                   decimal: true,
                 ),
@@ -279,54 +314,80 @@ class _AccountFormPageState extends State<AccountFormPage> {
                 ),
                 validator: _validateMoney,
               ),
-              if (context.watch<ScopeController?>()?.isVisible ?? false) ...[
-                const SizedBox(height: AppGaps.field),
-                AppScopeDefaultField(
-                  value: _defaultScope,
-                  onChanged: (value) => setState(() => _defaultScope = value),
-                ),
-              ],
-              if (_editing) ...[
-                const SizedBox(height: AppSpacing.small),
-                Text(
-                  'Tür ve açılış bakiyesi geçmiş hesaplamaları korumak için değiştirilemez.',
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Hesap aktif'),
-                  value: _isActive,
-                  onChanged: (value) => setState(() => _isActive = value),
-                ),
-              ],
-              if (_error != null) ...[
-                const SizedBox(height: AppSpacing.medium),
-                AppFormError(message: _error!),
-              ],
-              const SizedBox(height: AppSpacing.large),
-              FilledButton.icon(
+            ],
+            if (scopeVisible) ...[
+              const SizedBox(height: AppGaps.field),
+              AppScopeDefaultField(
+                value: _defaultScope,
+                onChanged: (value) => setState(() => _defaultScope = value),
+              ),
+            ],
+            if (account != null) ...[
+              const SizedBox(height: AppGaps.section),
+              const AppSectionHeader.form(title: 'Değiştirilemez'),
+              AppRowsCard(
+                indent: AppManageRow.dividerIndent,
+                children: [
+                  _LockedRow(
+                    icon: AppFinanceIcons.forAccountType(account.type),
+                    label: 'Hesap türü',
+                    value: account.type == 'bank' ? 'Banka' : 'Nakit',
+                  ),
+                  _LockedRow(
+                    icon: Icons.flag_outlined,
+                    label: 'Açılış bakiyesi',
+                    value: MoneyText.format(
+                      account.openingBalance,
+                      account.currency,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppGaps.section),
+              const AppSectionHeader.form(title: 'Hesap yönetimi'),
+              AppRowsCard(
+                indent: AppManageRow.dividerIndent,
+                children: [
+                  AppManageRow(
+                    icon: _isActive
+                        ? Icons.pause_circle_outline
+                        : Icons.play_circle_outline,
+                    label: _isActive
+                        ? 'Hesabı pasife al'
+                        : 'Hesabı etkinleştir',
+                    onTap: _submitting ? null : () => _toggleActive(account),
+                  ),
+                  AppManageRow(
+                    icon: Icons.delete_outline,
+                    label: 'Hesabı sil',
+                    destructive: true,
+                    onTap: _submitting ? null : _delete,
+                  ),
+                ],
+              ),
+            ],
+            if (_error != null) ...[
+              const SizedBox(height: AppSpacing.medium),
+              AppFormError(message: _error!),
+            ],
+            // Kaydet satırların altında, "Planı düzenle" formundaki gibi
+            // (kullanıcı, 27 Kasım 2026); sayfanın dibine sabitlenmez.
+            const SizedBox(height: AppSpacing.large),
+            SizedBox(
+              height: AppSizes.button,
+              child: FilledButton(
                 onPressed: _submitting ? null : _submit,
-                icon: _submitting
+                child: _submitting
                     ? const SizedBox.square(
                         dimension: 18,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : const Icon(Icons.save_outlined),
-                label: Text(_submitting ? 'Kaydediliyor' : 'Kaydet'),
+                    : Text(
+                        _editing ? 'Değişiklikleri kaydet' : 'Hesabı kaydet',
+                      ),
               ),
-              if (_editing) ...[
-                const SizedBox(height: AppSpacing.medium),
-                OutlinedButton.icon(
-                  onPressed: _submitting ? null : _delete,
-                  icon: const Icon(Icons.delete_outline),
-                  label: const Text('Hesabı sil'),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: Theme.of(context).colorScheme.error,
-                  ),
-                ),
-              ],
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -394,4 +455,57 @@ class _AccountCreatePageState extends State<AccountCreatePage> {
     initialType: widget.initialType,
     savedResult: () => _created,
   );
+}
+
+/// Değiştirilemeyen bilgi: simge, ad, değer ve kilit. Yönetim satırıyla aynı
+/// ölçüdedir ama dokunulmaz.
+class _LockedRow extends StatelessWidget {
+  const _LockedRow({
+    required this.icon,
+    required this.label,
+    required this.value,
+  });
+
+  final IconData icon;
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final surfaces = AppSurfaces.of(context);
+    return MergeSemantics(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: AppSizes.button + 4),
+        child: Padding(
+          padding: const EdgeInsets.only(
+            left: AppSpacing.medium,
+            right: AppSpacing.compact,
+          ),
+          child: Row(
+            children: [
+              Icon(icon, size: 20, color: surfaces.inkMuted),
+              const SizedBox(width: AppSpacing.medium),
+              Expanded(child: Text(label, style: theme.textTheme.bodyLarge)),
+              Text(
+                value,
+                style: theme.textTheme.bodyLarge?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.small),
+              Semantics(
+                label: 'değiştirilemez',
+                child: Icon(
+                  Icons.lock_outline,
+                  size: 18,
+                  color: surfaces.inkFaint,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }

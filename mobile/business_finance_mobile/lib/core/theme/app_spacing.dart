@@ -163,6 +163,12 @@ abstract final class AppSheetInsets {
     edge,
     AppSpacing.step20,
   );
+
+  /// Yazı düğmesiyle (`Vazgeç`) biten panelin altı. Yazı düğmesi 48 dp'lik
+  /// dokunma alanının ortasında durur ve altında görünmeyen pay taşır; 20 dp
+  /// eklenince dolgulu düğmeli panellerden daha yukarıda görünüyordu
+  /// (kullanıcı, 27 Kasım 2026: 4 dp aşağı). Onay paneli kullanır.
+  static const double textActionBottom = AppSpacing.medium;
 }
 
 /// Sayfa içindeki dikey aralıklar. Sayfalar `SizedBox(height: …)` için sayı

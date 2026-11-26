@@ -12,6 +12,7 @@ import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_surfaces.dart';
 import '../../../core/theme/app_typography.dart';
+import '../../../core/widgets/app_search_field.dart';
 import '../../../core/widgets/app_account_field.dart';
 import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/app_dashed_add_box.dart';
@@ -139,30 +140,15 @@ class _ServiceCatalogPageState extends State<ServiceCatalogPage> {
         ...service.aliases,
       ].any((name) => serviceSearchKey(name).contains(query));
     }).toList();
-    final border = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(AppRadius.field),
-      borderSide: BorderSide.none,
-    );
     return Scaffold(
       appBar: const AppPageBar(title: Text('Hizmet seç')),
       body: ListView(
         padding: AppPageInsets.aboveBar(context, AppPageInsets.form),
         children: [
-          TextField(
+          AppSearchField(
             controller: _search,
+            hint: 'Hizmet ara',
             onChanged: (value) => setState(() => _query = value),
-            textInputAction: TextInputAction.search,
-            decoration: InputDecoration(
-              isDense: true,
-              filled: true,
-              fillColor: surfaces.cardMuted,
-              hintText: 'Hizmet ara',
-              prefixIcon: Icon(Icons.search, color: surfaces.inkMuted),
-              border: border,
-              enabledBorder: border,
-              focusedBorder: border,
-              constraints: const BoxConstraints(minHeight: AppSizes.button),
-            ),
           ),
           for (final group in ServiceGroup.values)
             if (matches.any((s) => s.group == group)) ...[

@@ -2457,6 +2457,14 @@ kareleri `tasarim-onizleme/tekrarlayanlar-uygulama-2026-11-24/`.
   ücretli dönem başlar.`). Tür kovalarına bağlı değildir.
 - **Henüz yok:** deneme bilgisini sonradan düzenleme.
 
+## Hesabı düzenle · 27 Kasım 2026
+
+Hesap ayarlarında yalnız ad ve varsayılan kapsam düzenlenir; tür ve açılış
+bakiyesi `Değiştirilemez` kartında kilitli durur. `Hesabı pasife al` onay
+paneliyle hemen uygulanır (`Hesabı etkinleştir` sorusuzdur); `Hesabı sil`
+kullanılmış hesapta pasife almayı sunar. `Değişiklikleri kaydet` satırların
+altındadır. Yeni hesapta tür ve açılış bakiyesi alanları yerindedir.
+
 ## Onaylar alttan açılan panelde · 27 Kasım 2026
 
 Geri alınması zor her eylemin onayı (silme, iptal, geri alma, çıkış, oturum

@@ -89,7 +89,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('İşletme'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Kaydet'));
+      await tester.tap(find.text('Hesabı kaydet'));
       await tester.pumpAndSettle();
 
       expect(saved, isTrue);
@@ -133,7 +133,7 @@ void main() {
       await tester.pumpAndSettle();
 
       await tester.enterText(find.byType(TextFormField).first, 'Dükkân kasası');
-      await tester.tap(find.text('Kaydet'));
+      await tester.tap(find.text('Değişiklikleri kaydet'));
       await tester.pumpAndSettle();
 
       expect(sent, TransactionScope.business);
@@ -175,7 +175,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Yok'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Kaydet'));
+      await tester.tap(find.text('Değişiklikleri kaydet'));
       await tester.pumpAndSettle();
 
       expect(sent, isNull);

@@ -1552,6 +1552,7 @@ Future<void> _openPageAccountForm(
                 load: () => pages.accountSettings(id),
                 onSave: vm.save,
                 onDelete: vm.delete,
+                isInUse: vm.isInUse,
                 readError: () => vm.message,
               ),
       ),

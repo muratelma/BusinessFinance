@@ -42,7 +42,7 @@ void main() {
       expect(find.text('Hesaplar'), findsNothing);
 
       await tester.enterText(find.byType(TextFormField).first, 'Ziraat');
-      await tester.tap(find.text('Kaydet'));
+      await tester.tap(find.text('Hesabı kaydet'));
       await tester.pumpAndSettle();
 
       expect(writes.createdName, 'Ziraat');
@@ -137,7 +137,7 @@ void main() {
     expect(find.byType(AccountFormPage), findsOneWidget);
     final name = find.byType(TextFormField).first;
     await tester.enterText(name, 'Yeni hesap adı');
-    await tester.tap(find.text('Kaydet'));
+    await tester.tap(find.text('Değişiklikleri kaydet'));
     await tester.pumpAndSettle();
     expect(writes.updatedId, 'bank');
     expect(writes.updatedName, 'Yeni hesap adı');

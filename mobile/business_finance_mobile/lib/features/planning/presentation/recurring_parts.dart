@@ -8,6 +8,7 @@ import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_surfaces.dart';
 import '../../../core/theme/app_typography.dart';
+import '../../../core/widgets/app_manage_rows.dart';
 import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/app_icon_capsule.dart';
 import '../../../core/widgets/app_money_text.dart';
@@ -663,102 +664,10 @@ class _LinePainter extends CustomPainter {
       old.fill != fill;
 }
 
-/// Yönetim ve geçmiş satırlarının ortak kartı: satırlar arası ince çizgi.
-class RecurringRowsCard extends StatelessWidget {
-  const RecurringRowsCard({
-    required this.children,
-    super.key,
-    this.indent = AppSpacing.medium,
-  });
-
-  final List<Widget> children;
-  final double indent;
-
-  @override
-  Widget build(BuildContext context) => AppCard(
-    padding: EdgeInsets.zero,
-    child: Column(
-      children: [
-        for (var i = 0; i < children.length; i++) ...[
-          if (i > 0)
-            Divider(height: 1, indent: indent, endIndent: AppSpacing.medium),
-          children[i],
-        ],
-      ],
-    ),
-  );
-}
-
-/// Yönetim listesinin satırı (`Planı duraklat`, kırmızı `Planı sil`).
-class RecurringManageRow extends StatelessWidget {
-  const RecurringManageRow({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-    super.key,
-    this.destructive = false,
-    this.value,
-  });
-
-  final IconData icon;
-  final String label;
-  final VoidCallback? onTap;
-  final bool destructive;
-  final String? value;
-
-  /// Satırın simgesi 16 dp'de başlar; ayraç yazının hizasından (52).
-  static const double dividerIndent =
-      AppSpacing.medium + 20 + AppSpacing.medium;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final surfaces = AppSurfaces.of(context);
-    final color = destructive ? theme.colorScheme.error : surfaces.ink;
-    return Semantics(
-      button: true,
-      child: InkWell(
-        onTap: onTap,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: AppSizes.button + 4),
-          child: Padding(
-            padding: const EdgeInsets.only(
-              left: AppSpacing.medium,
-              right: AppSpacing.compact,
-            ),
-            child: Row(
-              children: [
-                Icon(
-                  icon,
-                  size: 20,
-                  color: destructive ? color : surfaces.inkMuted,
-                ),
-                const SizedBox(width: AppSpacing.medium),
-                Expanded(
-                  child: Text(
-                    label,
-                    style: theme.textTheme.bodyLarge?.copyWith(color: color),
-                  ),
-                ),
-                if (value != null)
-                  Padding(
-                    padding: const EdgeInsets.only(left: AppSpacing.small),
-                    child: Text(
-                      value!,
-                      style: theme.textTheme.bodyLarge?.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                Icon(Icons.chevron_right, color: surfaces.inkMuted),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
+/// Yönetim ve geçmiş satırları ortak bileşendir (27 Kasım 2026: hesap
+/// sayfası da kullanır); eski adlar aynı bileşeni gösterir.
+typedef RecurringRowsCard = AppRowsCard;
+typedef RecurringManageRow = AppManageRow;
 
 /// Kartın içindeki tek satırlık boş durum (`Henüz ödeme yok.`).
 class RecurringEmptyRow extends StatelessWidget {

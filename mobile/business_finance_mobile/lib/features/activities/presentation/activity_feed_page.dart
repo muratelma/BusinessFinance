@@ -9,6 +9,7 @@ import '../../../core/theme/app_finance_colors.dart';
 import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_surfaces.dart';
+import '../../../core/widgets/app_search_field.dart';
 import '../../../core/widgets/app_adaptive_sheet.dart';
 import '../../../core/widgets/app_filter_strip.dart';
 import '../../../core/widgets/app_first_use_view.dart';
@@ -434,45 +435,12 @@ class _SearchField extends StatelessWidget {
   final VoidCallback onClear;
 
   @override
-  Widget build(BuildContext context) {
-    final surfaces = AppSurfaces.of(context);
-    final theme = Theme.of(context);
-    final border = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(AppRadius.field),
-      borderSide: BorderSide.none,
-    );
-    return TextField(
-      controller: controller,
-      onChanged: onChanged,
-      textInputAction: TextInputAction.search,
-      style: theme.textTheme.bodyMedium,
-      decoration: InputDecoration(
-        isDense: true,
-        filled: true,
-        fillColor: surfaces.cardMuted,
-        hintText: 'İşlem, kategori veya hesap ara',
-        hintStyle: theme.textTheme.bodyMedium?.copyWith(
-          color: surfaces.inkFaint,
-        ),
-        prefixIcon: Icon(Icons.search, size: 20, color: surfaces.inkMuted),
-        suffixIcon: controller.text.isEmpty
-            ? null
-            : IconButton(
-                tooltip: 'Aramayı temizle',
-                onPressed: onClear,
-                icon: const Icon(Icons.close, size: 20),
-              ),
-        constraints: const BoxConstraints(minHeight: 48),
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.medium,
-          vertical: AppSpacing.compact,
-        ),
-        border: border,
-        enabledBorder: border,
-        focusedBorder: border,
-      ),
-    );
-  }
+  Widget build(BuildContext context) => AppSearchField(
+    controller: controller,
+    hint: 'İşlem, kategori veya hesap ara',
+    onChanged: onChanged,
+    onClear: onClear,
+  );
 }
 
 class _QuickFilterBar extends StatelessWidget {

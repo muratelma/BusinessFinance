@@ -8,6 +8,7 @@ import '../../../core/models/transaction_scope.dart';
 import '../../../core/presentation/scope_controller.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_surfaces.dart';
+import '../../../core/widgets/app_section_header.dart';
 import '../../../core/widgets/app_account_field.dart';
 import '../../../core/widgets/app_adaptive_sheet.dart';
 import '../../../core/widgets/app_category_field.dart';
@@ -239,15 +240,7 @@ class _RecurringPlanFormPageState extends State<RecurringPlanFormPage> {
               validator: (value) => value == null ? 'Kategori seçin.' : null,
             ),
             const SizedBox(height: AppGaps.section),
-            Padding(
-              padding: const EdgeInsets.only(bottom: AppSpacing.small),
-              child: Text(
-                'Tekrar',
-                style: theme.textTheme.titleSmall?.copyWith(
-                  color: surfaces.inkMuted,
-                ),
-              ),
-            ),
+            const AppSectionHeader.form(title: 'Tekrar'),
             RecurringRowsCard(
               indent: RecurringManageRow.dividerIndent,
               children: [

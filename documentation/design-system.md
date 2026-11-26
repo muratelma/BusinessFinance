@@ -533,6 +533,35 @@ görünüyor, göz sütunu takip edemiyordu — oysa ikisi aynı bilginin iki h�
   yalnız gereken satırda. Durumun kaybolduğu satır, kullanıcıya neden buton
   olmadığını söylemez.
 
+### Arama alanı (27 Kasım 2026)
+
+**`AppSearchField`** uygulamanın tek arama alanıdır: tam yuvarlak hap
+(`AppRadius.chip`, `Abonelikler` hapıyla aynı dil), gri zemin (`cardMuted`),
+48 dp, 20 dp arama simgesi, yazı `bodyMedium`, ipucu soluk; yazı varken
+temizleme düğmesi, başlıkta açılan aramada (`onClose`) kapatma düğmesi.
+Önceden altı ekran alanı ayrı ayrı yazıyordu (köşe 16, yazı ve simge boyları
+farklı). Kullananlar: Tekrarlayanlar ve Abonelikler, İşlemler, Borç ve
+alacak, hizmet seçimi, kişi seçimi, kategori menüsü (menüde 44 dp'lik yerde).
+Yeni arama alanı elle yazılmaz.
+
+### Form bölümü ve yönetim satırları (27 Kasım 2026)
+
+- **`AppSectionHeader.form`**: formun içindeki küçük bölüm adı (`Tekrar`,
+  `Değiştirilemez`, `Hesap yönetimi`): `titleSmall`, soluk; sayfa başlığıyla
+  yarışmaz. Önceden plan formunda elle yazılıydı.
+- **`AppRowsCard`, `AppManageRow`** (`core/widgets/app_manage_rows.dart`):
+  yönetim listesinin kartı ve satırı (`Planı duraklat`, `Hesabı pasife al`,
+  kırmızı `… sil`). Planlamadaki `RecurringRowsCard` / `RecurringManageRow`
+  aynı bileşenin eski adlarıdır.
+- **Hesabı düzenle** (pano 56, A): üstte düzenlenen alanlar (ad, varsayılan
+  kapsam); `Değiştirilemez` kartında tür ve açılış bakiyesi kilit
+  simgesiyle; `Hesap yönetimi`nde pasife alma / etkinleştirme ve silme;
+  `Değişiklikleri kaydet` satırların altında, plan formundaki gibi 24 dp
+  arayla (sayfanın dibine sabitlenmez).
+  Anahtar yoktur; pasif hesapta üstte durum notu.
+- **`AppSheetInsets.textActionBottom`** (16 dp): yazı düğmesiyle (`Vazgeç`)
+  biten panelin altı; dolgulu düğmeli panellerin 20 dp'si değişmez.
+
 ### Onay paneli (27 Kasım 2026)
 
 `AppConfirmDialog` alttan açılan paneldir (geniş ekranda aynı içerik kutudur,

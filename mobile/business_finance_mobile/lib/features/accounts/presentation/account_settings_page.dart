@@ -11,12 +11,16 @@ class AccountSettingsPage extends StatefulWidget {
     required this.load,
     required this.onSave,
     required this.onDelete,
+    this.isInUse,
     this.readError,
     super.key,
   });
   final Future<Account> Function() load;
   final SaveAccount onSave;
   final DeleteAccount onDelete;
+
+  /// Silme onayından önce: kullanılmış hesap silinmez, pasife alınır.
+  final Future<bool?> Function(Account account)? isInUse;
   final String? Function()? readError;
   @override
   State<AccountSettingsPage> createState() => _AccountSettingsPageState();
@@ -33,6 +37,7 @@ class _AccountSettingsPageState extends State<AccountSettingsPage> {
           account: snapshot.data,
           onSave: widget.onSave,
           onDelete: widget.onDelete,
+          isInUse: widget.isInUse,
           readError: widget.readError,
         );
       }

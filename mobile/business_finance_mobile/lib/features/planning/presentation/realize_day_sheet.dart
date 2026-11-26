@@ -20,18 +20,26 @@ Future<bool> confirmSkippingEarlierItem(
   context: context,
   subject: AppConfirmSubject(
     title: title,
-    detail: 'Vade ${DateText.dayMonth(dueDate)}',
+    // Kayıt günü başlıkta: göz önce bekleyen vadeyi görür (pano 55).
+    detail:
+        'Vade ${DateText.dayMonth(dueDate)} · kayıt günü '
+        '${DateText.dayMonth(paidOn)}',
     mark: const AppIconCapsule(icon: Icons.event_repeat),
   ),
   title: 'Önceki vade bekliyor',
+  // Üç kısa satır; hiçbiri ikinci satıra taşmaz (kullanıcı, 27 Kasım 2026).
   lines: [
-    AppConfirmLine.note(_pendingSentence(pendingDate, pendingCount)),
+    AppConfirmLine.warning(_pendingSentence(pendingDate, pendingCount)),
     AppConfirmLine.note(
-      'Bu kayıt yalnız ${DateText.dayMonth(dueDate)} vadesini kapatır; '
-      '${(pendingCount ?? 1) > 1 ? 'öncekiler' : 'önceki'} beklemeye devam '
-      'eder.',
+      'Bu kayıt yalnız ${DateText.dayMonth(dueDate)} vadesini kapatır',
     ),
-    AppConfirmLine.note('Kayıt günü: ${DateText.dayMonthYear(paidOn)}.'),
+    AppConfirmLine.note(
+      (pendingCount ?? 1) > 1
+          ? 'Öncekiler beklemeye devam eder'
+          : pendingDate == null
+          ? 'Önceki vade beklemeye devam eder'
+          : '${DateText.dayMonth(pendingDate)} vadesi beklemeye devam eder',
+    ),
   ],
   confirmLabel: 'Yine de gerçekleştir',
 );
@@ -40,12 +48,11 @@ Future<bool> confirmSkippingEarlierItem(
 /// (eski sunucu) gün verilmeden söylenir.
 String _pendingSentence(String? pendingDate, int? pendingCount) {
   if (pendingDate == null) {
-    return 'Bu planın daha önceki bir vadesi hâlâ bekliyor.';
+    return 'Önceki bir vade hâlâ ödenmedi';
   }
   final day = DateText.dayMonth(pendingDate);
   if ((pendingCount ?? 1) > 1) {
-    return 'Bu planın daha önceki $pendingCount vadesi hâlâ bekliyor; ilki '
-        '$day.';
+    return '$pendingCount önceki vade ödenmedi; ilki $day';
   }
-  return 'Bu planın $day vadesi hâlâ bekliyor.';
+  return '$day vadesi hâlâ ödenmedi';
 }

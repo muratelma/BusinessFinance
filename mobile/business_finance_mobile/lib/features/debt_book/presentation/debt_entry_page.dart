@@ -4,9 +4,8 @@ import 'package:provider/provider.dart';
 import '../../../core/models/transaction_scope.dart';
 import '../../../core/presentation/financial_data_changes.dart';
 import '../../../core/presentation/scope_controller.dart';
-import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
-import '../../../core/theme/app_surfaces.dart';
+import '../../../core/widgets/app_search_field.dart';
 import '../../../core/widgets/app_adaptive_sheet.dart';
 import '../../../core/widgets/app_category_field.dart';
 import '../../../core/widgets/app_filter_sheet.dart';
@@ -231,7 +230,6 @@ class _DebtPersonPickerSheetState extends State<DebtPersonPickerSheet> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final surfaces = AppSurfaces.of(context);
     final query = _query.text.trim();
     final lower = query.toLowerCase();
     final matches = [
@@ -242,10 +240,6 @@ class _DebtPersonPickerSheetState extends State<DebtPersonPickerSheet> {
     ];
     final exact = widget.people.any(
       (person) => person.name.toLowerCase() == lower,
-    );
-    final border = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(AppRadius.field),
-      borderSide: BorderSide.none,
     );
     return SafeArea(
       child: Padding(
@@ -284,26 +278,11 @@ class _DebtPersonPickerSheetState extends State<DebtPersonPickerSheet> {
                 child: const Text('Kişiyi ekle'),
               ),
             ] else ...[
-              TextField(
+              AppSearchField(
                 controller: _query,
+                hint: 'Kişi ara ya da yeni ad yaz',
                 autofocus: true,
                 onChanged: (_) => setState(() {}),
-                style: theme.textTheme.bodyMedium,
-                decoration: InputDecoration(
-                  isDense: true,
-                  filled: true,
-                  fillColor: surfaces.cardMuted,
-                  hintText: 'Kişi ara ya da yeni ad yaz',
-                  prefixIcon: Icon(
-                    Icons.search,
-                    size: 20,
-                    color: surfaces.inkMuted,
-                  ),
-                  constraints: const BoxConstraints(minHeight: 48),
-                  border: border,
-                  enabledBorder: border,
-                  focusedBorder: border,
-                ),
               ),
               const SizedBox(height: AppGaps.block),
               Flexible(

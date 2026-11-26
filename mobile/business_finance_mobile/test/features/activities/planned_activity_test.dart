@@ -257,6 +257,36 @@ void main() {
       expect(find.text('Ödedim ›'), findsOneWidget);
     });
 
+    // Günün diğer kayıtları küçük noktayla çizgiye bağlanır; çizgi
+    // günün son kaydında yarıda bitmez (pano 57 B, 27 Kasım 2026).
+    testWidgets('günün ikinci kaydı küçük noktayla çizgide durur', (
+      tester,
+    ) async {
+      await _pumpPageWith(
+        tester,
+        _FakeRepository(
+          page: _page([
+            _activity(actionTargetId: 'plan-1', title: 'Kira'),
+            _activity(actionTargetId: 'plan-2', title: 'Aidat'),
+          ]),
+        ),
+      );
+
+      RenderObject timelineOf(String title) => tester.renderObject(
+        find
+            .descendant(
+              of: find.ancestor(
+                of: find.text(title),
+                matching: find.byType(InkWell),
+              ),
+              matching: find.byType(CustomPaint),
+            )
+            .first,
+      );
+      expect(timelineOf('Kira'), paints..circle(radius: 5));
+      expect(timelineOf('Aidat'), paints..circle(radius: 3));
+    });
+
     testWidgets('explains an attention state in words', (tester) async {
       await _pumpPageWith(
         tester,

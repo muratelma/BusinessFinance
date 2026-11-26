@@ -4,8 +4,8 @@ import '../theme/app_finance_colors.dart';
 import '../theme/app_radius.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_surfaces.dart';
+import '../theme/app_typography.dart';
 import 'app_adaptive_sheet.dart';
-import 'app_pay_parts.dart';
 
 /// Geri alınması zor bir eylemden önceki açık onay: alttan açılan panel
 /// (kullanıcı kararı, 27 Kasım 2026; panolar
@@ -97,7 +97,7 @@ class AppConfirmSubject {
   final Widget? mark;
 }
 
-enum AppConfirmLineKind { removed, kept, restored, note }
+enum AppConfirmLineKind { removed, kept, restored, note, warning }
 
 /// Bir sonuç satırı.
 class AppConfirmLine {
@@ -110,6 +110,10 @@ class AppConfirmLine {
 
   /// Sonuç değil, kural ya da bilgi.
   const AppConfirmLine.note(this.text) : kind = AppConfirmLineKind.note;
+
+  /// Kararı veren kişinin önce görmesi gereken durum: sarı simge, kalın
+  /// yazı (`15 Ekim vadesi hâlâ ödenmedi`).
+  const AppConfirmLine.warning(this.text) : kind = AppConfirmLineKind.warning;
 
   final AppConfirmLineKind kind;
   final String text;
@@ -155,27 +159,24 @@ class _ConfirmPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final record = subject;
-    // Alt boşluk panellerin ortak kuralıdır (`AppSheetInsets.actions`, 20
-    // dp; 25 Kasım 2026): sistem çubuğunun payı eklenmez, çizgisi kaybolan
-    // telefonda altta büyük boşluk kalıyordu.
+    // Alt boşluk ortak kuraldır: sistem çubuğunun payı eklenmez (25 Kasım
+    // 2026); panel yazı düğmesiyle bittiği için `textActionBottom`.
     return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(
         AppSheetInsets.edge,
         AppSheetInsets.top(context),
         AppSheetInsets.edge,
-        AppSheetInsets.actions.bottom,
+        AppSheetInsets.textActionBottom,
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (record != null) ...[
-            AppPayHeader(
-              title: record.title,
-              mark: record.mark,
-              status: TextSpan(text: record.detail ?? ''),
-            ),
-            const SizedBox(height: AppSpacing.large),
+            _SubjectHeader(record),
+            // Ad sorudan küçük olduğu için ayrımı boyut yapar; 24 dp
+            // gerekmez (pano 55, kullanıcı kararı 27 Kasım 2026).
+            const SizedBox(height: AppSpacing.medium),
           ],
           Semantics(
             header: true,
@@ -210,6 +211,52 @@ class _ConfirmPanel extends StatelessWidget {
   }
 }
 
+/// Kararın konusu: logo ya da simge, ad ve soluk ayrıntı. Ad 18 sp ve yarı
+/// kalındır; soru (22 sp, kalın) ile yarışmaz (pano 55, 1. seçenek).
+class _SubjectHeader extends StatelessWidget {
+  const _SubjectHeader(this.subject);
+
+  final AppConfirmSubject subject;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final surfaces = AppSurfaces.of(context);
+    final mark = subject.mark;
+    return Row(
+      children: [
+        if (mark != null) ...[mark, const SizedBox(width: AppSpacing.compact)],
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                subject.title,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontSize: AppTextSizes.section,
+                  fontWeight: FontWeight.w600,
+                  height: 1.25,
+                ),
+              ),
+              if (subject.detail case final detail?) ...[
+                const SizedBox(height: AppSpacing.xxSmall),
+                Text(
+                  detail,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: surfaces.inkMuted,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _LineRow extends StatelessWidget {
   const _LineRow(this.line);
 
@@ -228,6 +275,10 @@ class _LineRow extends StatelessWidget {
       AppConfirmLineKind.kept => (Icons.check_circle_outline, colors.income),
       AppConfirmLineKind.restored => (Icons.replay, surfaces.inkMuted),
       AppConfirmLineKind.note => (Icons.info_outline, surfaces.inkMuted),
+      AppConfirmLineKind.warning => (
+        Icons.error_outline,
+        colors.onTrialContainer,
+      ),
     };
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: AppSpacing.xSmall),
@@ -246,6 +297,9 @@ class _LineRow extends StatelessWidget {
                 color: line.kind == AppConfirmLineKind.note
                     ? surfaces.inkMuted
                     : surfaces.ink,
+                fontWeight: line.kind == AppConfirmLineKind.warning
+                    ? FontWeight.w600
+                    : null,
               ),
             ),
           ),

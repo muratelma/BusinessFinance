@@ -55,7 +55,7 @@ void main() {
     expect(find.byType(AccountFormPage), findsOneWidget);
 
     await tester.enterText(find.byType(TextFormField).first, 'Ziraat');
-    await tester.tap(find.text('Kaydet'));
+    await tester.tap(find.text('Hesabı kaydet'));
     await tester.pumpAndSettle();
 
     expect(accounts.created, 'Ziraat');

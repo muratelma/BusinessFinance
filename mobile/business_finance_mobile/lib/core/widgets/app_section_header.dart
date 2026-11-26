@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_breakpoints.dart';
 import '../theme/app_spacing.dart';
+import '../theme/app_surfaces.dart';
 
 /// Bölüm başlığı ve isteğe bağlı yan eylemi.
 ///
@@ -19,7 +20,19 @@ class AppSectionHeader extends StatelessWidget {
     super.key,
     this.trailing,
     this.padding,
-  });
+  }) : form = false;
+
+  /// Formun içindeki küçük bölüm adı (`Tekrar`, `Değiştirilemez`): alanların
+  /// arasında sayfa başlığıyla yarışmaz; soluk ve küçük (27 Kasım 2026).
+  const AppSectionHeader.form({
+    required this.title,
+    super.key,
+    this.trailing,
+    this.padding,
+  }) : form = true;
+
+  /// Form içi bölüm adı mı.
+  final bool form;
 
   final String title;
   final Widget? trailing;
@@ -34,7 +47,14 @@ class AppSectionHeader extends StatelessWidget {
         padding ?? const EdgeInsets.only(bottom: AppGaps.sectionTitle);
     final heading = Semantics(
       header: true,
-      child: Text(title, style: Theme.of(context).textTheme.titleMedium),
+      child: Text(
+        title,
+        style: form
+            ? Theme.of(context).textTheme.titleSmall?.copyWith(
+                color: AppSurfaces.of(context).inkMuted,
+              )
+            : Theme.of(context).textTheme.titleMedium,
+      ),
     );
     // Büyük yazıda yan eylem başlığın yanına sığmaz; altına iner.
     if (trailing != null && context.usesLargeText) {

@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/models/transaction_scope.dart';
-import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_surfaces.dart';
+import '../../../core/widgets/app_search_field.dart';
 import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/app_first_use_view.dart';
 import '../../../core/widgets/app_no_results_view.dart';
@@ -419,42 +419,11 @@ class _SearchField extends StatelessWidget {
   final VoidCallback onClose;
 
   @override
-  Widget build(BuildContext context) {
-    final surfaces = AppSurfaces.of(context);
-    final theme = Theme.of(context);
-    final border = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(AppRadius.field),
-      borderSide: BorderSide.none,
-    );
-    return TextField(
-      controller: controller,
-      autofocus: controller.text.isEmpty,
-      onChanged: onChanged,
-      textInputAction: TextInputAction.search,
-      style: theme.textTheme.bodyMedium,
-      decoration: InputDecoration(
-        isDense: true,
-        filled: true,
-        fillColor: surfaces.cardMuted,
-        hintText: 'Kişi ya da kayıt ara',
-        hintStyle: theme.textTheme.bodyMedium?.copyWith(
-          color: surfaces.inkFaint,
-        ),
-        prefixIcon: Icon(Icons.search, size: 20, color: surfaces.inkMuted),
-        suffixIcon: IconButton(
-          tooltip: 'Aramayı kapat',
-          onPressed: onClose,
-          icon: const Icon(Icons.close, size: 20),
-        ),
-        constraints: const BoxConstraints(minHeight: 48),
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.medium,
-          vertical: AppSpacing.compact,
-        ),
-        border: border,
-        enabledBorder: border,
-        focusedBorder: border,
-      ),
-    );
-  }
+  Widget build(BuildContext context) => AppSearchField(
+    controller: controller,
+    hint: 'Kişi ya da kayıt ara',
+    autofocus: controller.text.isEmpty,
+    onChanged: onChanged,
+    onClose: onClose,
+  );
 }

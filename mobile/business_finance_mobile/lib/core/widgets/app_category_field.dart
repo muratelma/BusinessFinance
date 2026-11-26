@@ -5,6 +5,7 @@ import '../models/transaction_scope.dart';
 import '../theme/app_breakpoints.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_surfaces.dart';
+import 'app_search_field.dart';
 import 'app_animated_menu.dart';
 import 'app_category_icon.dart';
 import 'app_form_sheet.dart';
@@ -642,12 +643,6 @@ class _AppCategoryFieldState extends State<AppCategoryField>
   );
 
   Widget _search(BuildContext context) {
-    final surfaces = AppSurfaces.of(context);
-    final theme = Theme.of(context);
-    OutlineInputBorder border(Color color) => OutlineInputBorder(
-      borderRadius: BorderRadius.circular(AppRadius.inner),
-      borderSide: BorderSide(color: color, width: 2),
-    );
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.small,
@@ -657,48 +652,16 @@ class _AppCategoryFieldState extends State<AppCategoryField>
       ),
       child: SizedBox(
         height: 44,
-        child: ValueListenableBuilder(
-          valueListenable: _query,
-          builder: (context, value, _) => TextField(
-            controller: _query,
-            focusNode: _searchFocus,
-            onChanged: (_) => setState(() => _expanded = null),
-            textInputAction: TextInputAction.search,
-            style: theme.textTheme.bodyLarge?.copyWith(
-              fontSize: AppTextSizes.compact,
-            ),
-            decoration: InputDecoration(
-              isDense: true,
-              filled: true,
-              fillColor: surfaces.cardMuted,
-              hintText: 'Kategori ara',
-              contentPadding: const EdgeInsets.symmetric(
-                vertical: AppSpacing.compact,
-              ),
-              prefixIcon: Icon(
-                Icons.search,
-                size: 20,
-                color: surfaces.inkMuted,
-              ),
-              suffixIcon: value.text.isEmpty
-                  ? null
-                  : IconButton(
-                      tooltip: 'Aramayı temizle',
-                      icon: Icon(
-                        Icons.close,
-                        size: 20,
-                        color: surfaces.inkMuted,
-                      ),
-                      onPressed: () => setState(() {
-                        _query.clear();
-                        _expanded = null;
-                      }),
-                    ),
-              border: border(Colors.transparent),
-              enabledBorder: border(Colors.transparent),
-              focusedBorder: border(theme.colorScheme.primary),
-            ),
-          ),
+        // Menüdeki yeri 44 dp; görünüş uygulamanın tek arama alanından.
+        child: AppSearchField(
+          controller: _query,
+          focusNode: _searchFocus,
+          hint: 'Kategori ara',
+          onChanged: (_) => setState(() => _expanded = null),
+          onClear: () => setState(() {
+            _query.clear();
+            _expanded = null;
+          }),
         ),
       ),
     );

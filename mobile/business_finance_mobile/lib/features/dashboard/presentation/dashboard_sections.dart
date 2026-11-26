@@ -998,6 +998,7 @@ class _TimelineRow extends StatelessWidget {
                       line: surfaces.border,
                       ink: surfaces.ink,
                       fill: surfaces.card,
+                      minor: surfaces.inkFaint,
                     ),
                   ),
                 ),
@@ -1039,6 +1040,8 @@ class _TimelineRow extends StatelessWidget {
 }
 
 /// Zaman çizelgesinin dikey çizgisi ve noktası; bugünün kaydı dolu nokta.
+/// Günün diğer kayıtları küçük gri noktayla çizgiye bağlanır; Planlananlar
+/// ile aynı kural (pano 57 B, 27 Kasım 2026).
 class _TimelinePainter extends CustomPainter {
   const _TimelinePainter({
     required this.first,
@@ -1047,6 +1050,7 @@ class _TimelinePainter extends CustomPainter {
     required this.line,
     required this.ink,
     required this.fill,
+    required this.minor,
     this.dot = true,
   });
 
@@ -1057,6 +1061,9 @@ class _TimelinePainter extends CustomPainter {
   final Color line;
   final Color ink;
   final Color fill;
+
+  /// Günün diğer kayıtlarının küçük noktası.
+  final Color minor;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -1070,7 +1077,10 @@ class _TimelinePainter extends CustomPainter {
       Offset(centerX, last ? centerY : size.height),
       linePaint,
     );
-    if (!dot) return;
+    if (!dot) {
+      canvas.drawCircle(Offset(centerX, centerY), 3, Paint()..color = minor);
+      return;
+    }
     canvas.drawCircle(Offset(centerX, centerY), 5, Paint()..color = ink);
     if (!filled) {
       canvas.drawCircle(Offset(centerX, centerY), 3, Paint()..color = fill);
@@ -1085,6 +1095,7 @@ class _TimelinePainter extends CustomPainter {
       oldDelegate.filled != filled ||
       oldDelegate.line != line ||
       oldDelegate.ink != ink ||
+      oldDelegate.minor != minor ||
       oldDelegate.fill != fill;
 }
 
