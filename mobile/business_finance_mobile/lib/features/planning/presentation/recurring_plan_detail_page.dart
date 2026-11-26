@@ -6,8 +6,10 @@ import '../../../core/presentation/financial_data_changes.dart';
 import '../../../core/presentation/scope_controller.dart';
 import '../../../core/theme/app_breakpoints.dart';
 import '../../../core/theme/app_radius.dart';
+import '../../../core/theme/app_finance_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_surfaces.dart';
+import '../../../core/widgets/app_animated_menu.dart';
 import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/app_confirm_dialog.dart';
 import '../../../core/widgets/app_money_text.dart';
@@ -61,18 +63,24 @@ class RecurringPlanDetailPage extends StatelessWidget {
                 title: view?.title ?? 'Plan',
                 onBack: () => Navigator.maybePop(context),
                 actions: [
-                  // Biten planın değiştirilecek geleceği yok. Yazının sağ
-                  // kenarı kartların kenarında biter (8 + 4 + 4 = 16).
+                  // Başlıkta iki eş simge: yıldız ve kalem (pano 51 D;
+                  // kullanıcı kararı, 27 Kasım 2026). Yazılı `Düzenle` ile
+                  // simge yan yana iken hizası tutmuyordu.
+                  if (view != null && view.plan.canStar)
+                    RecurringStarAction(
+                      plan: view.plan,
+                      enabled: !controller.isSubmitting,
+                      onToggle: (strip) =>
+                          _toggleStar(context, snapshot!, view, strip),
+                    ),
+                  // Biten planın değiştirilecek geleceği yok.
                   if (view != null && view.canEdit)
-                    Padding(
-                      padding: const EdgeInsets.only(right: AppSpacing.xSmall),
-                      child: AppTextAction(
-                        label: 'Düzenle',
-                        icon: Icons.edit_outlined,
-                        onPressed: controller.isSubmitting
-                            ? null
-                            : () => _edit(context, snapshot!, view),
-                      ),
+                    IconButton(
+                      tooltip: 'Düzenle',
+                      icon: const Icon(Icons.edit_outlined),
+                      onPressed: controller.isSubmitting
+                          ? null
+                          : () => _edit(context, snapshot!, view),
                     ),
                 ],
               ),
@@ -363,6 +371,85 @@ class RecurringPlanDetailPage extends StatelessWidget {
           editing: view.plan,
           effectiveDates: [for (final due in view.allOpen) due.date],
         );
+
+  /// Bir şeridin yıldızı. Sınır doluysa istek gitmeden söylenir ve şeritte
+  /// yer tutan kayıtlar adlarıyla yazılır; sunucu da aynı sınırı uygular.
+  /// Bu ay vadesi olmayan kayıt şeritte görünmez: bildirim bunu söyler
+  /// (Exxen: deneme süren abonelik yıldızlanıp şeritte çıkmıyordu).
+  Future<void> _toggleStar(
+    BuildContext context,
+    PlanningSnapshot snapshot,
+    RecurringPlanView view,
+    SummaryStrip strip,
+  ) async {
+    final messenger = ScaffoldMessenger.of(context);
+    // Bildirim panodaki gibi başında simgeyle (kullanıcı, 26 Kasım 2026).
+    final accent = Theme.of(context).colorScheme.inversePrimary;
+    void say(String text, IconData icon) => messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Row(
+            children: [
+              Icon(icon, color: accent, size: AppSpacing.step20),
+              const SizedBox(width: AppSpacing.small),
+              Expanded(child: Text(text)),
+            ],
+          ),
+        ),
+      );
+    final starring = !view.plan.isStarredIn(strip);
+    final starred = [
+      for (final plan in snapshot.recurringTransactions)
+        if (plan.isActive && plan.isStarredIn(strip)) plan,
+    ];
+    final limit =
+        '${strip.label} şeridinde ${starred.length} kayıt var: '
+        '${starred.map(_planName).join(', ')}. Önce birinin yıldızını '
+        'kaldırın.';
+    if (starring && starred.length >= RecurringTransactionItem.maximumStarred) {
+      say(limit, Icons.info_outline);
+      return;
+    }
+    final done = await controller.setRecurringStar(
+      view.plan.id,
+      strip,
+      starring,
+    );
+    if (!done) {
+      say(
+        controller.lastErrorCode == 'recurring.star_limit'
+            ? 'En fazla ${RecurringTransactionItem.maximumStarred} kayıt '
+                  'şeritte gösterilebilir. Önce birinin yıldızını kaldırın.'
+            : controller.errorMessage ?? 'Yıldız kaydedilemedi.',
+        Icons.info_outline,
+      );
+      return;
+    }
+    if (!starring) {
+      say('${strip.label} şeridinden kaldırıldı', Icons.star_outline_rounded);
+      return;
+    }
+    final summary = snapshot.recurringSummary;
+    final dueThisMonth =
+        summary == null ||
+        summary.dues.any((due) {
+          final date = DateTime.tryParse(due.date);
+          return due.planId == view.plan.id && date?.month == summary.month;
+        });
+    say(
+      [
+        '${strip.label} şeridine eklendi.',
+        if (!dueThisMonth) 'Bu ay vadesi yok; vadesi olan ayda görünür.',
+        if (starred.isEmpty) 'Şeritte artık yalnız yıldızlılar görünür.',
+      ].join(' '),
+      Icons.star_rounded,
+    );
+  }
+
+  String _planName(RecurringTransactionItem plan) =>
+      plan.description ??
+      (plan.kind == 'income' ? 'Düzenli gelir' : 'Düzenli gider');
 
   Future<void> _act(
     BuildContext context,
@@ -951,4 +1038,123 @@ class _HistoryPage extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// Başlığın yıldızı. Planda tek dokunuşla Tekrarlayanlar şeridi; abonelikte
+/// iki şerit ayrı seçildiği için dokununca iki satırlı menü açılır (pano 51
+/// A'nın menüsü, D'nin yeri). Yıldız, kayıt bir şeritte bile yıldızlıysa
+/// doludur.
+class RecurringStarAction extends StatelessWidget {
+  const RecurringStarAction({
+    required this.plan,
+    required this.enabled,
+    required this.onToggle,
+    super.key,
+  });
+
+  final RecurringTransactionItem plan;
+  final bool enabled;
+  final ValueChanged<SummaryStrip> onToggle;
+
+  static const double _menuWidth = 260;
+
+  @override
+  Widget build(BuildContext context) {
+    final starred =
+        plan.isStarredInRecurring ||
+        (plan.isSubscription && plan.isStarredInSubscriptions);
+    Widget button(VoidCallback onPressed, {String? tooltip}) => IconButton(
+      tooltip: tooltip,
+      onPressed: enabled ? onPressed : null,
+      icon: Icon(
+        starred ? Icons.star_rounded : Icons.star_outline_rounded,
+        color: starred ? AppFinanceColors.of(context).neutral : null,
+      ),
+    );
+    if (!plan.isSubscription) {
+      return button(
+        () => onToggle(SummaryStrip.recurring),
+        tooltip: plan.isStarredInRecurring
+            ? 'Şeritten kaldır'
+            : 'Şeritte göster',
+      );
+    }
+    final width = MediaQuery.sizeOf(context).width;
+    return AppAnimatedMenu(
+      menuWidth: _menuWidth,
+      menuScreenLeft: width - _menuWidth - AppSpacing.medium,
+      expectedHeight: 140,
+      builder: (context, open, toggle) =>
+          button(toggle, tooltip: 'Özet şeridinde göster'),
+      menuBuilder: (context, close) {
+        final theme = Theme.of(context);
+        final surfaces = AppSurfaces.of(context);
+        final blue = AppFinanceColors.of(context).neutral;
+        Widget row(SummaryStrip strip) {
+          final on = plan.isStarredIn(strip);
+          return Semantics(
+            button: true,
+            selected: on,
+            child: InkWell(
+              onTap: () {
+                close();
+                onToggle(strip);
+              },
+              child: SizedBox(
+                height: AppSizes.button,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.medium,
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        on ? Icons.star_rounded : Icons.star_outline_rounded,
+                        color: on ? blue : surfaces.inkMuted,
+                      ),
+                      const SizedBox(width: AppSpacing.compact),
+                      Expanded(
+                        child: Text(
+                          strip.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodyLarge,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          );
+        }
+
+        return Padding(
+          padding: const EdgeInsets.symmetric(vertical: AppSpacing.xSmall),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.medium,
+                  AppSpacing.small,
+                  AppSpacing.medium,
+                  AppSpacing.xSmall,
+                ),
+                child: Text(
+                  'Özet şeridinde göster',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: surfaces.inkMuted,
+                  ),
+                ),
+              ),
+              row(SummaryStrip.recurring),
+              row(SummaryStrip.subscriptions),
+            ],
+          ),
+        );
+      },
+    );
+  }
 }

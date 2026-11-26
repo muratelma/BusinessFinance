@@ -58,7 +58,8 @@ public sealed class MigrationHistoryTests
         "AddCounterpartyCardPayments",
         "AddCounterpartyWriteOffsAndRemainderDiscounts",
         "AddSubscriptionsAndPlanRetirement",
-        "AdoptSubscriptionCategories"
+        "AdoptSubscriptionCategories",
+        "AddRecurringStars"
     ];
 
     [Fact]
@@ -1394,6 +1395,37 @@ public sealed class MigrationHistoryTests
             Assert.Contains("[Type] = 2 AND c.[Role] IS NULL", sql, StringComparison.Ordinal);
             Assert.Contains("o.[Role] = 5", sql, StringComparison.Ordinal);
             Assert.Contains("[Rank] = 1", sql, StringComparison.Ordinal);
+        }
+    }
+
+    /// <summary>
+    /// İki yıldız kolonu önce boş olabilir eklenir, mevcut planlar yıldızsız
+    /// doldurulur, sonra zorunlu yapılır; kalıcı DEFAULT bırakılmaz.
+    /// </summary>
+    [Fact]
+    public void AddRecurringStars_BackfillsBeforeMakingTheColumnsRequired()
+    {
+        var migration = LoadMigrations(out var context).Single(entry =>
+            entry.Id.EndsWith("_AddRecurringStars", StringComparison.Ordinal));
+        using (context)
+        {
+            var up = migration.Migration.UpOperations.ToList();
+            string[] columns = ["IsStarredInRecurring", "IsStarredInSubscriptions"];
+            for (var i = 0; i < 2; i++)
+            {
+                var add = Assert.IsType<AddColumnOperation>(up[i]);
+                Assert.Equal(columns[i], add.Name);
+                Assert.True(add.IsNullable);
+                Assert.Null(add.DefaultValue);
+                var alter = Assert.IsType<AlterColumnOperation>(up[3 + i]);
+                Assert.Equal(columns[i], alter.Name);
+                Assert.False(alter.IsNullable);
+                Assert.Null(alter.DefaultValue);
+            }
+
+            var sql = Assert.IsType<SqlOperation>(up[2]).Sql;
+            Assert.Contains("[IsStarredInRecurring] = 0", sql, StringComparison.Ordinal);
+            Assert.Contains("[IsStarredInSubscriptions] = 0", sql, StringComparison.Ordinal);
         }
     }
 

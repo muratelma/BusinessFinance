@@ -32,7 +32,9 @@ public sealed record RecurringTransactionDto(
     string? ServiceKey = null,
     DateOnly? TrialEndsOn = null,
     SubscriptionTrialIntent? TrialIntent = null,
-    int? TrialReminderDays = null);
+    int? TrialReminderDays = null,
+    bool IsStarredInRecurring = false,
+    bool IsStarredInSubscriptions = false);
 
 /// <summary>
 /// Aboneliklere ayda giden para: yıllık ve üç aylık ücretler aya bölünür,
@@ -184,6 +186,8 @@ public sealed record RealizeRecurringOccurrenceResult(
     CardChargeDto? Charge);
 
 public sealed record SetRecurringActiveCommand(Guid RecurringTransactionId, bool IsActive);
+
+public sealed record SetRecurringStarCommand(Guid RecurringTransactionId, RecurringStrip Strip, bool IsStarred);
 
 public sealed record GenerateRecurringOccurrencesCommand(DateOnly ThroughDate);
 

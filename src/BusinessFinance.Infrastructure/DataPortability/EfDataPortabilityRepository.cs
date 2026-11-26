@@ -21,12 +21,14 @@ public sealed class EfDataPortabilityRepository(
     IAttachmentFileInspector? attachmentInspector = null)
     : IDataPortabilityRepository
 {
-    internal const int SchemaVersion = 15;
+    internal const int SchemaVersion = 16;
 
     /// <summary>
     /// Versions this build can restore. Only <see cref="SchemaVersion"/> is written.
     /// </summary>
     /// <remarks>
+    /// v16 planın iki özet şeridindeki yıldızını taşır; v15 dosyasında yoktur
+    /// ve yıldızsız okunur: o sürümde yıldız yoktu.
     /// v15 aboneliği (hizmet anahtarı, ücretsiz deneme) ve silinmiş planı taşır;
     /// eski dosyada yoktur ve boş okunur: o planlar sıradan plandır.
     /// v14 kişinin türünü ve kişiye verilen ya da kişiden alınan borç parayı
@@ -48,7 +50,7 @@ public sealed class EfDataPortabilityRepository(
     /// boyutundan yoksundu (ADR 0013). Bu yüzden eski yedekler yükseltilmez,
     /// <c>restore.unsupported_version</c> ile reddedilir.
     /// </remarks>
-    private static readonly int[] SupportedSchemaVersions = [11, 12, 13, 14, 15];
+    private static readonly int[] SupportedSchemaVersions = [11, 12, 13, 14, 15, 16];
 
     internal const int MaximumPayloadBytes = 10 * 1024 * 1024;
     internal const int MaximumEntities = 50_000;
@@ -543,7 +545,7 @@ public sealed class EfDataPortabilityRepository(
                         o.ClosedByTransactionId, o.ClosedByChargeId, o.ClosedAtUtc)).ToArray(),
                 x.SourceType, x.OccurrenceLimit, x.GeneratedOccurrenceCount, x.CreditCardId,
                 x.TaxKind, x.DayOfMonth, x.SelectedMonths, x.ServiceKey, x.TrialEndsOn, x.TrialIntent,
-                x.TrialReminderDays, x.DeletedAtUtc)).ToArray(),
+                x.TrialReminderDays, x.DeletedAtUtc, x.IsStarredInRecurring, x.IsStarredInSubscriptions)).ToArray(),
             batches.Select(x => new ImportBatchBackup(x.Id, x.FileName, x.FileFingerprint, x.FileSizeBytes,
                 x.EncodingName, x.Delimiter, x.DateColumn, x.AmountColumn, x.DescriptionColumn,
                 x.ReferenceColumn, x.DateFormat, x.DecimalSeparator, x.Status, x.CreatedAtUtc,
@@ -844,6 +846,13 @@ public sealed class EfDataPortabilityRepository(
                     item.DeletedAtUtc);
                 if (entity.SourceType != item.SourceType)
                     throw Invalid("Recurring source must match its source type.");
+                entity.SetStarred(RecurringStrip.Recurring, item.IsStarredInRecurring);
+                if (item.IsStarredInSubscriptions)
+                {
+                    if (!entity.IsSubscription)
+                        throw Invalid("Only a subscription can be starred in the subscriptions strip.");
+                    entity.SetStarred(RecurringStrip.Subscriptions, true);
+                }
 
                 // Plan geçmişi yeniden oynanarak kurulmuyor: ritmi sonradan
                 // değişmiş bir planın eski kalemleri yeni ritme uymaz. Kalemler
@@ -1981,7 +1990,8 @@ internal sealed record RecurringBackup(Guid Id, Guid? AccountId, Guid CategoryId
     RecurringSourceType? SourceType, int? OccurrenceLimit, int GeneratedOccurrenceCount,
     Guid? CreditCardId = null, TaxKind? TaxKind = null, int? DayOfMonth = null, int? SelectedMonths = null,
     string? ServiceKey = null, DateOnly? TrialEndsOn = null, SubscriptionTrialIntent? TrialIntent = null,
-    int? TrialReminderDays = null, DateTime? DeletedAtUtc = null);
+    int? TrialReminderDays = null, DateTime? DeletedAtUtc = null, bool IsStarredInRecurring = false,
+    bool IsStarredInSubscriptions = false);
 
 /// <summary>
 /// Kalemin anlık görüntüsü. Kaynak, kategori, kapsam ve tutar plandan farklı

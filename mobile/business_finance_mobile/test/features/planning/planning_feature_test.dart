@@ -15,6 +15,7 @@ import 'package:business_finance_mobile/features/planning/data/planning_models.d
 import 'package:business_finance_mobile/features/planning/data/planning_repository.dart';
 import 'package:business_finance_mobile/features/planning/presentation/planning_controller.dart';
 import 'package:business_finance_mobile/features/planning/presentation/planning_page.dart';
+import 'package:business_finance_mobile/features/planning/presentation/recurring_month_strip.dart';
 import 'package:business_finance_mobile/features/planning/presentation/recurring_plan_detail_page.dart';
 import 'package:business_finance_mobile/features/planning/presentation/recurring_plans_page.dart';
 import 'package:business_finance_mobile/features/planning/presentation/recurring_repeat_sheets.dart';
@@ -69,6 +70,151 @@ void main() {
     final ended = view(DateTime(2026, 11, 19));
     expect(ended.trialEnded, isTrue);
     expect(ended.trialQuestionTitle, 'Deneme 18 Kasım günü bitti');
+  });
+
+  group('ay şeridi', () {
+    RecurringTransactionItem plan(
+      String id, {
+      String amount = '100.0000',
+      bool starred = false,
+      String frequency = 'monthly',
+      String? serviceKey,
+    }) => RecurringTransactionItem(
+      id: id,
+      sourceType: 'account',
+      accountId: 'account',
+      creditCardId: null,
+      categoryId: 'category',
+      amount: amount,
+      currency: 'TRY',
+      kind: 'expense',
+      frequency: frequency,
+      startDate: '2026-11-01',
+      endDate: null,
+      occurrenceLimit: null,
+      generatedOccurrenceCount: 0,
+      nextOccurrenceDate: '2026-12-01',
+      monthEndBehavior: 'clamp-to-last-day',
+      description: id,
+      isActive: true,
+      serviceKey: serviceKey,
+      isStarredInRecurring: starred,
+      isStarredInSubscriptions: starred,
+    );
+    RecurringStripDue due(String id, String date, {bool overdue = false}) =>
+        RecurringStripDue(
+          planId: id,
+          date: date,
+          overdue: overdue,
+          income: false,
+        );
+    RecurringMonthStrip strip(
+      List<RecurringTransactionItem> plans,
+      List<RecurringStripDue> dues, {
+      bool subscriptionsOnly = false,
+      DateTime? today,
+    }) => RecurringMonthStrip.of(
+      summary: RecurringSummary(
+        month: 11,
+        paymentTotal: '0.0000',
+        paymentCount: 0,
+        unknownAmountCount: 0,
+        cardPostingTotal: '0.0000',
+        cardPostingCount: 0,
+        incomingTotal: '0.0000',
+        incomingCount: 0,
+        subscriptionMonthlyTotal: '0.0000',
+        subscriptionCount: 0,
+        trialCount: 0,
+        dues: dues,
+      ),
+      snapshot: PlanningSnapshot(
+        recurringTransactions: plans,
+        occurrences: const [],
+        upcomingPayments: const [],
+        report: AdvancedReport.fromJson(_reportJson),
+        accounts: const [],
+        categories: const [],
+        creditCards: const [],
+      ),
+      today: today ?? DateTime(2026, 11, 26),
+      subscriptionsOnly: subscriptionsOnly,
+    );
+    List<int> marked(RecurringMonthStrip s) => [
+      for (final e in s.entries)
+        if (e.mark != null) e.day,
+    ];
+
+    test('yıldızlılar işaretlenir, diğerleri yalnız nokta', () {
+      final s = strip(
+        [plan('a', starred: true), plan('b', amount: '9000.0000'), plan('c')],
+        [
+          due('a', '2026-11-05'),
+          due('b', '2026-11-10'),
+          due('c', '2026-11-20'),
+        ],
+      );
+      expect(s.entries.map((e) => e.day), [5, 10, 20]);
+      expect(marked(s), [5]);
+    });
+
+    test('yıldız yoksa ücreti en yüksek altı plan işaretlenir', () {
+      final plans = [
+        for (var i = 1; i <= 8; i++) plan('p$i', amount: '${i}00.0000'),
+      ];
+      final s = strip(plans, [
+        for (var i = 1; i <= 8; i++)
+          due('p$i', '2026-11-${(i * 3).toString().padLeft(2, '0')}'),
+      ]);
+      // En düşük iki ücret (p1, p2: 3 ve 6 Kasım) işaretsiz kalır.
+      expect(marked(s), [9, 12, 15, 18, 21, 24]);
+    });
+
+    test(
+      'günlük plan ve başka ayın vadesi şeride girmez; abonelik süzülür',
+      () {
+        final s = strip(
+          [
+            plan('d', frequency: 'daily'),
+            plan('m'),
+            plan('n', serviceKey: 'netflix'),
+          ],
+          [
+            due('d', '2026-11-03'),
+            due('m', '2026-10-15', overdue: true),
+            due('m', '2026-11-15', overdue: true),
+            due('n', '2026-11-05'),
+          ],
+        );
+        expect(s.entries.map((e) => e.day), [5, 15]);
+        expect(s.entries.last.overdue, isTrue);
+        final subs = strip(
+          [plan('m'), plan('n', serviceKey: 'netflix')],
+          [due('m', '2026-11-15'), due('n', '2026-11-05')],
+          subscriptionsOnly: true,
+        );
+        expect(subs.entries.map((e) => e.day), [5]);
+      },
+    );
+
+    testWidgets('şerit ayın gerçek son gününü yazar', (tester) async {
+      Future<void> pump(DateTime today) => tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          home: Scaffold(
+            body: SizedBox(
+              width: 360,
+              child: strip(const [], const [], today: today),
+            ),
+          ),
+        ),
+      );
+      await pump(DateTime(2026, 2, 10));
+      expect(find.text('28'), findsOneWidget);
+      await pump(DateTime(2026, 12, 10));
+      expect(find.text('31'), findsOneWidget);
+      expect(find.text('Bugün'), findsOneWidget);
+    });
   });
 
   group('düzenlemede ritim', () {
@@ -494,6 +640,94 @@ void main() {
     expect(find.text('Planı sil'), findsOneWidget);
   });
 
+  testWidgets(
+    'yıldız ayrıntının başlığından verilir; sınır doluysa istek gitmez',
+    (tester) async {
+      Future<_FakePlanningRepository> open(
+        List<RecurringTransactionItem> plans,
+      ) async {
+        final repository = _FakePlanningRepository(plans: plans);
+        await tester.pumpWidget(
+          // Her açılış yeni ağaç: sayfa yeni depoyla kurulur.
+          MaterialApp(
+            key: UniqueKey(),
+            theme: AppTheme.light(),
+            home: RecurringPlansPage(repository: repository),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Kira'));
+        await tester.pumpAndSettle();
+        return repository;
+      }
+
+      final free = await open([_plan(id: 'p1', description: 'Kira')]);
+      // Başlıkta iki eş simge: yıldız ve kalem (pano 51 D).
+      expect(find.byTooltip('Düzenle'), findsOneWidget);
+      await tester.tap(find.byTooltip('Şeritte göster'));
+      await tester.pumpAndSettle();
+      expect(free.stars, [('p1', SummaryStrip.recurring, true)]);
+      // İlk yıldızda şeridin artık yalnız yıldızlıları göstereceği söylenir.
+      expect(
+        find.textContaining('Tekrarlayanlar şeridine eklendi.'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('yalnız yıldızlılar görünür'), findsOneWidget);
+
+      final full = await open([
+        _plan(id: 'p1', description: 'Kira'),
+        for (var i = 0; i < 6; i++)
+          _plan(id: 's$i', description: 'Yıldızlı $i', starred: true),
+      ]);
+      await tester.tap(find.byTooltip('Şeritte göster'));
+      await tester.pumpAndSettle();
+      expect(full.stars, isEmpty);
+      // Yer tutan kayıtlar adlarıyla yazılır.
+      expect(
+        find.text(
+          'Tekrarlayanlar şeridinde 6 kayıt var: Yıldızlı 0, Yıldızlı 1, '
+          'Yıldızlı 2, Yıldızlı 3, Yıldızlı 4, Yıldızlı 5. Önce birinin '
+          'yıldızını kaldırın.',
+        ),
+        findsOneWidget,
+      );
+
+      // Duraklatılan plan şeride vade getirmez: yıldızı yoktur, yer tutmaz.
+      expect(
+        _plan(id: 'p1', description: 'Kira', isActive: false).canStar,
+        isFalse,
+      );
+    },
+  );
+
+  testWidgets('abonelikte yıldız iki şeridi ayrı seçen menüyü açar', (
+    tester,
+  ) async {
+    final repository = _FakePlanningRepository(
+      plans: [_plan(id: 'p1', description: 'Kira', serviceKey: 'netflix')],
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: RecurringPlansPage(repository: repository),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Kira'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Özet şeridinde göster'));
+    await tester.pumpAndSettle();
+    expect(find.text('Tekrarlayanlar'), findsWidgets);
+    await tester.tap(find.text('Abonelikler').last);
+    await tester.pumpAndSettle();
+    expect(repository.stars, [('p1', SummaryStrip.subscriptions, true)]);
+    expect(
+      find.textContaining('Abonelikler şeridine eklendi.'),
+      findsOneWidget,
+    );
+  });
+
   /// Paused plans stay available but folded away, so a dozen of them cannot bury
   /// the plans that still run.
   testWidgets('paused plans are collapsed behind a counted section', (
@@ -720,7 +954,7 @@ void main() {
     await tester.tap(find.text('Kira').first);
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Düzenle'));
+    await tester.tap(find.byTooltip('Düzenle'));
     await tester.pumpAndSettle();
     expect(find.text('Planı düzenle'), findsOneWidget);
     expect(find.text('Değişiklik hangi vadeden geçerli'), findsOneWidget);
@@ -734,7 +968,7 @@ void main() {
 
     // Bitiş Düzenle'dedir: son vade açık vadelerden seçilir ve plan o
     // vadeden sonra biter ("Planı sona erdir" ayrı eylem değildir).
-    await tester.tap(find.text('Düzenle'));
+    await tester.tap(find.byTooltip('Düzenle'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Bitiş'));
     await tester.pumpAndSettle();
@@ -1054,6 +1288,8 @@ RecurringTransactionItem _plan({
   required String description,
   bool isActive = true,
   bool completed = false,
+  bool starred = false,
+  String? serviceKey,
 }) => RecurringTransactionItem(
   id: id,
   sourceType: 'account',
@@ -1072,6 +1308,8 @@ RecurringTransactionItem _plan({
   monthEndBehavior: 'clamp-to-last-day',
   description: description,
   isActive: isActive && !completed,
+  isStarredInRecurring: starred,
+  serviceKey: serviceKey,
 );
 
 class _FakePlanningRepository implements PlanningRepositoryContract {
@@ -1195,4 +1433,15 @@ class _FakePlanningRepository implements PlanningRepositoryContract {
 
   @override
   Future<void> setRecurringActive(String id, bool isActive) async {}
+
+  final List<(String, SummaryStrip, bool)> stars = [];
+
+  @override
+  Future<void> setRecurringStar(
+    String id,
+    SummaryStrip strip,
+    bool isStarred,
+  ) async {
+    stars.add((id, strip, isStarred));
+  }
 }

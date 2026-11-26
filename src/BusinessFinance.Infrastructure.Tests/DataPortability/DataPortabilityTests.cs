@@ -58,7 +58,7 @@ public sealed class DataPortabilityTests
         var service = new EfDataPortabilityRepository(context);
 
         var backup = await service.CreateBackupAsync(source, default);
-        Assert.Equal(15, (await service.ValidateBackupAsync(backup.Content, default)).SchemaVersion);
+        Assert.Equal(16, (await service.ValidateBackupAsync(backup.Content, default)).SchemaVersion);
         await service.RestoreBackupAsync(target, backup.Content, DateTimeOffset.UtcNow, default);
 
         var person = await context.Counterparties.SingleAsync(x => x.UserId == target);
@@ -157,7 +157,7 @@ public sealed class DataPortabilityTests
         var service = new EfDataPortabilityRepository(context);
 
         var backup = await service.CreateBackupAsync(source, default);
-        Assert.Equal(15, (await service.ValidateBackupAsync(backup.Content, default)).SchemaVersion);
+        Assert.Equal(16, (await service.ValidateBackupAsync(backup.Content, default)).SchemaVersion);
         await service.RestoreBackupAsync(target, backup.Content, DateTimeOffset.UtcNow, default);
 
         var plans = await context.RecurringTransactions.IgnoreQueryFilters()
@@ -180,6 +180,59 @@ public sealed class DataPortabilityTests
         Assert.Equal(2, await context.RecurringTransactions.CountAsync(x => x.UserId == target));
         var category = await context.Categories.SingleAsync(x => x.UserId == target);
         Assert.Equal(CategoryRole.Subscriptions, category.Role);
+    }
+
+    /// <summary>
+    /// v16 planın iki şeritteki yıldızını ayrı ayrı taşır; v15 dosyasında
+    /// yıldız yoktur ve plan yıldızsız geri gelir (o sürümde yıldız yoktu).
+    /// </summary>
+    [Fact]
+    public async Task BackupV16_CarriesBothStarsAndV15RestoresUnstarred()
+    {
+        await using var context = CreateContext();
+        var source = Guid.NewGuid();
+        var bank = new Account(Guid.NewGuid(), source, "Banka", AccountType.Bank, CurrencyCode.TRY, 5_000m);
+        var rent = new Category(Guid.NewGuid(), source, "Kira", CategoryType.Expense);
+        var plan = new RecurringTransaction(
+            Guid.NewGuid(), source, bank, rent, new Money(12_500m, CurrencyCode.TRY),
+            RecurringTransactionKind.Expense, TransactionScope.Business, RecurrenceFrequency.Monthly,
+            new DateOnly(2026, 12, 19));
+        plan.SetStarred(RecurringStrip.Recurring, true);
+        var subscriptions = new Category(
+            Guid.NewGuid(), source, "Abonelikler", CategoryType.Expense, role: CategoryRole.Subscriptions);
+        var netflix = new RecurringTransaction(
+            Guid.NewGuid(), source, bank, subscriptions, new Money(229.99m, CurrencyCode.TRY),
+            RecurringTransactionKind.Expense, TransactionScope.Personal, RecurrenceFrequency.Monthly,
+            new DateOnly(2026, 12, 5), subscription: new SubscriptionTerms("netflix"));
+        netflix.SetStarred(RecurringStrip.Subscriptions, true);
+        context.AddRange(bank, rent, plan, subscriptions, netflix);
+        await context.SaveChangesAsync();
+        var service = new EfDataPortabilityRepository(context);
+        var backup = await service.CreateBackupAsync(source, default);
+
+        var starredTarget = Guid.NewGuid();
+        await service.RestoreBackupAsync(starredTarget, backup.Content, DateTimeOffset.UtcNow, default);
+        var restored = await context.RecurringTransactions.Where(x => x.UserId == starredTarget).ToArrayAsync();
+        var restoredRent = restored.Single(x => x.ServiceKey is null);
+        var restoredNetflix = restored.Single(x => x.ServiceKey == "netflix");
+        Assert.True(restoredRent.IsStarredInRecurring);
+        Assert.False(restoredRent.IsStarredInSubscriptions);
+        Assert.False(restoredNetflix.IsStarredInRecurring);
+        Assert.True(restoredNetflix.IsStarredInSubscriptions);
+
+        var v15 = RewritePayload(backup.Content, snapshot =>
+        {
+            foreach (var item in snapshot["recurringTransactions"]!.AsArray())
+            {
+                item!.AsObject().Remove("isStarredInRecurring");
+                item.AsObject().Remove("isStarredInSubscriptions");
+            }
+        }, schemaVersion: 15);
+        var oldTarget = Guid.NewGuid();
+        await service.RestoreBackupAsync(oldTarget, v15, DateTimeOffset.UtcNow, default);
+        Assert.All(
+            await context.RecurringTransactions.Where(x => x.UserId == oldTarget).ToArrayAsync(),
+            x => Assert.False(x.IsStarredInRecurring || x.IsStarredInSubscriptions));
     }
 
     /// <summary>
@@ -267,7 +320,7 @@ public sealed class DataPortabilityTests
         var conflict = await Assert.ThrowsAsync<DataPortabilityException>(() =>
             service.RestoreBackupAsync(targetUserId, backup.Content, DateTimeOffset.UtcNow, default));
 
-        Assert.Equal(15, validation.SchemaVersion);
+        Assert.Equal(16, validation.SchemaVersion);
         Assert.Equal(validation.EntityCount, restored.RestoredEntityCount);
         Assert.Equal("restore.destination_not_empty", conflict.Code);
         Assert.Equal("Geri yükleme için hesapta finansal veri bulunmamalıdır.", conflict.Message);
@@ -880,7 +933,7 @@ public sealed class DataPortabilityTests
         var validation = await service.ValidateBackupAsync(backup.Content, default);
         await service.RestoreBackupAsync(targetUserId, backup.Content, DateTimeOffset.UtcNow, default);
 
-        Assert.Equal(15, validation.SchemaVersion);
+        Assert.Equal(16, validation.SchemaVersion);
         var restoredPlans = await context.RecurringTransactions
             .AsNoTracking().Where(item => item.UserId == targetUserId).ToArrayAsync();
         var cardPlan = Assert.Single(
@@ -1027,7 +1080,7 @@ public sealed class DataPortabilityTests
         var validation = await service.ValidateBackupAsync(backup.Content, default);
         await service.RestoreBackupAsync(targetUserId, backup.Content, DateTimeOffset.UtcNow, default);
 
-        Assert.Equal(15, validation.SchemaVersion);
+        Assert.Equal(16, validation.SchemaVersion);
 
         var restoredObligations = await context.Debts.AsNoTracking()
             .Include(x => x.Items).Include(x => x.Payments).ThenInclude(p => p.Allocations)
@@ -1138,7 +1191,7 @@ public sealed class DataPortabilityTests
         var validation = await service.ValidateBackupAsync(backup.Content, default);
         await service.RestoreBackupAsync(targetUserId, backup.Content, DateTimeOffset.UtcNow, default);
 
-        Assert.Equal(15, validation.SchemaVersion);
+        Assert.Equal(16, validation.SchemaVersion);
 
         var counts = await context.CashCounts.AsNoTracking()
             .Where(item => item.UserId == targetUserId)
@@ -1661,7 +1714,7 @@ public sealed class DataPortabilityTests
         var validation = await service.ValidateBackupAsync(backup.Content, default);
         await service.RestoreBackupAsync(targetUserId, backup.Content, DateTimeOffset.UtcNow, default);
 
-        Assert.Equal(15, validation.SchemaVersion);
+        Assert.Equal(16, validation.SchemaVersion);
         var envelope = JsonNode.Parse(backup.Content)!.AsObject();
         var payload = Encoding.UTF8.GetString(
             Convert.FromBase64String(envelope["payload"]!.GetValue<string>()));

@@ -1,5 +1,25 @@
 # Test Kapsam Haritası
 
+### Ay şeridi ve yıldız · 26 Kasım 2026
+
+- `RecurringEndpointTests.Star_AllowsSixPlansAndRefusesTheSeventhUntilOneIsRemoved`:
+  altı yıldız, yedincisi `409 recurring.star_limit`; yıldızlıyı yeniden
+  yıldızlamak ve kaldırmak serbest; duraklatılan plan yer tutmaz.
+- `RecurringEndpointTests.Star_KeepsTheTwoStripsApartAndTheSubscriptionsStripForSubscriptions`:
+  sıradan plan Abonelikler şeridine `400 recurring.not_subscription`;
+  bilinmeyen şerit 400; abonelik yıldızı Tekrarlayanlar yıldızını değiştirmez.
+- `OwnershipIsolationTests`: `/star` başka kullanıcıya 404.
+- `DataPortabilityTests.BackupV16_CarriesBothStarsAndV15RestoresUnstarred`;
+  yedek sürüm beklentileri 16.
+- `MigrationHistoryTests.AddRecurringStars_BackfillsBeforeMakingTheColumnsRequired`.
+- `planning_feature_test.dart` (`ay şeridi`): yıldızlılar işaretlenir; yıldız
+  yoksa ücreti en yüksek altı; günlük plan ve başka ayın vadesi girmez;
+  Abonelikler süzgeci; ayın gerçek son günü (28, 31). Yıldız düğmesi
+  Tekrarlayanlar şeridine istek gönderir, ilk yıldızda notu söyler; sınır
+  doluysa istek gitmeden yer tutanları adlarıyla yazar; duraklatılan plana
+  yıldız verilmez. Abonelikte yıldız iki şeritli menüyü açar ve seçilen
+  şeride istek gider.
+
 ### Düzenlemede ritim · 26 Kasım 2026
 
 - `planning_feature_test.dart` (`düzenlemede ritim`): dokunulmamış ritim

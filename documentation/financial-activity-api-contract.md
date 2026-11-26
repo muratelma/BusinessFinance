@@ -1353,6 +1353,17 @@ alanlarıdır (`stages/06.3-planlananlar/README.md`, K1).
   "Aboneliği iptal ettim". Bugünden sonraki bekleyen vadeler silinir, plan
   biter; ödenmiş ve vadesi geçmiş kalemler kalır. Abonelik olmayan planda
   `400 recurring.not_subscription`; başkasının planı `404 recurring.not_found`.
+- `PATCH /api/v1/recurring-transactions/{id}/star` `{ strip, isStarred }`
+  (26–27 Kasım 2026): özetin ay şeridi için yıldız. `strip`: `recurring`
+  (Tekrarlayanlar) ya da `subscriptions` (Abonelikler); başka değer `400`.
+  İki şeridin yıldızı ayrıdır; yanıt planın kendisidir ve
+  `RecurringTransactionResponse` `isStarredInRecurring`,
+  `isStarredInSubscriptions` taşır. Abonelikler şeridine yalnız abonelik
+  girer (`400 recurring.not_subscription`). Şerit başına en çok 6 yıldız ve
+  yalnız işleyen (`isActive`) planlar sayılır; yedincisi `409
+  recurring.star_limit`. Zaten yıldızlı planı yeniden yıldızlamak ve yıldızı
+  kaldırmak her zaman serbesttir; başkasının planı `404 recurring.not_found`.
+  Para ve rapor etkisi yoktur.
 - `GET /api/v1/recurring-transactions/subscription-summary`:
   `{ monthlyTotal, currency, count, trialCount, nextTrialEndsOn }`.
   Aylık pay sunucudadır (yıllık /12, üç aylık /3, haftalık ×52/12, günlük

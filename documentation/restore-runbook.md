@@ -1,7 +1,8 @@
 # Backup Restore Runbook
 
-Bu runbook yalnız sentetik yerel veridir. Yazılan şema **v15**; okunabilen
-şemalar **v11, v12, v13, v14 ve v15**. v15 aboneliği ve planın silinme anını
+Bu runbook yalnız sentetik yerel veridir. Yazılan şema **v16**; okunabilen
+şemalar **v11, v12, v13, v14, v15 ve v16**. v16 planın iki şeritteki yıldızını taşır
+(aşağıda "Yedek v16"); v15 aboneliği ve planın silinme anını
 taşır (aşağıda "Yedek v15"); v14 kişinin türünü ve kişiye verilen ya da
 kişiden alınan borç parayı (`counterpartyLoans`) taşır (aşağıda "Yedek v14").
 v13 borcu tek listede durumuyla (`debtRecords`),
@@ -628,6 +629,23 @@ tablosunu kurar. `Down`, vazgeçme ya da ödemeye bağlı indirim varsa durur
 test: `AddCounterpartyWriteOffsAndRemainderDiscounts_AddsAnEmptyTableAndANullableLink`.
 Hesap silme indirimleri artık ödemelerden önce siler (indirim ödemeye bağlı).
 `BusinessFinanceApiSqlTests` hedefi 17 Kasım'da dört migration'la yükseltildi.
+
+## Yedek v16 — 26 Kasım 2026 (Aşama 06.3, özet şeridinin yıldızı)
+
+**Yazılan sürüm v16; v11–v15 okunmaya devam eder.** Tekrarlayan planın
+(`recurringTransactions[]`) `isStarredInRecurring` ve
+`isStarredInSubscriptions` alanları eklendi: plan Tekrarlayanlar ya da
+Abonelikler özetinin ay şeridinde logosu ya da simgesiyle görünür. Para ve
+rapor etkisi yoktur. Abonelik olmayan planda `isStarredInSubscriptions`
+doluysa dosya reddedilir. v15 ve öncesinde alanlar yoktur ve plan yıldızsız
+geri gelir; o sürümlerde yıldız yoktu, bu uydurma değildir.
+
+`AddRecurringStars` migration'ı **veri kaybettirmez**: iki kolon önce
+nullable eklenir, mevcut planlar `0` ile doldurulur, sonra zorunlu yapılır;
+kalıcı DEFAULT bırakılmaz. Test:
+`AddRecurringStars_BackfillsBeforeMakingTheColumnsRequired`. Geliştirme
+veritabanı ve `BusinessFinanceApiSqlTests` hedefi 27 Kasım'da yükseltildi
+(commit edilmemiş tek kolonlu `AddRecurringStar` önce geri alındı).
 
 ## Yedek v15 — 24 Kasım 2026 (Aşama 06.3, Tekrarlayanlar ve abonelik)
 

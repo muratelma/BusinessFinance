@@ -433,6 +433,97 @@ public sealed class RecurringEndpointTests
         Assert.Equal(["2026-08-15", "2026-09-15"], dues);
     }
 
+    /// <summary>
+    /// Yıldız özet şeridi içindir: en çok altı plan yıldızlanır, yedincisi
+    /// 409 <c>recurring.star_limit</c> döner; yıldız kaldırmak her zaman serbesttir.
+    /// </summary>
+    [Fact]
+    public async Task Star_AllowsSixPlansAndRefusesTheSeventhUntilOneIsRemoved()
+    {
+        await using var factory = new BusinessFinanceApiFactory();
+        using var owner = await CreateAuthenticatedClientAsync(factory, "recurring-star@example.test");
+        var account = await CreateAccountAsync(owner);
+        var category = await GetExpenseCategoryAsync(owner);
+        var plans = new List<RecurringTransactionResponse>();
+        for (var i = 0; i < 7; i++)
+        {
+            plans.Add(await CreatePlanAsync(owner, account.Id, category.Id));
+        }
+
+        Assert.False(plans[0].IsStarredInRecurring);
+        for (var i = 0; i < 6; i++)
+        {
+            using var starred = await owner.PatchAsJsonAsync(
+                $"/api/v1/recurring-transactions/{plans[i].Id}/star", new SetRecurringStarRequest("recurring", true));
+            starred.EnsureSuccessStatusCode();
+            Assert.True((await starred.Content.ReadFromJsonAsync<RecurringTransactionResponse>())!.IsStarredInRecurring);
+        }
+
+        using var seventh = await owner.PatchAsJsonAsync(
+            $"/api/v1/recurring-transactions/{plans[6].Id}/star", new SetRecurringStarRequest("recurring", true));
+        Assert.Equal(HttpStatusCode.Conflict, seventh.StatusCode);
+        Assert.Contains("recurring.star_limit", await seventh.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+
+        // Zaten yıldızlı planı yeniden yıldızlamak sınıra takılmaz.
+        using var again = await owner.PatchAsJsonAsync(
+            $"/api/v1/recurring-transactions/{plans[0].Id}/star", new SetRecurringStarRequest("recurring", true));
+        again.EnsureSuccessStatusCode();
+
+        using var removed = await owner.PatchAsJsonAsync(
+            $"/api/v1/recurring-transactions/{plans[0].Id}/star", new SetRecurringStarRequest("recurring", false));
+        removed.EnsureSuccessStatusCode();
+        using var nowFits = await owner.PatchAsJsonAsync(
+            $"/api/v1/recurring-transactions/{plans[6].Id}/star", new SetRecurringStarRequest("recurring", true));
+        nowFits.EnsureSuccessStatusCode();
+
+        // Duraklatılan plan şeride vade getirmez, sınırda yer tutmaz.
+        using var paused = await owner.PatchAsJsonAsync(
+            $"/api/v1/recurring-transactions/{plans[1].Id}/active", new SetRecurringActiveRequest(false));
+        paused.EnsureSuccessStatusCode();
+        using var afterPause = await owner.PatchAsJsonAsync(
+            $"/api/v1/recurring-transactions/{plans[0].Id}/star", new SetRecurringStarRequest("recurring", true));
+        afterPause.EnsureSuccessStatusCode();
+    }
+
+    /// <summary>
+    /// İki şeridin yıldızı ayrıdır: Abonelikler şeridine yalnız abonelik girer,
+    /// abonelik yıldızı Tekrarlayanlar şeridinin yıldızını değiştirmez; şerit
+    /// adı bilinmeyen istek 400 döner.
+    /// </summary>
+    [Fact]
+    public async Task Star_KeepsTheTwoStripsApartAndTheSubscriptionsStripForSubscriptions()
+    {
+        await using var factory = new BusinessFinanceApiFactory();
+        using var owner = await CreateAuthenticatedClientAsync(factory, "recurring-star-strips@example.test");
+        var account = await CreateAccountAsync(owner);
+        var category = await GetExpenseCategoryAsync(owner);
+        var rent = await CreatePlanAsync(owner, account.Id, category.Id);
+        using var created = await owner.PostAsJsonAsync(
+            "/api/v1/recurring-transactions",
+            new CreateRecurringTransactionRequest(
+                null, Guid.Empty, null, "TRY", "expense", "personal", "monthly",
+                "2026-09-10", null, "clamp-to-last-day", "ChatGPT",
+                ServiceKey: "chatgpt", TrialEndsOn: "2026-09-10", TrialIntent: "cancel"));
+        created.EnsureSuccessStatusCode();
+        var chatgpt = (await created.Content.ReadFromJsonAsync<RecurringTransactionResponse>())!;
+
+        using var plainInSubscriptions = await owner.PatchAsJsonAsync(
+            $"/api/v1/recurring-transactions/{rent.Id}/star", new SetRecurringStarRequest("subscriptions", true));
+        Assert.Equal(HttpStatusCode.BadRequest, plainInSubscriptions.StatusCode);
+        Assert.Contains("recurring.not_subscription", await plainInSubscriptions.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+
+        using var unknown = await owner.PatchAsJsonAsync(
+            $"/api/v1/recurring-transactions/{rent.Id}/star", new SetRecurringStarRequest("summary", true));
+        Assert.Equal(HttpStatusCode.BadRequest, unknown.StatusCode);
+
+        using var starred = await owner.PatchAsJsonAsync(
+            $"/api/v1/recurring-transactions/{chatgpt.Id}/star", new SetRecurringStarRequest("subscriptions", true));
+        starred.EnsureSuccessStatusCode();
+        var body = (await starred.Content.ReadFromJsonAsync<RecurringTransactionResponse>())!;
+        Assert.True(body.IsStarredInSubscriptions);
+        Assert.False(body.IsStarredInRecurring);
+    }
+
     private static async Task<RecurringTransactionResponse> CreatePlanAsync(
         HttpClient client, Guid accountId, Guid categoryId)
     {

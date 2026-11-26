@@ -98,6 +98,9 @@ internal sealed class RecurringTransactionConfiguration : IEntityTypeConfigurati
         builder.Property(recurring => recurring.Currency).HasConversion<byte>().HasColumnType("tinyint");
         builder.Ignore(recurring => recurring.Amount);
         builder.Ignore(recurring => recurring.IsTax);
+        builder.Property(recurring => recurring.IsStarredInRecurring).IsRequired();
+        builder.Property(recurring => recurring.IsStarredInSubscriptions).IsRequired();
+
         builder.Property(recurring => recurring.ServiceKey)
             .HasMaxLength(RecurringTransaction.MaximumServiceKeyLength)
             .IsUnicode(false);

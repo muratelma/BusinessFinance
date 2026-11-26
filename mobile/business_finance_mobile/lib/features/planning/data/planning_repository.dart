@@ -19,6 +19,10 @@ abstract interface class PlanningRepositoryContract {
   Future<void> endRecurring(String id, String lastDueDate);
   Future<void> setRecurringActive(String id, bool isActive);
 
+  /// Planı bir özet şeridinde yıldızlar ya da yıldızını kaldırır; sınırdaysa
+  /// sunucu `recurring.star_limit` döner.
+  Future<void> setRecurringStar(String id, SummaryStrip strip, bool isStarred);
+
   /// Removes a plan that never produced a movement. The server refuses with
   /// 409 when it did, so history is never orphaned.
   Future<void> deleteRecurring(String id);
@@ -173,6 +177,7 @@ class PlanningRepository implements PlanningRepositoryContract {
         month: today.month,
         period: period,
         subscriptions: responses[1].requireObject(),
+        items: planned['items'] as List<dynamic>? ?? const [],
       );
     } on Object {
       return null;
@@ -204,6 +209,16 @@ class PlanningRepository implements PlanningRepositoryContract {
         '/api/v1/recurring-transactions/$id/active',
         body: {'isActive': isActive},
       );
+
+  @override
+  Future<void> setRecurringStar(
+    String id,
+    SummaryStrip strip,
+    bool isStarred,
+  ) async => _client.patch(
+    '/api/v1/recurring-transactions/$id/star',
+    body: {'strip': strip.apiValue, 'isStarred': isStarred},
+  );
 
   @override
   Future<void> deleteRecurring(String id) async =>

@@ -184,6 +184,12 @@ public static class RecurringErrors
         "The item was changed by another request. Refresh and try again.",
         ApplicationErrorType.Conflict);
 
+    /// <summary>Şeritte yıldızlı plan sayısı sınırda; önce birinin yıldızı kaldırılır.</summary>
+    public static readonly ApplicationError StarLimit = new(
+        "recurring.star_limit",
+        "At most six plans can be starred in a strip.",
+        ApplicationErrorType.Conflict);
+
     /// <summary>Yalnız abonelikte anlamlı olan bir eylem sıradan plana istendi.</summary>
     public static readonly ApplicationError NotSubscription = new(
         "recurring.not_subscription",

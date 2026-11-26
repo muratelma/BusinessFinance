@@ -389,6 +389,24 @@ Kullanıcı kararları (panolar `39`–`41`):
 - **Deneme sorusu hatırlatma gününden başlar** (kullanıcı önerisi): bitişten
   önce `Deneme 18 Kasım'da bitiyor`, sonra `… günü bitti`; iki niyette de.
   Soru dururken açık vadeler gizlidir, cevap verilince döner.
+- **Özet kartı = ay şeridi** (panolar 47–50; 47 A/B/D ve 48 F/K reddedildi,
+  E seçildi). Yıldızla logo seçimi kullanıcı önerisi; yıldız sunucuda
+  (migration `AddRecurringStars`, yedek v16), şerit başına en çok 6 (412
+  dp'de altı rahat, 360 dp'de beş; ölçüm pano 50). Yıldız yoksa ücreti en
+  yüksekler; işaretlere dokunulmaz. Sınır mesajı yıldız bildirimiyle aynı
+  biçimde.
+- **Yıldızın yeri ve sayısı** (27 Kasım 2026; pano 51, 52): pano 52'deki
+  şeritten seçim paneli mantıklı bulundu ama kalabalık; **D** seçildi:
+  başlıkta yıldız ve kalem simgesi. **İki ayrı yıldız**: abonelikte yıldız
+  iki satırlı menü açar (Tekrarlayanlar / Abonelikler), planda tek dokunuş.
+  Exxen sorunu (yıldızlanıp şeritte görünmeyen kayıt) bu tasarımda çözüldü:
+  biten, duraklatılan ve günlük planda yıldız yok ve sınırda yer tutmazlar;
+  bu ay vadesi yoksa bildirim söyler; ilk yıldızda şeridin yalnız
+  yıldızlıları göstereceği söylenir; sınırda yer tutanlar adlarıyla yazılır.
+  Bildirimi üste almak önerildi; önerim altta kalması (başlığı örter,
+  uygulamanın bütün bildirimleri altta), karar kullanıcıda.
+- **Şerit kartında tutar sağa yaslı** (kullanıcı, 27 Kasım): `Flexible` +
+  `Spacer` boşluğu bölüp tutarı ortada bırakıyordu. Ayın son günü gerçek gün sayısı.
 - **`Eklediklerim` grubu** önerildi, reddedildi: aynı özel hizmeti yeniden
   açmak nadir, liste kalabalıklaşır.
 - **Kendi eklenen hizmet** her ekranda adının baş harfiyle görünür (dolu zemin,

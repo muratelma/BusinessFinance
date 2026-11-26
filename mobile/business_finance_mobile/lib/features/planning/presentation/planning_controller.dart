@@ -97,6 +97,19 @@ class PlanningController extends ChangeNotifier {
     isActive ? 'Plan etkinleştirildi.' : 'Plan duraklatıldı.',
   );
 
+  /// Özet şeridinin yıldızı; para ve rapor etkisi yoktur. Bildirimi
+  /// ayrıntı sayfası yazar (şeridin adı ve bu ayın vadesiyle).
+  Future<bool> setRecurringStar(
+    String id,
+    SummaryStrip strip,
+    bool isStarred,
+  ) => _submit(
+    () => _repository.setRecurringStar(id, strip, isStarred),
+    isStarred
+        ? '${strip.label} şeridine eklendi'
+        : '${strip.label} şeridinden kaldırıldı',
+  );
+
   Future<bool> deleteRecurring(String id) =>
       _planChange(() => _repository.deleteRecurring(id), 'Plan silindi.');
 
@@ -189,10 +202,14 @@ class PlanningController extends ChangeNotifier {
     ),
   );
 
+  /// Son başarısız isteğin makine kodu (`recurring.star_limit`).
+  String? lastErrorCode;
+
   Future<bool> _submit(Future<void> Function() action, String success) async {
     if (isSubmitting) return false;
     isSubmitting = true;
     errorMessage = null;
+    lastErrorCode = null;
     successMessage = null;
     notifyListeners();
     try {
@@ -203,6 +220,7 @@ class PlanningController extends ChangeNotifier {
     } on ApiException catch (error) {
       unauthorized = error.isUnauthorized;
       errorMessage = error.message;
+      lastErrorCode = error.code;
       return false;
     } on FormatException {
       errorMessage = 'Sunucudan beklenmeyen bir planlama yanıtı alındı.';

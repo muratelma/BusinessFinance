@@ -74,6 +74,12 @@ public sealed record UpdateRecurringTransactionRequest(
 
 public sealed record SetRecurringActiveRequest(bool IsActive);
 
+/// <summary>
+/// Planın bir özet şeridindeki yıldızı. <c>strip</c>: <c>recurring</c>
+/// (Tekrarlayanlar) ya da <c>subscriptions</c> (Abonelikler; yalnız abonelik).
+/// </summary>
+public sealed record SetRecurringStarRequest(string Strip, bool IsStarred);
+
 /// <summary>Planın son vadesi (yyyy-MM-dd); sonrasında vade oluşmaz.</summary>
 public sealed record EndRecurringPlanRequest(string LastDueDate);
 
@@ -143,7 +149,9 @@ public sealed record RecurringTransactionResponse(
     string? ServiceKey = null,
     string? TrialEndsOn = null,
     string? TrialIntent = null,
-    int? TrialReminderDays = null);
+    int? TrialReminderDays = null,
+    bool IsStarredInRecurring = false,
+    bool IsStarredInSubscriptions = false);
 
 /// <summary>
 /// Aboneliklere ayda giden para (yıllık ücret aya bölünür; deneme ve duraklatılmış

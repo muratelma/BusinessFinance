@@ -205,7 +205,9 @@ public sealed class CreateRecurringTransactionUseCase(
         recurring.ServiceKey,
         recurring.TrialEndsOn,
         recurring.TrialIntent,
-        recurring.TrialReminderDays);
+        recurring.TrialReminderDays,
+        recurring.IsStarredInRecurring,
+        recurring.IsStarredInSubscriptions);
 }
 
 /// <summary>
@@ -717,6 +719,62 @@ public sealed class SetRecurringActiveUseCase(
             return ApplicationResult<RecurringTransactionDto>.Failure(
                 RecurringErrors.Validation(exception.Message));
         }
+    }
+}
+
+/// <summary>
+/// Planı bir özet şeridinde yıldızlar ya da yıldızını kaldırır. Abonelikler
+/// şeridine yalnız abonelik girer. Şeritte işleyen yıldızlı plan sayısı
+/// sınırdaysa yeni yıldız reddedilir; kaldırmak her zaman serbesttir.
+/// </summary>
+public sealed class SetRecurringStarUseCase(
+    ICurrentUser currentUser,
+    IRecurringTransactionRepository repository)
+{
+    public async Task<ApplicationResult<RecurringTransactionDto>> ExecuteAsync(
+        SetRecurringStarCommand command,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        if (currentUser.UserId is not Guid userId || userId == Guid.Empty)
+        {
+            return ApplicationResult<RecurringTransactionDto>.Failure(RecurringErrors.AuthenticationRequired);
+        }
+
+        var recurring = await repository.FindOwnedByIdAsync(
+            command.RecurringTransactionId, userId, true, cancellationToken);
+        if (recurring is null)
+        {
+            return ApplicationResult<RecurringTransactionDto>.Failure(
+                RecurringErrors.NotFound(command.RecurringTransactionId));
+        }
+
+        if (command.Strip is not (RecurringStrip.Recurring or RecurringStrip.Subscriptions))
+        {
+            return ApplicationResult<RecurringTransactionDto>.Failure(
+                RecurringErrors.Validation("Strip must be recurring or subscriptions."));
+        }
+
+        if (command.IsStarred && command.Strip == RecurringStrip.Subscriptions && !recurring.IsSubscription)
+        {
+            return ApplicationResult<RecurringTransactionDto>.Failure(RecurringErrors.NotSubscription);
+        }
+
+        if (command.IsStarred && !recurring.IsStarredIn(command.Strip))
+        {
+            // Biten ya da duraklatılan plan şeride vade getirmez; yer tutmaz.
+            var plans = await repository.ListAsync(userId, cancellationToken);
+            if (plans.Count(plan => plan.IsActive && plan.IsStarredIn(command.Strip))
+                >= RecurringTransaction.MaximumStarred)
+            {
+                return ApplicationResult<RecurringTransactionDto>.Failure(RecurringErrors.StarLimit);
+            }
+        }
+
+        recurring.SetStarred(command.Strip, command.IsStarred);
+        await repository.UpdateAsync(recurring, cancellationToken);
+        return ApplicationResult<RecurringTransactionDto>.Success(
+            CreateRecurringTransactionUseCase.ToDto(recurring));
     }
 }
 

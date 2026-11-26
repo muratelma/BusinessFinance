@@ -42,6 +42,13 @@ public static class RecurringEndpoints
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status404NotFound);
+        group.MapPatch("/{recurringTransactionId:guid}/star", SetStarAsync)
+            .WithName("SetRecurringTransactionStar")
+            .Produces<RecurringTransactionResponse>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
         group.MapPost("/{recurringTransactionId:guid}/end-subscription", EndSubscriptionAsync)
             .WithName("EndSubscription")
             .Produces<RecurringTransactionResponse>(StatusCodes.Status200OK)
@@ -405,6 +412,31 @@ public static class RecurringEndpoints
             : result.Error.ToProblemResult(httpContext);
     }
 
+    private static async Task<IResult> SetStarAsync(
+        Guid recurringTransactionId,
+        SetRecurringStarRequest request,
+        SetRecurringStarUseCase useCase,
+        HttpContext httpContext,
+        CancellationToken cancellationToken)
+    {
+        RecurringStrip? strip = request.Strip switch
+        {
+            "recurring" => RecurringStrip.Recurring,
+            "subscriptions" => RecurringStrip.Subscriptions,
+            _ => null
+        };
+        if (strip is null)
+        {
+            return RecurringErrors.Validation("Strip must be recurring or subscriptions.").ToProblemResult(httpContext);
+        }
+
+        var result = await useCase.ExecuteAsync(
+            new SetRecurringStarCommand(recurringTransactionId, strip.Value, request.IsStarred), cancellationToken);
+        return result.IsSuccess
+            ? Results.Ok(ToResponse(result.Value))
+            : result.Error.ToProblemResult(httpContext);
+    }
+
     private static async Task<IResult> DeleteAsync(
         Guid recurringTransactionId,
         DeleteRecurringTransactionUseCase useCase,
@@ -602,7 +634,9 @@ public static class RecurringEndpoints
             SubscriptionTrialIntent.Cancel => "cancel",
             _ => null
         },
-        recurring.TrialReminderDays);
+        recurring.TrialReminderDays,
+        recurring.IsStarredInRecurring,
+        recurring.IsStarredInSubscriptions);
 
     internal static RecurringOccurrenceResponse ToResponse(RecurringOccurrenceDto occurrence) => new(
         occurrence.Id,

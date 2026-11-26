@@ -60,9 +60,32 @@ class RecurringTransactionItem {
     this.trialEndsOn,
     this.trialIntent,
     this.trialReminderDays,
+    this.isStarredInRecurring = false,
+    this.isStarredInSubscriptions = false,
   });
 
   final String id;
+
+  /// Tekrarlayanlar özetinin ay şeridinde logosu ya da simgesiyle görünür
+  /// (26 Kasım 2026). Para etkisi yoktur.
+  final bool isStarredInRecurring;
+
+  /// Abonelikler özetinin ay şeridinde logosuyla görünür; yalnız abonelikte.
+  /// İki şeridin seçimi ayrıdır (27 Kasım 2026).
+  final bool isStarredInSubscriptions;
+
+  bool isStarredIn(SummaryStrip strip) => switch (strip) {
+    SummaryStrip.recurring => isStarredInRecurring,
+    SummaryStrip.subscriptions => isStarredInSubscriptions,
+  };
+
+  /// Şerit başına en çok yıldızlı plan (sunucunun sınırıyla aynı). Yalnız
+  /// işleyen planlar sayılır: biten ya da duraklatılan plan yer tutmaz.
+  static const maximumStarred = 6;
+
+  /// Yıldız verilebilir mi: biten, duraklatılan ve günlük plan şeride vade
+  /// getirmez (günlükler şeride hiç girmez).
+  bool get canStar => isActive && frequency != 'daily';
 
   /// Doluysa plan bir aboneliktir: hizmetin katalog anahtarı (`netflix`) ya da
   /// listede olmayan hizmet için `custom`. Adı [description] taşır.
@@ -163,6 +186,9 @@ class RecurringTransactionItem {
         trialEndsOn: _nullableDate(json, 'trialEndsOn'),
         trialIntent: JsonReaders.nullableString(json, 'trialIntent'),
         trialReminderDays: JsonReaders.nullableInt(json, 'trialReminderDays'),
+        isStarredInRecurring: json['isStarredInRecurring'] as bool? ?? false,
+        isStarredInSubscriptions:
+            json['isStarredInSubscriptions'] as bool? ?? false,
       );
 }
 
@@ -182,7 +208,12 @@ class RecurringSummary {
     required this.subscriptionCount,
     required this.trialCount,
     this.nextTrialEndsOn,
+    this.dues = const [],
   });
+
+  /// Ayın tekrarlayan vadeleri (planlanan görünümden; deneme bitişi hariç):
+  /// özetin ay şeridi.
+  final List<RecurringStripDue> dues;
 
   /// Özetin ayı (1–12).
   final int month;
@@ -210,6 +241,7 @@ class RecurringSummary {
     required int month,
     required Map<String, dynamic> period,
     required Map<String, dynamic> subscriptions,
+    List<dynamic> items = const [],
   }) => RecurringSummary(
     month: month,
     paymentTotal: JsonReaders.money(period, 'paymentTotal'),
@@ -223,7 +255,49 @@ class RecurringSummary {
     subscriptionCount: JsonReaders.integer(subscriptions, 'count'),
     trialCount: JsonReaders.integer(subscriptions, 'trialCount'),
     nextTrialEndsOn: _nullableDate(subscriptions, 'nextTrialEndsOn'),
+    dues: [
+      for (final item in items)
+        if (item is Map<String, dynamic> &&
+            item['plannedKind'] == 'recurring-occurrence' &&
+            item['recurringTransactionId'] is String)
+          RecurringStripDue(
+            planId: item['recurringTransactionId'] as String,
+            date: item['dueDate'] as String,
+            overdue: item['timing'] == 'overdue',
+            income: item['effect'] == 'income',
+          ),
+    ],
   );
+}
+
+/// Özetin iki ay şeridi; yıldız şerit başına ayrıdır.
+enum SummaryStrip {
+  recurring('recurring', 'Tekrarlayanlar'),
+  subscriptions('subscriptions', 'Abonelikler');
+
+  const SummaryStrip(this.apiValue, this.label);
+
+  final String apiValue;
+
+  /// Şeridin bulunduğu sayfanın adı.
+  final String label;
+}
+
+/// Ay şeridinin bir vadesi: hangi plan, hangi gün, gecikmiş mi, gelir mi.
+class RecurringStripDue {
+  const RecurringStripDue({
+    required this.planId,
+    required this.date,
+    required this.overdue,
+    required this.income,
+  });
+
+  final String planId;
+
+  /// `yyyy-MM-dd`.
+  final String date;
+  final bool overdue;
+  final bool income;
 }
 
 class RecurringOccurrenceItem {

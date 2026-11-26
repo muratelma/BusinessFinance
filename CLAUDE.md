@@ -51,7 +51,7 @@ işlenirken kaynak `design/borc-ve-alacaklar/README.md` gibi çalışma belgeler
 kapsam, kullanıcı/rol tekliği), masraflı transfer ve önizlemesi, SQL'de
 sayfalı kategori ve hesap okumaları `FinancePages` altında. İki kanonik liste
 `RecognizedItems` / `AccountMovements` genişledi; hesapta yatış net ve transfer
-çıkışı masraf dahil tek harekettir. Yedek v15 yazar (24 Kasım 2026, abonelik ve planın silinmesiyle), v11–v14 de okur; sürümün
+çıkışı masraf dahil tek harekettir. Yedek v16 yazar (26 Kasım 2026, planın iki şeritteki yıldızıyla), v11–v15 de okur; sürümün
 tek kaynağı `documentation/restore-runbook.md`. Sözleşme
 `documentation/category-account-pages-api-contract.md`; yol günlüğü/teslim
 `research/TESLIM-2026-10-13-kategori-hesap-sayfalari.md`. Flutter tarafında kategori özeti/kategori/hesap/Yolda,

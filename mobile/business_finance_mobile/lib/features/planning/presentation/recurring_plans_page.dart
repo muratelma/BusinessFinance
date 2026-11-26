@@ -20,12 +20,12 @@ import '../data/planning_models.dart';
 import '../data/planning_repository.dart';
 import 'planning_controller.dart';
 import 'planning_page.dart';
+import 'recurring_month_strip.dart';
 import 'recurring_parts.dart';
 import 'recurring_plan_detail_page.dart';
 import 'subscription_form_page.dart';
 import '../subscriptions/service_catalog.dart';
 import '../../../core/widgets/app_adaptive_sheet.dart';
-import '../../../core/widgets/app_summary_card.dart';
 
 /// Tekrarlayanlar (Codex 09, 10, 11. panolar; 19–20 Kasım 2026 kararları).
 ///
@@ -238,8 +238,27 @@ class _RecurringPlanListState extends State<RecurringPlanList> {
               0,
             ),
             child: widget.subscriptionsOnly
-                ? _SubscriptionSummary(summary: summary)
-                : _MonthSummary(summary: summary),
+                ? RecurringStripCard(
+                    title: 'Abonelikler',
+                    lead: 'ayda',
+                    amount: summary.subscriptionMonthlyTotal,
+                    strip: RecurringMonthStrip.of(
+                      summary: summary,
+                      snapshot: _snapshot,
+                      today: widget.controller.asOfDate,
+                      subscriptionsOnly: true,
+                    ),
+                  )
+                : RecurringStripCard(
+                    title: DateText.months[summary.month - 1],
+                    lead: 'ödenecek',
+                    amount: summary.paymentTotal,
+                    strip: RecurringMonthStrip.of(
+                      summary: summary,
+                      snapshot: _snapshot,
+                      today: widget.controller.asOfDate,
+                    ),
+                  ),
           ),
         Padding(
           padding: const EdgeInsets.fromLTRB(
@@ -1018,96 +1037,6 @@ class _SubscriptionsLink extends StatelessWidget {
       ),
     );
   }
-}
-
-/// Tekrarlayanlar'ın özeti: bu ay hesaptan ödenecek tekrarlayanlar; karta
-/// yansıyacak ve gelecek ayrı yazılır, birbirinden düşülmez (Planlananlar'ın
-/// dönem özetiyle aynı okuma).
-class _MonthSummary extends StatelessWidget {
-  const _MonthSummary({required this.summary});
-
-  final RecurringSummary summary;
-
-  @override
-  Widget build(BuildContext context) {
-    final month = DateText.monthLocative(summary.month);
-    return AppSummaryCard(
-      label: '$month ödenecek',
-      amount: summary.paymentTotal,
-      subtitle: summary.unknownAmountCount > 0
-          ? 'Tutarı belli olmayan: ${summary.unknownAmountCount} ödeme'
-          : null,
-      footer: summary.cardPostingCount == 0 && summary.incomingCount == 0
-          ? null
-          : _SummaryCells(
-              cells: [
-                if (summary.cardPostingCount > 0)
-                  (
-                    'Karta yansıyacak',
-                    MoneyText.format(summary.cardPostingTotal, 'TRY'),
-                  ),
-                if (summary.incomingCount > 0)
-                  (
-                    '$month gelecek',
-                    MoneyText.format(summary.incomingTotal, 'TRY'),
-                  ),
-              ],
-            ),
-    );
-  }
-}
-
-/// Abonelikler'in özeti: aboneliklere ayda giden para (yıllık ücret aya
-/// bölünür, deneme sayılmaz; sunucudan).
-class _SubscriptionSummary extends StatelessWidget {
-  const _SubscriptionSummary({required this.summary});
-
-  final RecurringSummary summary;
-
-  @override
-  Widget build(BuildContext context) {
-    final trial = summary.nextTrialEndsOn;
-    return AppSummaryCard(
-      label: 'Aboneliklere aylık',
-      amount: summary.subscriptionMonthlyTotal,
-      footer: _SummaryCells(
-        cells: [
-          ('Abonelik', '${summary.subscriptionCount}'),
-          if (trial != null)
-            (
-              'Deneme',
-              '${DateTime.parse(trial).day} ${DateText.monthLocative(DateTime.parse(trial).month)} biter',
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-class _SummaryCells extends StatelessWidget {
-  const _SummaryCells({required this.cells});
-
-  final List<(String, String)> cells;
-
-  @override
-  Widget build(BuildContext context) => Row(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      for (final (label, value) in cells)
-        Expanded(
-          child: MergeSemantics(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(label, style: AppSummaryCard.smallStyle(context)),
-                const SizedBox(height: AppSpacing.xxSmall),
-                Text(value, style: Theme.of(context).textTheme.titleSmall),
-              ],
-            ),
-          ),
-        ),
-    ],
-  );
 }
 
 /// Abonelikler sayfası: aynı denetleyici, yalnız abonelikler; `+` hizmet

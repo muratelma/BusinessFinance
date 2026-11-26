@@ -98,6 +98,53 @@ public sealed class RecurringTransaction
     /// </summary>
     public string? ServiceKey { get; private set; }
 
+    /// <summary>
+    /// Plan Tekrarlayanlar özetinin ay şeridinde logosu ya da simgesiyle
+    /// görünür (kullanıcı kararı, 26 Kasım 2026). Para ve rapor etkisi yoktur.
+    /// </summary>
+    public bool IsStarredInRecurring { get; private set; }
+
+    /// <summary>
+    /// Abonelik, Abonelikler özetinin ay şeridinde logosuyla görünür. İki
+    /// şeridin seçimi ayrıdır (27 Kasım 2026): Tekrarlayanlar'ın yerleri için
+    /// kira ve fatura da yarışır, Abonelikler'de yalnız abonelikler vardır.
+    /// </summary>
+    public bool IsStarredInSubscriptions { get; private set; }
+
+    /// <summary>
+    /// Şerit başına yıldız sınırı (412 dp'de kötü görünmeden duran işaret
+    /// sayısı). Yalnız işleyen planlar sayılır: biten ya da duraklatılan plan
+    /// şeride vade getirmez, yer tutmamalı.
+    /// </summary>
+    public const int MaximumStarred = 6;
+
+    public bool IsStarredIn(RecurringStrip strip) => strip switch
+    {
+        RecurringStrip.Recurring => IsStarredInRecurring,
+        RecurringStrip.Subscriptions => IsStarredInSubscriptions,
+        _ => throw new ArgumentOutOfRangeException(nameof(strip))
+    };
+
+    public void SetStarred(RecurringStrip strip, bool starred)
+    {
+        switch (strip)
+        {
+            case RecurringStrip.Recurring:
+                IsStarredInRecurring = starred;
+                break;
+            case RecurringStrip.Subscriptions:
+                if (starred && !IsSubscription)
+                {
+                    throw new InvalidOperationException("Only a subscription can be starred in the subscriptions strip.");
+                }
+
+                IsStarredInSubscriptions = starred;
+                break;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(strip));
+        }
+    }
+
     public const string CustomServiceKey = "custom";
 
     /// <summary>Ücretsiz denemenin son günü; yalnız denemedeki abonelikte dolu.</summary>

@@ -2385,6 +2385,22 @@ Kullanıcının emülatör incelemesinden (kararlar `stages/06.3-planlananlar/RE
 - Renk: `AppFinanceColors.trialContainer` / `onTrialContainer` (deneme
   etiketi ve şeridi). Tarih: `DateText.dayShortMonthYear`.
 
+## Ay şeridi · 26 Kasım 2026
+
+- **`RecurringStripCard`**, **`RecurringMonthStrip`**
+  (`features/planning/presentation/recurring_month_strip.dart`): Tekrarlayanlar
+  ve Abonelikler'in özet kartı. Başlık satırı 18 sp (başlık solda, soluk söz
+  ve tutar sağda), altında şerit: 3 dp çizgi, 10 dp nokta, 16 dp bugün çizgisi,
+  12 sp gün yazıları, 24 dp işaret (1,5 dp çerçeve, köşe `logoRatio`), eğik
+  sap `borderStrong`. Kart boyu her ay aynıdır. Yerleşim ve işaret seçimi
+  `RecurringMonthStrip.of` içindedir. Başlık `Expanded`, tutar sağa yaslı.
+- **`RecurringStarAction`** (`recurring_plan_detail_page.dart`): ayrıntının
+  başlığında kalem simgesiyle (`Düzenle`, simge düğmesi) yan yana yıldız;
+  ikisi aynı boyda. Abonelikte `AppAnimatedMenu` (260 dp, sayfa kenarına
+  hizalı): soluk `Özet şeridinde göster` başlığı ve iki 48 dp satır.
+- Pano: `tasarim-onizleme/tekrarlayanlar-test-2026-11-25/48`, `49`, `50`,
+  `51` (yıldızın yeri), `52` (şeritten seçim; reddedildi).
+
 ## Ödeme paneli ve ortak seçim ayarları · 25 Kasım 2026
 
 Kullanıcının emülatör incelemesinden; panolar ve kareler

@@ -1854,6 +1854,12 @@ namespace BusinessFinance.Infrastructure.Persistence.Migrations
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
 
+                    b.Property<bool>("IsStarredInRecurring")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsStarredInSubscriptions")
+                        .HasColumnType("bit");
+
                     b.Property<byte>("Kind")
                         .HasColumnType("tinyint");
 

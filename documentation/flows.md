@@ -2457,6 +2457,31 @@ kareleri `tasarim-onizleme/tekrarlayanlar-uygulama-2026-11-24/`.
   ücretli dönem başlar.`). Tür kovalarına bağlı değildir.
 - **Henüz yok:** deneme bilgisini sonradan düzenleme.
 
+## Özetin ay şeridi ve yıldız · 26 Kasım 2026
+
+Tekrarlayanlar'ın ve Abonelikler'in üst kartı ay şerididir: tek satırda
+`Kasım · ödenecek ₺…` (Abonelikler'de `Abonelikler · ayda ₺…`, iki toplam da
+sunucudan) ve altında ayın çizgisi. Ayın vadeleri günlerinde nokta (kırmızı
+geciken, yeşil gelir, koyu sıradaki), geçen günler koyu çizgi, bugün mavi;
+sonda ayın gerçek son günü yazar. Yıldızlı planlar logosu (abonelik) ya da
+kategori simgesiyle görünür; hiç yıldız yoksa ücreti en yüksek altı plan.
+Yakın günde işaret sağa kayar ve eğik sapla gününe bağlanır, sığmazsa nokta
+kalır (412 dp'de altı, 360 dp'de çoğunlukla beş). Günlük planlar şeride
+girmez. Yıldız plan ya da abonelik ayrıntısının başlığında, kalem simgesinin
+(`Düzenle`) solundadır; ikisi aynı boyda simgedir (27 Kasım 2026, pano 51 D).
+İki şeridin yıldızı ayrıdır: planda yıldıza dokunmak Tekrarlayanlar şeridini
+değiştirir; abonelikte `Özet şeridinde göster` menüsü açılır ve
+`Tekrarlayanlar` / `Abonelikler` ayrı ayrı seçilir. Yıldız, kayıt bir şeritte
+bile yıldızlıysa doludur. Biten, duraklatılan ve günlük planda yıldız yoktur
+(şeride vade getirmezler) ve sınırda yer tutmazlar. Bildirim şeridin adını
+söyler (`Abonelikler şeridine eklendi.` / `… şeridinden kaldırıldı`); bu ay
+vadesi olmayan kayıtta `Bu ay vadesi yok; vadesi olan ayda görünür.`, şeridin
+ilk yıldızında `Şeritte artık yalnız yıldızlılar görünür.` eklenir. Altı
+yıldız doluysa istek gitmeden yer tutan kayıtlar adlarıyla yazılır
+(`Abonelikler şeridinde 6 kayıt var: Spotify, … Önce birinin yıldızını
+kaldırın.`). Eski kartın `Karta yansıyacak` ve `Kasım'da gelecek`
+hücreleri kalktı.
+
 ## Tekrarlayanlar ve ödeme paneli düzeltmeleri · 25 Kasım 2026
 
 - **Ödeme paneli** (tekrarlayan ödeme, kişinin `Tahsilat` / `Ödeme`'si):

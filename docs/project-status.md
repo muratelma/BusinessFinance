@@ -5,6 +5,8 @@ uygulanmış veya tamamlanmış gibi gösterilmez.
 
 ## Aktif konum
 
+- **26 Kasım 2026 (gece) · Özetin ay şeridi ve yıldız.** Tekrarlayanlar ve Abonelikler'in üst kartı ay şeridi; planlar iki şeritte ayrı yıldızlanır (şerit başına en çok 6; 27 Kasım kararı: başlıkta yıldız + kalem, abonelikte iki satırlı menü), yıldızlılar şeritte logo/simgeyle. Sunucu: `IsStarredInRecurring`/`IsStarredInSubscriptions`, `PATCH .../{id}/star` `{ strip, isStarred }`, migration `AddRecurringStars`, yedek v16. Ayrıca düzenlemede ritim ve deneme sorusunun hatırlatma gününden sorulması (önceki commitler). Kontroller commit notunda.
+
 - **26 Kasım 2026 · Hizmet seçimi ve deneme hatırlatması (dal `borc-alacak-cari`).** Hizmet kutuları büyüdü (60 dp), listede olmayan hizmet en altta kesik çizgili alan (aramada sonuç yoksa aynı alan), kendi eklenen hizmet baş harfiyle, hatırlatma panelinde gerçek günler. Uygulama analizi temiz, testler geçti; sunucu değişmedi. Kalan kuyruk `stages/06.3-planlananlar/README.md` 26 Kasım bölümü ve `research/DEVIR-2026-11-27.md` §3 (iptal onayından başlayarak).
 
 - **25 Kasım 2026 akşam · oturum kapandı.** Son commit `6002427`. Sıradaki oturum pano 37 (deneme/hatırlatma) ve 38 (hizmet seçimi) değerlendirmesiyle başlar; kuyruk `research/DEVIR-2026-11-27.md`.

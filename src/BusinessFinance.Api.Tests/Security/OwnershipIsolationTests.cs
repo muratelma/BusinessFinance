@@ -536,6 +536,9 @@ public sealed class OwnershipIsolationTests
         yield return Json("tekrarlayan planı pasifleştirme", patch,
             "api/v1/recurring-transactions/{recurringTransactionId:guid}/active",
             new SetRecurringActiveRequest(false), f.RecurringId);
+        yield return Json("tekrarlayan planı yıldızlama", patch,
+            "api/v1/recurring-transactions/{recurringTransactionId:guid}/star",
+            new SetRecurringStarRequest("recurring", true), f.RecurringId);
         yield return Json("tekrarlayan planı sona erdirme", HttpMethod.Post,
             "api/v1/recurring-transactions/{recurringTransactionId:guid}/end",
             new EndRecurringPlanRequest("2026-08-31"), f.RecurringId);
