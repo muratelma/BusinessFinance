@@ -824,9 +824,13 @@ public sealed class CounterpartyLoanEndpointTests
         DebtBookItemResponse Row(DebtBookResponse book, Guid id) => book.Items.Single(item => item.Id == id);
         Assert.Equal("overdue", Row(all, supplier.Id).Section);
         Assert.Equal("2026-08-10", Row(all, supplier.Id).OldestOverdueDate);
-        Assert.Equal("upcoming", Row(all, unknown.Id).Section);
-        Assert.Equal("other", Row(all, farAway.Id).Section);
-        Assert.Equal("other", Row(all, mother.Id).Section);
+        // Gün ufku yok: vadesi olan her kayıt `dated`, hiç vadesi olmayan `undated`.
+        Assert.Equal("dated", Row(all, unknown.Id).Section);
+        Assert.Equal("dated", Row(all, farAway.Id).Section);
+        Assert.Equal("undated", Row(all, mother.Id).Section);
+        // Kişinin açık kalem türleri: anneye verilen borç para bir kalem.
+        Assert.Equal(1, Row(all, mother.Id).OpenLoans);
+        Assert.Equal(0, Row(all, mother.Id).OpenCharges);
         Assert.Null(Row(all, unknown.Id).Scope);
         Assert.Equal("personal", Row(all, mother.Id).Scope);
         // Müşteriden alınan avans borç tarafındadır ve tamamı avanstır.

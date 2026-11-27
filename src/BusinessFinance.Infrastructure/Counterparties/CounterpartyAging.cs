@@ -21,12 +21,15 @@ internal static class CounterpartyAging
     /// Kapanmamış kısmı kalan, vadesi geçmiş en eski kalemin vadesi; listede
     /// gecikenler bununla sıralanır (en eski üstte).
     /// </param>
+    /// <param name="OpenCharges">Kapanmamış kısmı kalan satış ya da alım sayısı.</param>
+    /// <param name="OpenLoans">Kapanmamış kısmı kalan borç para sayısı.</param>
     public sealed record Aging(
-        decimal Overdue, DateOnly? NextDueDate, decimal NextDueAmount, DateOnly? OldestOverdueDate = null);
+        decimal Overdue, DateOnly? NextDueDate, decimal NextDueAmount, DateOnly? OldestOverdueDate = null,
+        int OpenCharges = 0, int OpenLoans = 0);
 
     private sealed record ChargeRow(
         Guid CounterpartyId, DebtDirection Direction, DateOnly Date, DateTimeOffset? EntryAt,
-        Guid Id, decimal Amount, DateOnly? DueDate);
+        Guid Id, decimal Amount, DateOnly? DueDate, bool IsLoan);
 
     public static async Task<Dictionary<(Guid CounterpartyId, DebtDirection Direction), Aging>> ComputeAsync(
         BusinessFinanceDbContext dbContext,
@@ -64,7 +67,8 @@ internal static class CounterpartyAging
                                            discount.ChargeId == charge.Id &&
                                            !discount.IsCancelled)
                         .Sum(discount => (decimal?)discount.Amount) ?? 0m),
-                charge.DueDate
+                charge.DueDate,
+                IsLoan = false
             })
             .Concat(dbContext.CounterpartyLoans.AsNoTracking()
                 .Where(loan => loan.UserId == userId &&
@@ -78,11 +82,12 @@ internal static class CounterpartyAging
                     EntryAt = EF.Property<DateTimeOffset?>(loan, EntryTimestamp.PropertyName),
                     loan.Id,
                     Amount = loan.Amount.Amount,
-                    loan.DueDate
+                    loan.DueDate,
+                    IsLoan = true
                 }))
             .ToArrayAsync(cancellationToken);
         var charges = rows.Select(row => new ChargeRow(
-            row.CounterpartyId, row.Direction, row.Date, row.EntryAt, row.Id, row.Amount, row.DueDate));
+            row.CounterpartyId, row.Direction, row.Date, row.EntryAt, row.Id, row.Amount, row.DueDate, row.IsLoan));
 
         var result = new Dictionary<(Guid, DebtDirection), Aging>();
         foreach (var group in charges.GroupBy(charge => (charge.CounterpartyId, charge.Direction)))
@@ -93,6 +98,8 @@ internal static class CounterpartyAging
             DateOnly? oldestOverdue = null;
             DateOnly? nextDue = null;
             var nextAmount = 0m;
+            var openCharges = 0;
+            var openLoans = 0;
             foreach (var charge in group
                          .OrderBy(charge => charge.Date)
                          .ThenBy(charge => charge.EntryAt ?? DateTimeOffset.MinValue)
@@ -101,6 +108,12 @@ internal static class CounterpartyAging
                 var covered = Math.Min(Math.Max(unpaid, 0m), charge.Amount);
                 unpaid -= covered;
                 var open = charge.Amount - covered;
+                if (open > 0m)
+                {
+                    if (charge.IsLoan) openLoans++;
+                    else openCharges++;
+                }
+
                 if (open <= 0m || charge.DueDate is not DateOnly due)
                 {
                     continue;
@@ -125,7 +138,7 @@ internal static class CounterpartyAging
                 }
             }
 
-            result[group.Key] = new Aging(overdue, nextDue, nextAmount, oldestOverdue);
+            result[group.Key] = new Aging(overdue, nextDue, nextAmount, oldestOverdue, openCharges, openLoans);
         }
 
         return result;

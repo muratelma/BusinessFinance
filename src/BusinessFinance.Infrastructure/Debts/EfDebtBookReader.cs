@@ -12,6 +12,39 @@ namespace BusinessFinance.Infrastructure.Debts;
 /// </summary>
 internal sealed class EfDebtBookReader(BusinessFinanceDbContext dbContext) : IDebtBookReader
 {
+    public async Task<IReadOnlyDictionary<Guid, DateOnly>> ListLastActivityAsync(
+        Guid userId, CancellationToken cancellationToken)
+    {
+        // Her kaynak kişi başına en geç günü verir; birleşim ve gruplama tek sorguda.
+        var rows = await dbContext.CounterpartyCharges.AsNoTracking()
+            .Where(row => row.UserId == userId && !row.IsCancelled)
+            .Select(row => new { row.CounterpartyId, Date = row.ChargeDate })
+            .Concat(dbContext.CounterpartyPayments.AsNoTracking()
+                .Where(row => row.UserId == userId && !row.IsCancelled)
+                .Select(row => new { row.CounterpartyId, Date = row.PaymentDate }))
+            .Concat(dbContext.CounterpartyLoans.AsNoTracking()
+                .Where(row => row.UserId == userId && !row.IsCancelled)
+                .Select(row => new { row.CounterpartyId, Date = row.LoanDate }))
+            .Concat(dbContext.CounterpartyWriteOffs.AsNoTracking()
+                .Where(row => row.UserId == userId && !row.IsCancelled)
+                .Select(row => new { row.CounterpartyId, Date = row.WriteOffDate }))
+            .Concat(dbContext.Debts.AsNoTracking()
+                .Where(row => row.UserId == userId && !row.IsCancelled && row.CounterpartyId != null)
+                .Select(row => new { CounterpartyId = row.CounterpartyId!.Value, Date = row.StartDate }))
+            .Concat(dbContext.DebtPayments.AsNoTracking()
+                .Where(payment => payment.UserId == userId && !payment.IsCancelled)
+                .Join(
+                    dbContext.Debts.AsNoTracking()
+                        .Where(debt => debt.UserId == userId && !debt.IsCancelled && debt.CounterpartyId != null),
+                    payment => payment.DebtId,
+                    debt => debt.Id,
+                    (payment, debt) => new { CounterpartyId = debt.CounterpartyId!.Value, Date = payment.PaymentDate }))
+            .GroupBy(row => row.CounterpartyId)
+            .Select(group => new { CounterpartyId = group.Key, Date = group.Max(row => row.Date) })
+            .ToArrayAsync(cancellationToken);
+        return rows.ToDictionary(row => row.CounterpartyId, row => row.Date);
+    }
+
     public async Task<IReadOnlyList<DebtBookDebtRow>> ListOpenAsync(
         Guid userId, DateOnly asOfDate, CancellationToken cancellationToken)
     {
@@ -43,7 +76,8 @@ internal sealed class EfDebtBookReader(BusinessFinanceDbContext dbContext) : IDe
                     debt.Scope,
                     late.Length == 0 ? null : late.Min(item => item.DueDate),
                     debt.InstallmentCount,
-                    group.Count());
+                    group.Count(),
+                    group.Max(item => item.DueDate));
             })];
     }
 

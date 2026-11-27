@@ -2099,7 +2099,7 @@ kaydırma yeri korunur.
 |---|---|
 | `AppPickField` (`core/widgets/app_pick_field.dart`) | Az seçenekli soruların ortak alanı (hesap türü, kategori türü, planlama, vergi, borç, hedef, veri araçları, işlem filtresi türü). Alan boşken de seçiliyken de 56 dp; boşken başlık alanın içinde yer tutucu. Menü (`MenuAnchor`) alanın 8 dp altında, alan genişliğinde; altında yer yoksa yukarı açılır. Seçili satır `AppPickMenuRow`: solda 4 dp çubuk, gri zemin, ✓ yok. `AppPickOption.blank`: kullanıcı seçmeden gelen değer alanı boş gösterir, menüden seçilince adını yazar |
 | `AppScopeDefaultField` | `AppPickField` üstünde: `Yok` (`Kapsamı kategori belirler`) · `İşletme` · `Şahsi` (`Kategoride kapsam yoksa geçerli`; 16 Kasım 2026'dan beri. Alan `AppScopeDefaultField.narrowFieldWidth` 304 dp'den darsa, yani 320 dp telefonda, kısa hâli `Kategoride yoksa geçerli`); alanın altında açıklama yok. Hesapta ve kartta yeni kayıtta alan boş gelir (`emptyIsBlank`); kategoride boş değer `İkisi de` (`Kayıt girerken sorulur`) yazılır |
-| `AppFilterSheet` ailesi (`app_filter_sheet.dart`) | ✕ · başlık · `Sıfırla` · bölümler (`AppFilterSection`, `AppFilterSegments`) · `Sonuçları göster`. `Sıfırla` her zaman yerindedir, sıfırlanacak bir şey yokken soluk (0,38); yazısı bölümlerin iç hizasında biter (sağdan 28) ve altı çizilidir |
+| `AppFilterSheet` ailesi (`app_filter_sheet.dart`) | başlık (bölümlerle aynı kenarda; `✕` yok, öbür paneller gibi aşağı kaydırılarak kapanır — 27 Kasım 2026) · `Sıfırla` · bölümler (`AppFilterSection`, `AppFilterSegments`) · `Sonuçları göster`. `Sıfırla` her zaman yerindedir, sıfırlanacak bir şey yokken soluk (0,38); yazısı bölümlerin iç hizasında biter (sağdan 28) ve altı çizilidir |
 | `AppFilterSelectField` | Filtre panelinin seçim alanı; menüsü `AppAnimatedMenu`, satırları kategori çipinin menüsüyle aynı (`appFilterMenuItems`) |
 | `AppAnimatedMenu` (`app_animated_menu.dart`) | Hareketli yüzen menü (`OverlayPortal`): açılış 220 ms (dikey %85→%100, solma, satırlar gecikmeli), kapanış 150 ms; en çok 336 dp (altı buçuk satır); yer varsa aşağı; ok alanla birlikte döner; "animasyonları kapat"ta hareketsiz. Şimdilik yalnız filtrenin kategori alanında |
 | `AppCategoryField` | Akış içi menüsü artık hareketlidir: yer baştan ayrılır, görünen kısım yukarıdan aşağı açılır (220 ms) ve kapanırken toplanır (180 ms); kapanışta önce menü toplanır, sonra kaydırma eski yerine döner. Menü yüzen alt çubuğun arkasına girmez (`MediaQuery.paddingOf(context).bottom` düşülür) |
@@ -2268,6 +2268,32 @@ saydam. Bölüm başlıkları (`AppSectionHeader`) kartlarla aynı kenarda, üst
 `titleSmall` ve tutar 16/700, tür ve `Gecikti` 13, en altta kaynak ve mavi
 eylem. Geçmiş satırı 48 dp, gün ve tutar. Yönetim: `OutlinedButton` (duraklat
 / sürdür) altında soluk sonuç cümlesi; `Planı sil` hata renginde metin düğmesi.
+
+## Borç ve alacak · 27 Kasım 2026 (yeniden tasarım)
+
+Kararlar `stages/06.3-borc-alacak/05-EKRAN-TASARIMI.md` §6.10–§6.21 (panolar
+`tasarim-onizleme/borc-alacak-2026-11-27/` 13–16). Ortak parçalar
+`debt_book_parts.dart`:
+
+- **`DebtSideRail`**: gri rayın içinde iki taraf; seçili olan beyaz ve hafif
+  gölgeli. Toplam 22/700, altında ince ayraç, soluk `Gecikmiş` ve kırmızı
+  kuruşsuz tutar (`debtWholeAmount`), yoksa `Gecikme yok`. Başlık yazıları koyu
+  (renkli hâli karşılaştırılacak).
+- **`DebtListControl`**: listenin ilk başlığındaki hap; süzgeç simgesi ve seçili
+  kapsam. Kapsam `Hepsi` değilse ya da süzgeç açıksa dolu; süzgeçte nokta.
+- **Satır** (`DebtBookItemRow`, `DebtPersonRow`): 40 dp renkli baş harf
+  (`PersonInitials`, abonelik tonları) ya da ikon kapsülü; ad ve kalan;
+  ikinci satırda kapsam simgesi (`DebtScopeIcon`: dükkân İşletme, kişi Şahsi)
+  ve tür adı (`kindLabel`: tek kalem tam ad, birkaçında `3 satış`, iki türde
+  `Satış ve alım`, fazlasında `N kayıt`); sağda durum (kırmızı kuruşsuz
+  gecikmiş tutar ya da gün). Taksitli kayıtta simgenin çevresinde ödenen pay
+  halkası (`DebtInstallmentMark`) ve üçüncü satırda `6 taksit kaldı · son taksit
+  Nisan 2027`. Kişiler'de sağda yön: yeşil `↙ Size borçlu`, koyu `↗ Borçlusunuz`;
+  iki yönlü kişide net. Durum yazısı dar ekranda küçülür, büyük yazıda alt
+  satıra iner (`_SubtitleLine`).
+- **`DebtSectionTitle`** 18/700, sayı yok; **`DebtGateRow`** simgeli kapı satırı.
+- Aşağıdaki 23 Kasım bölümünün özet sütunu (`DebtTotalColumn`) ve gri şeridi
+  (`DebtScopeStrip`) kalktı.
 
 ## Borç ve alacak · 23 Kasım 2026
 

@@ -67,12 +67,13 @@ public sealed class GetCounterpartyPageUseCase(
         var records = debts
             .Select(debt => new DebtBookItemDto(
                 "debt", debt.DebtId, debt.Direction,
-                GetDebtBookUseCase.SectionOf(debt.Overdue, debt.NextDueDate, day),
+                GetDebtBookUseCase.SectionOf(debt.Overdue, debt.NextDueDate),
                 debt.Description ?? debt.CounterpartyName ?? string.Empty,
                 debt.CounterpartyId, debt.CounterpartyName, debt.PlanKind,
                 debt.Remaining, debt.Overdue, debt.NextDueDate, debt.NextDueAmount,
                 debt.HasClosings, debt.IsCarriedOver, debt.StartDate,
-                debt.Scope, 0m, debt.OldestOverdueDate, debt.InstallmentCount, debt.OpenInstallmentCount))
+                debt.Scope, 0m, debt.OldestOverdueDate, debt.InstallmentCount, debt.OpenInstallmentCount,
+                LastDueDate: debt.LastDueDate))
             .OrderBy(item => item.Section)
             .ThenBy(item => item.NextDueDate ?? item.OldestOverdueDate)
             .ThenByDescending(item => item.Remaining)

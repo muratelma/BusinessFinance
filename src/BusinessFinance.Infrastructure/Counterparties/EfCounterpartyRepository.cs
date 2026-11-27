@@ -95,7 +95,14 @@ internal sealed class EfCounterpartyRepository(BusinessFinanceDbContext dbContex
                 payable?.NextDueAmount ?? 0m,
                 row.Scope,
                 receivable?.OldestOverdueDate,
-                payable?.OldestOverdueDate);
+                payable?.OldestOverdueDate,
+                // Devreden bakiye en eski kalemdir; ödemeler onu kapatamadıysa açıktır.
+                new OpenItemCounts(
+                    receivable?.OpenCharges ?? 0, receivable?.OpenLoans ?? 0,
+                    row.OpeningReceivable > row.ReceivablePayments),
+                new OpenItemCounts(
+                    payable?.OpenCharges ?? 0, payable?.OpenLoans ?? 0,
+                    row.OpeningPayable > row.PayablePayments));
         })];
     }
 

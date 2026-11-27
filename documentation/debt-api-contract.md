@@ -140,6 +140,23 @@ Borç bütün kapanışlarıyla iptal olur. Kapanışı gün sonunda sayılmış
   - `people`: **bütün** kişiler, ada göre; bakiyesi olmayan ve pasif olan
     dahil (`isActive`, `scope`). Pasif kişiyi yalnız aramada göstermek
     istemcinin işidir.
+- **27 Kasım 2026 (liste yeniden tasarımı, `05-EKRAN-TASARIMI.md` §6.21):**
+  - `section` yeniden tanımlandı: `overdue` (içinde vadesi geçmiş bir parça var) ·
+    **`dated`** (vadesi gelmemiş bir parçası var; gün ufku yok) · **`undated`**
+    (hiçbir parçasının vadesi yok). `upcoming` ve `other` kalktı; istemci
+    tanımadığı değeri `undated` sayar. Sıra: gecikmişte en eski gecikme,
+    vadelide en yakın vade, vadesizde büyük kalan.
+  - Satırda `openCharges` (kişi satırında kapanmamış kısmı kalan satış ya da
+    alım), `openLoans` (borç para), `openingOpen` (devreden bakiye açık) ve
+    `lastDueDate` (taksitli ya da kişisiz kayıtta son açık kalemin vadesi).
+    Ödemeler en eski kalemden düşülür; sayılar ekranın tür adını kurar.
+  - `people` satırında `netAmount` ve `netSide` (`receivable` · `payable` ·
+    `null`; iki yönlü kişinin neti, istemci çıkarma yapmaz), `openSales`,
+    `openPurchases`, `openLent`, `openBorrowed`, `hasAdvance`, `hasOpening`,
+    `openInstallmentRecords`, `openSingleRecords` ve `lastActivityDate`
+    (`yyyy-MM-dd` ya da `null`: iptal edilmemiş satış/alım, tahsilat/ödeme,
+    borç para, vazgeçme, kişili kaydın açılışı ve ödemesi arasında en geç gün;
+    `Aktif olmayan kişiler`deki `Son hareket` satırı).
 - Toplamlar ve kişi toplamları sunucudandır; istemci toplama yapmaz.
   Sabit sayıda sorguyla okunur (`DebtBook_ReadsWithAFixedNumberOfQueries`).
 
@@ -159,7 +176,8 @@ kişisi `404`.
 
 ### `GET /api/v1/debt-book/closed` — kapananlar
 
-Kapanmış (iptal edilmemiş) borçlar: `title`, `amount` (bedel), `closedOn`.
+Kapanmış (iptal edilmemiş) borçlar: `title`, `amount` (bedel), `closedOn`,
+`scope` (27 Kasım 2026; kapananlar sayfasının kapsam süzgeci için).
 
 ## Kişinin hesabı (ADR 0022, 17 Kasım 2026)
 

@@ -40,6 +40,35 @@ kullanıcıya sorulmaz.
 
 ## Sıradaki tek görev
 
+> **Devir: `research/DEVIR-2026-11-27-borc-alacak-gece.md`** (27 Kasım gecesi): ana sayfa, Kişiler ve kapananlar yeniden tasarlandı ve uygulandı, **commit edilmedi**. Sabah ilk iş çizimlerle uygulamanın karşılaştırılması; kararlar ve takip listesi `05-EKRAN-TASARIMI.md` §6.
+>
+> Önceki devir: `research/DEVIR-2026-11-27-borc-alacak.md`.
+>
+> **27 Kasım 2026 · Tasarım turu başladı (kullanıcı kararı).** Tekrarlayanlar
+> turu kapandı (`fd30474`). Borç-alacak ekranları Tekrarlayanlar'daki pano
+> yöntemiyle yeniden tasarlanıyor: önce onaylı dil (kimlik kartı, ödeme
+> paneli, `AppManageRow`, onay paneli, `AppSearchField`, form bölüm başlığı),
+> sonra sayfa sayfa pano, sonra uygulama. Sıra: **1 liste → 2 kişi sayfası →
+> 3 kayıt sayfası → 4 Ne oldu? ve yeni kayıt formu → 5 Tahsilat/Ödeme
+> rötuşu**. Faz 9'un iki düzeltmesi (`Tamamı` çipi, güncellenmeyen `kalan`)
+> ve kabul turu bu turun içinde ya da ardından. Panolar
+> `tasarim-onizleme/borc-alacak-2026-11-27/`.
+>
+> **İlk inceleme (27 Kasım, emülatör, nesnel):**
+> - *Liste:* üst kart Planlananlar'ın gri başlıklı kartına benziyor ama
+>   `Toplam · Hepsi` başlığı bilgi taşımıyor; iki tutar küçük simgelerle
+>   sıkışık. Satırlarda alt yazı çoğunlukla `Vadesiz` (bilgi değil); baş harf
+>   daireleri soluk ve küçük. Bölüm adları (`Geciken`, `Diğer`) ortak form
+>   başlığı değil. `Kapananlar` ayrı kart.
+> - *Kişi sayfası:* üstte iki siyah blok (bakiye kartı + `Tahsilat`) ağır ve
+>   kişinin kimliği yok (baş harf, tür, iletişim, sıradaki vade). Uzun ad
+>   başlıkta kesiliyor. Hareketlerde iptal edilenler üstte ve çizili tutarla
+>   yer kaplıyor; belgeden gelen adlar BÜYÜK HARF.
+> - *Tahsilat paneli:* ödeme panelinin dili; `₺0` ve `Tamamı` çipi düzeltme
+>   listesinde.
+> - *Ne oldu?:* menü satırı dili iyi; beş seçenek uzun, simgeler genel.
+
+
 > **24 Kasım akşamı güncellemesi (kullanıcı kararı):** Özet ve Planlananlar
 > incelemesi bitti (Planlananlar yeniden tasarlandı ve commit edildi). Faz 9'dan
 > önce **Tekrarlayanlar ve abonelik** tamamlanacak: önce

@@ -9,10 +9,10 @@ import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_surfaces.dart';
 import '../../../core/theme/app_typography.dart';
-import '../../../core/widgets/app_scope_selector.dart';
 import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/app_icon_capsule.dart';
 import '../../../core/widgets/app_money_text.dart';
+import '../../planning/subscriptions/service_catalog.dart';
 import '../data/debt_book_models.dart';
 
 /// Borç ve alacak ekranlarının ortak parçaları: satır, baş harf dairesi,
@@ -20,9 +20,16 @@ import '../data/debt_book_models.dart';
 /// (`stages/06.3-borc-alacak/05-EKRAN-TASARIMI.md` §2).
 
 /// Satırın başı ile yazının başı arası; ayırıcı yazının başladığı yerden
-/// çizilir (16 kenar + 36 baş + 12 boşluk).
+/// çizilir (16 kenar + 40 baş + 12 boşluk).
 const double debtRowTextInset =
-    AppSpacing.medium + AppSizes.rowButton + AppSpacing.compact;
+    AppSpacing.medium + AppSizes.menuButton + AppSpacing.compact;
+
+/// Kuruşsuz tutar (`₺2.200`): satırdaki ve kutucuktaki gecikmiş tutar.
+/// Kuruş varsa yazılır; yuvarlama yapılmaz.
+String debtWholeAmount(String amount) {
+  final text = MoneyText.format(amount, 'TRY');
+  return text.endsWith(',00') ? text.substring(0, text.length - 3) : text;
+}
 
 /// Tarafın ikonu; işlem ayrıntısındaki `Alacağın` / `Borcun` satırlarıyla
 /// aynı ikonlar.
@@ -32,7 +39,9 @@ IconData debtSideIcon(DebtSide side) =>
 /// Kişinin baş harfleri: ilk iki kelimenin ilk harfi. Türkçe `i` büyük `İ`
 /// olur (Dart'ın `toUpperCase`'i yerel değildir).
 String personInitials(String name) {
+  // Harf olmayan işaretler (`Emre (kardeşim)`) baş harf sayılmaz.
   final words = name
+      .replaceAll(RegExp(r'[^\p{L}\p{N}\s]', unicode: true), ' ')
       .trim()
       .split(RegExp(r'\s+'))
       .where((word) => word.isNotEmpty)
@@ -46,37 +55,117 @@ String personInitials(String name) {
   return letters.isEmpty ? '?' : letters;
 }
 
-/// Kişinin 36 dp baş harf dairesi. Kayıt satırlarındaki ikon kapsülüyle aynı
-/// boy; ekran okuyucuya okunmaz (ad satırda yazılıdır).
+/// Bir sayfadaki kişilerin renkleri, sayfadaki sırayla
+/// ([ServiceInitial.distinctTones]): komşu kişiler aynı renkte olmaz. Altındaki
+/// [PersonInitials] rengini buradan okur; adı haritada yoksa adın kendi rengi.
+class DebtPersonTones extends InheritedWidget {
+  DebtPersonTones({
+    required Iterable<String> names,
+    required super.child,
+    super.key,
+  }) : tones = ServiceInitial.distinctTones(names);
+
+  final Map<String, Color> tones;
+
+  static Color toneOf(BuildContext context, String name) =>
+      context
+          .dependOnInheritedWidgetOfExactType<DebtPersonTones>()
+          ?.tones[name] ??
+      ServiceInitial.toneOf(name);
+
+  @override
+  bool updateShouldNotify(DebtPersonTones oldWidget) =>
+      !_sameTones(tones, oldWidget.tones);
+
+  static bool _sameTones(Map<String, Color> a, Map<String, Color> b) {
+    if (a.length != b.length) return false;
+    for (final entry in a.entries) {
+      if (b[entry.key] != entry.value) return false;
+    }
+    return true;
+  }
+}
+
+/// Kişinin 40 dp renkli baş harf dairesi (abonelikteki kendi eklenen hizmetin
+/// tonları; ad rengi belirler, listede [DebtPersonTones] komşuları ayırır).
+/// Ekran okuyucuya okunmaz (ad satırda yazılıdır).
 class PersonInitials extends StatelessWidget {
   const PersonInitials({required this.name, super.key, this.muted = false});
 
   final String name;
+
+  /// Pasif ya da hesabı kapanmış kişi: soluk.
   final bool muted;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final surfaces = AppSurfaces.of(context);
+    const size = AppSizes.menuButton;
     return ExcludeSemantics(
-      child: Container(
-        width: AppSizes.rowButton,
-        height: AppSizes.rowButton,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: surfaces.cardMuted,
-          shape: BoxShape.circle,
-        ),
-        child: Text(
-          personInitials(name),
-          maxLines: 1,
-          textScaler: TextScaler.noScaling,
-          style: theme.textTheme.labelMedium?.copyWith(
-            fontSize: AppTextSizes.caption,
-            fontWeight: FontWeight.w600,
-            letterSpacing: 0,
-            color: muted ? surfaces.inkFaint : surfaces.ink,
+      child: Opacity(
+        opacity: muted ? 0.5 : 1,
+        child: Container(
+          width: size,
+          height: size,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: DebtPersonTones.toneOf(context, name),
+            shape: BoxShape.circle,
           ),
+          child: Text(
+            personInitials(name),
+            maxLines: 1,
+            textScaler: TextScaler.noScaling,
+            style: const TextStyle(
+              fontSize: AppTextSizes.compact,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0,
+              height: 1,
+              color: Color(0xFFFFFFFF),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Taksitli kaydın simgesi: çevresinde ödenen payı gösteren halka (taksit
+/// sayısından bağımsız; `05-EKRAN-TASARIMI.md` §6.13).
+class DebtInstallmentMark extends StatelessWidget {
+  const DebtInstallmentMark({
+    required this.icon,
+    required this.paid,
+    required this.count,
+    super.key,
+  });
+
+  final IconData icon;
+  final int paid;
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final surfaces = AppSurfaces.of(context);
+    final colors = AppFinanceColors.of(context);
+    const size = AppSizes.menuButton;
+    return ExcludeSemantics(
+      child: SizedBox(
+        width: size,
+        height: size,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            SizedBox.expand(
+              child: CircularProgressIndicator(
+                value: count == 0 ? 0 : paid / count,
+                strokeWidth: 2.5,
+                strokeCap: StrokeCap.round,
+                backgroundColor: surfaces.border,
+                color: colors.neutral,
+              ),
+            ),
+            AppIconCapsule(icon: icon, size: size - 8),
+          ],
         ),
       ),
     );
@@ -137,7 +226,7 @@ class DebtRowFrame extends StatelessWidget {
   /// Alt yazı satırının sağı (tutarın altında: `size borçlu`).
   final Widget? subtitleTrailing;
 
-  /// Satırın en altı, sağa yaslı (iki yönlü kişinin ikinci tarafı).
+  /// Satırın en altı, sola yaslı (taksitli kayıtta kalan taksit).
   final Widget? footer;
   final String semanticLabel;
   final VoidCallback? onTap;
@@ -184,20 +273,14 @@ class DebtRowFrame extends StatelessWidget {
                     ),
                     if (subtitle != null || subtitleTrailing != null) ...[
                       const SizedBox(height: AppGaps.rowText),
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(child: subtitle ?? const SizedBox.shrink()),
-                          if (subtitleTrailing != null) ...[
-                            const SizedBox(width: AppSpacing.small),
-                            subtitleTrailing!,
-                          ],
-                        ],
+                      _SubtitleLine(
+                        subtitle: subtitle,
+                        trailing: subtitleTrailing,
                       ),
                     ],
                     if (footer != null) ...[
-                      const SizedBox(height: AppSpacing.xSmall),
-                      Align(alignment: Alignment.centerRight, child: footer),
+                      const SizedBox(height: AppGaps.rowText),
+                      Align(alignment: Alignment.centerLeft, child: footer),
                     ],
                   ],
                 ),
@@ -205,6 +288,52 @@ class DebtRowFrame extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Alt yazı ve sağındaki durum. Büyük yazıda durum alt satıra iner; normal
+/// yazıda satırın en çok %60'ını alır ve sığmazsa küçülür (dar ekranda
+/// `₺10.400 gecikmiş` alt yazıyı itmez).
+class _SubtitleLine extends StatelessWidget {
+  const _SubtitleLine({required this.subtitle, required this.trailing});
+
+  final Widget? subtitle;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final subtitle = this.subtitle ?? const SizedBox.shrink();
+    final trailing = this.trailing;
+    if (trailing == null) return subtitle;
+    if (context.usesLargeText) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          subtitle,
+          const SizedBox(height: AppGaps.rowText),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: FittedBox(fit: BoxFit.scaleDown, child: trailing),
+          ),
+        ],
+      );
+    }
+    return LayoutBuilder(
+      builder: (context, constraints) => Row(
+        children: [
+          Expanded(child: subtitle),
+          const SizedBox(width: AppSpacing.small),
+          ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: constraints.maxWidth * 0.6),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerRight,
+              child: trailing,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -306,8 +435,30 @@ class DebtRowSubtitle extends StatelessWidget {
   }
 }
 
-/// Liste ve kişi sayfasındaki satır: kişinin hesabı ya da taksitli/kişisiz
-/// kayıt (`05-EKRAN-TASARIMI.md` §3.1).
+/// Kapsamın küçük simgesi (kapsam menüsündekilerle aynı): dükkân İşletme,
+/// kişi Şahsi.
+class DebtScopeIcon extends StatelessWidget {
+  const DebtScopeIcon(this.scope, {super.key});
+
+  final TransactionScope scope;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(right: AppSpacing.xSmall),
+    child: Icon(
+      scope == TransactionScope.business
+          ? Icons.storefront_outlined
+          : Icons.person_outline,
+      size: AppTextSizes.body,
+      color: AppSurfaces.of(context).inkMuted,
+      semanticLabel: scope.label,
+    ),
+  );
+}
+
+/// Liste ve kişi sayfasındaki satır (`05-EKRAN-TASARIMI.md` §6.10–§6.13):
+/// ad ve kalan; kısa tür (ya da kişi) ve durum; taksitli kayıtta üçüncü
+/// satırda kalan taksit ve son taksidin ayı.
 class DebtBookItemRow extends StatelessWidget {
   const DebtBookItemRow({
     required this.item,
@@ -318,130 +469,243 @@ class DebtBookItemRow extends StatelessWidget {
 
   final DebtBookItem item;
 
-  /// `Hepsi` görünümünde alt yazının başında kapsam etiketi.
+  /// `Hepsi` görünümünde ikinci satırın başında kapsam simgesi.
   final bool showScope;
   final VoidCallback? onTap;
 
-  String? get _alert => item.hasOverdue
-      ? '${MoneyText.format(item.overdue, 'TRY')} gecikmiş'
-      : null;
-
-  List<String> get _parts {
-    final scope = showScope ? item.scope?.label : null;
+  String? get _state {
+    if (item.hasOverdue) return '${debtWholeAmount(item.overdue)} gecikmiş';
     final due = item.nextDueDate;
-    final String? status;
-    if (item.isAllAdvance) {
-      status = item.side == DebtSide.payable ? 'Alınan avans' : 'Verilen avans';
-    } else if (item.isInstallment) {
-      status = [
-        '${item.paidInstallmentCount}/${item.installmentCount} taksit',
-        if (due != null) 'sıradaki ${DateText.dayMonth(due)}',
-      ].join(' · ');
-    } else if (item.hasOverdue) {
-      status = null;
-    } else if (due != null) {
-      status = item.nextDueIsPartial
-          ? 'Vade ${DateText.dayMonth(due)} · '
-                '${MoneyText.format(item.nextDueAmount, 'TRY')}'
-          : 'Vade ${DateText.dayMonth(due)}';
-    } else {
-      status = 'Vadesiz';
-    }
-    // Kapsam en sonda: Planlananlar satırı gibi (`Tekrarlayan ödeme ·
-    // İşletme`); satırın asıl bilgisi başta okunur.
-    return [?status, ?scope];
+    return due == null ? null : DateText.dayMonth(due);
+  }
+
+  String? get _plan {
+    if (!item.isInstallment) return null;
+    final left = item.openInstallmentCount;
+    final last = item.lastDueDate;
+    if (last == null) return '$left taksit kaldı';
+    final date = DateTime.parse(last);
+    return '$left taksit kaldı · son taksit '
+        '${DateText.monthYear(date.year, date.month)}';
   }
 
   @override
   Widget build(BuildContext context) {
-    final parts = _parts;
+    final theme = Theme.of(context);
+    final surfaces = AppSurfaces.of(context);
+    final colors = AppFinanceColors.of(context);
+    final small = theme.textTheme.bodySmall?.copyWith(color: surfaces.inkMuted);
+    final state = _state;
+    final plan = _plan;
+    final scope = showScope ? item.scope : null;
+    final kind = item.kindLabel;
+    final Widget leading;
+    if (item.isLedger) {
+      leading = PersonInitials(name: item.title);
+    } else if (item.isInstallment) {
+      leading = DebtInstallmentMark(
+        icon: item.side == DebtSide.payable && item.counterpartyName == null
+            ? Icons.account_balance_outlined
+            : Icons.event_repeat,
+        paid: item.paidInstallmentCount,
+        count: item.installmentCount ?? 0,
+      );
+    } else {
+      leading = const AppIconCapsule(icon: Icons.receipt_long_outlined);
+    }
     return DebtRowFrame(
-      leading: item.isLedger
-          ? PersonInitials(name: item.title)
-          : AppIconCapsule(
-              icon: item.isInstallment
-                  ? Icons.event_repeat
-                  : Icons.receipt_long_outlined,
-              size: AppSizes.rowButton,
-            ),
+      leading: leading,
       title: item.title,
       trailing: DebtRowAmount(item.remaining),
-      subtitle: DebtRowSubtitle(alert: _alert, parts: parts),
+      subtitle: Row(
+        children: [
+          if (scope != null) DebtScopeIcon(scope),
+          Expanded(
+            child: Text(
+              kind,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: small,
+            ),
+          ),
+        ],
+      ),
+      subtitleTrailing: state == null
+          ? null
+          : Text(
+              state,
+              style: item.hasOverdue
+                  ? small?.copyWith(
+                      color: colors.expense,
+                      fontWeight: FontWeight.w600,
+                    )
+                  : small,
+            ),
+      footer: plan == null
+          ? null
+          : Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(
+                    text: plan.split(' · ').first,
+                    style: TextStyle(
+                      color: surfaces.ink,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  if (plan.contains(' · '))
+                    TextSpan(text: ' · ${plan.split(' · ').last}'),
+                ],
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: small,
+            ),
       onTap: onTap,
       semanticLabel: [
         item.title,
         MoneyText.format(item.remaining, 'TRY'),
-        ?_alert,
-        ...parts,
+        kind,
+        ?scope?.label,
+        ?state,
+        ?plan,
       ].join('. '),
     );
   }
 }
 
-/// `Kişiler` sekmesinin satırı: sağda her açık taraf için tutar ve altında
-/// tarafın adı; bakiyesiz kişide `Hesap kapalı`.
+/// Kişiler sayfasının satırı (§6.16–§6.19): ad ve tutar (iki yönlü kişide
+/// net); tür adı ve sağda yön (`↙ Size borçlu` yeşil, `↗ Borçlusunuz`).
+/// Bakiyesi olmayan kişi tek satır.
 class DebtPersonRow extends StatelessWidget {
   const DebtPersonRow({
     required this.person,
     super.key,
     this.showScope = false,
+    this.inactiveSection = false,
     this.onTap,
   });
 
   final DebtBookPerson person;
   final bool showScope;
+
+  /// `Aktif olmayan kişiler` sayfasında: hesabı kapanan kişi ikinci satırda
+  /// son hareketin gününü yazar; pasif kişinin satırı bütünüyle soluktur ve
+  /// `Pasif` kelimesini tekrarlamaz (bölüm başlığı söyler; 27 Kasım 2026).
+  final bool inactiveSection;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final surfaces = AppSurfaces.of(context);
+    final colors = AppFinanceColors.of(context);
     final small = theme.textTheme.bodySmall?.copyWith(color: surfaces.inkMuted);
-    final sides = [
-      if (isPositiveAmount(person.owedToYou)) (person.owedToYou, 'size borçlu'),
-      if (isPositiveAmount(person.owedByYou)) (person.owedByYou, 'borçlusunuz'),
-    ];
-    final details = [
-      if (showScope) ?person.scope?.label,
-      if (!person.isActive) 'Pasif',
-    ];
-    final second = sides.length > 1 ? sides[1] : null;
-    return DebtRowFrame(
-      leading: PersonInitials(name: person.name, muted: !person.isActive),
-      title: person.name,
-      titleMuted: !person.isActive,
-      trailing: sides.isEmpty
-          ? Text('Hesap kapalı', style: small)
-          : DebtRowAmount(sides.first.$1),
-      subtitle: details.isEmpty ? null : DebtRowSubtitle(parts: details),
-      subtitleTrailing: sides.isEmpty
-          ? null
-          : Text(sides.first.$2, style: small),
-      footer: second == null
-          ? null
-          : Text.rich(
-              TextSpan(
-                children: [
-                  TextSpan(
-                    text: MoneyText.format(second.$1, 'TRY'),
-                    style: TextStyle(
-                      color: surfaces.ink,
-                      fontWeight: FontWeight.w700,
-                      fontFeatures: AppTypography.tabularFigures,
-                    ),
-                  ),
-                  TextSpan(text: ' ${second.$2}'),
-                ],
+    final scope = showScope ? person.scope : null;
+    if (person.isSettled) {
+      final last = person.lastActivityDate;
+      final lastLine = inactiveSection && person.isActive && last != null
+          ? 'Son hareket ${DateText.dayMonth(last)}'
+          : null;
+      return DebtRowFrame(
+        leading: PersonInitials(name: person.name, muted: true),
+        title: person.name,
+        titleMuted: true,
+        subtitle: lastLine == null
+            ? null
+            : Text(
+                lastLine,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: small,
               ),
+        onTap: onTap,
+        semanticLabel: [
+          person.name,
+          person.isActive ? 'Hesabı kapandı' : 'Pasif',
+          ?lastLine,
+        ].join('. '),
+      );
+    }
+    final faded = inactiveSection && !person.isActive;
+    final DebtSide side;
+    final String amount;
+    if (person.isTwoWay) {
+      side = person.netSide ?? DebtSide.receivable;
+      amount = person.netAmount;
+    } else if (isPositiveAmount(person.owedToYou)) {
+      side = DebtSide.receivable;
+      amount = person.owedToYou;
+    } else {
+      side = DebtSide.payable;
+      amount = person.owedByYou;
+    }
+    final receivable = side == DebtSide.receivable;
+    final sideLabel = receivable ? 'Size borçlu' : 'Borçlusunuz';
+    final sideColor = faded
+        ? surfaces.inkMuted
+        : receivable
+        ? colors.income
+        : surfaces.ink;
+    final kind = person.isTwoWay
+        ? person.kindLabel
+        : person.kindLabel.isEmpty
+        ? ''
+        : person.kindLabel;
+    return DebtRowFrame(
+      leading: PersonInitials(name: person.name, muted: faded),
+      title: person.name,
+      titleMuted: faded,
+      trailing: faded
+          ? AppMoneyText(
+              amount: amount,
+              currency: 'TRY',
+              size: AppMoneySize.row,
+              style: TextStyle(
+                fontWeight: FontWeight.w500,
+                color: surfaces.inkMuted,
+              ),
+            )
+          : DebtRowAmount(amount),
+      subtitle: Row(
+        children: [
+          if (scope != null) DebtScopeIcon(scope),
+          Expanded(
+            child: Text(
+              person.isActive || faded ? kind : 'Pasif · $kind',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: small,
             ),
+          ),
+        ],
+      ),
+      subtitleTrailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            receivable ? Icons.south_west : Icons.north_east,
+            size: AppTextSizes.caption,
+            color: sideColor,
+          ),
+          const SizedBox(width: AppSpacing.xxSmall),
+          Text(
+            sideLabel,
+            style: small?.copyWith(
+              color: sideColor,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
       onTap: onTap,
       semanticLabel: [
         person.name,
-        for (final (amount, label) in sides)
-          '${MoneyText.format(amount, 'TRY')} $label',
-        if (sides.isEmpty) 'Hesap kapalı',
-        ...details,
+        MoneyText.format(amount, 'TRY'),
+        sideLabel,
+        if (kind.isNotEmpty) kind,
+        ?scope?.label,
+        if (!person.isActive) 'Pasif',
       ].join('. '),
     );
   }
@@ -452,13 +716,17 @@ class DebtPersonRow extends StatelessWidget {
 class DebtGateRow extends StatelessWidget {
   const DebtGateRow({
     required this.label,
-    required this.count,
     super.key,
+    this.count,
+    this.icon = Icons.task_alt,
     this.onTap,
   });
 
   final String label;
-  final int count;
+
+  /// Soluk sayı (`Aktif olmayan kişiler · 6`); boşsa yazılmaz.
+  final int? count;
+  final IconData icon;
   final VoidCallback? onTap;
 
   @override
@@ -467,7 +735,7 @@ class DebtGateRow extends StatelessWidget {
     final surfaces = AppSurfaces.of(context);
     return Semantics(
       button: true,
-      label: '$label, $count',
+      label: count == null ? label : '$label, $count',
       excludeSemantics: true,
       child: AppCard(
         padding: EdgeInsets.zero,
@@ -478,13 +746,20 @@ class DebtGateRow extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.medium),
             child: Row(
               children: [
-                Expanded(child: Text(label, style: theme.textTheme.titleSmall)),
-                Text(
-                  '$count',
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: surfaces.inkMuted,
-                  ),
+                Icon(
+                  icon,
+                  size: AppTextSizes.section,
+                  color: surfaces.inkMuted,
                 ),
+                const SizedBox(width: AppSpacing.compact),
+                Expanded(child: Text(label, style: theme.textTheme.titleSmall)),
+                if (count != null)
+                  Text(
+                    '$count',
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: surfaces.inkMuted,
+                    ),
+                  ),
                 const SizedBox(width: AppSpacing.xSmall),
                 Icon(Icons.chevron_right, color: surfaces.inkMuted),
               ],
@@ -496,38 +771,155 @@ class DebtGateRow extends StatelessWidget {
   }
 }
 
-/// Bölüm başlığının yanındaki soluk not (`Yaklaşan  30 gün içinde`),
-/// Planlananlar'daki gün başlığının `Bugün` notu gibi.
+/// Listenin altındaki açıklama: sayfanın simgesi (girişteki [DebtGateRow]
+/// simgesi) ve soluk yazı (`Ödemesi biten taksitli ve kişisiz kayıtlar.`).
+class DebtFootnote extends StatelessWidget {
+  const DebtFootnote({required this.text, required this.icon, super.key});
+
+  final String text;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final muted = AppSurfaces.of(context).inkMuted;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxSmall),
+      child: Row(
+        children: [
+          Icon(icon, size: AppTextSizes.body, color: muted),
+          const SizedBox(width: AppSpacing.xSmall),
+          Expanded(
+            child: Text(
+              text,
+              style: theme.textTheme.bodySmall?.copyWith(color: muted),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Bölüm başlığı (`Gecikmesi olanlar`); ilk başlık sağında listenin
+/// denetimini taşır ([trailing]). Sayı yazılmaz (kullanıcı, 27 Kasım 2026).
 class DebtSectionTitle extends StatelessWidget {
-  const DebtSectionTitle({required this.title, super.key, this.note});
+  const DebtSectionTitle({required this.title, super.key, this.trailing});
 
   final String title;
-  final String? note;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(
+        left: AppSpacing.xxSmall,
+        bottom: AppGaps.sectionTitle,
+      ),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          minHeight: trailing == null ? 0 : AppSizes.rowButton,
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Semantics(
+                header: true,
+                child: Text(
+                  title,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ),
+            ?trailing,
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Listenin denetimi: süzgeç simgesi ve seçili kapsam (`Hepsi`). Kapsam
+/// dışında bir süzgeç açıkken simgenin üstünde nokta; seçim varken dolu.
+class DebtListControl extends StatelessWidget {
+  const DebtListControl({
+    required this.label,
+    required this.onTap,
+    super.key,
+    this.active = false,
+    this.highlighted = false,
+  });
+
+  final String label;
+  final VoidCallback onTap;
+
+  /// Kapsam dışında bir süzgeç seçili: simgede nokta.
+  final bool active;
+
+  /// Kapsam `Hepsi` değil ya da bir süzgeç seçili: hap dolu.
+  final bool highlighted;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final surfaces = AppSurfaces.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppGaps.sectionTitle),
-      child: Semantics(
-        header: true,
-        child: Text.rich(
-          TextSpan(
-            children: [
-              TextSpan(text: title),
-              if (note != null)
-                TextSpan(
-                  text: '  $note',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: surfaces.inkMuted,
+    final colors = AppFinanceColors.of(context);
+    final on = highlighted || active;
+    final ink = on ? colors.onNeutralContainer : surfaces.ink;
+    return Semantics(
+      button: true,
+      label: 'Süzgeç, $label${active ? ', süzgeç açık' : ''}',
+      excludeSemantics: true,
+      child: Material(
+        color: on ? colors.neutralContainer : surfaces.card,
+        shape: StadiumBorder(
+          side: BorderSide(color: on ? Colors.transparent : surfaces.border),
+        ),
+        child: InkWell(
+          customBorder: const StadiumBorder(),
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: AppSizes.rowButton),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.compact,
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      Icon(Icons.tune, size: AppTextSizes.section, color: ink),
+                      if (active)
+                        Positioned(
+                          right: -3,
+                          top: -3,
+                          child: Container(
+                            width: AppSpacing.small,
+                            height: AppSpacing.small,
+                            decoration: BoxDecoration(
+                              color: colors.neutral,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
-                ),
-            ],
-          ),
-          style: theme.textTheme.titleMedium?.copyWith(
-            fontSize: AppTextSizes.compact,
-            fontWeight: FontWeight.w600,
+                  const SizedBox(width: AppSpacing.step6),
+                  Text(
+                    label,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
+                      color: ink,
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
         ),
       ),
@@ -535,123 +927,174 @@ class DebtSectionTitle extends StatelessWidget {
   }
 }
 
-/// Kapsam görünen kullanıcıda kartın üstündeki gri şerit: ad ve kapsam
-/// menüsü (Planlananlar'ın dönem kartı). Menü uygulamanın genel kapsamını
-/// değiştirir.
-class DebtScopeStrip extends StatelessWidget {
-  const DebtScopeStrip({
-    required this.label,
-    required this.scope,
-    required this.onScope,
+/// Üstteki seçici ray (pano 07 C, gecikme satırı pano 08 4): iki taraf gri
+/// rayın içinde; seçili olan beyaz ve hafif gölgeli. Her tarafta toplam ve
+/// altında ince ayraçla `Gecikmiş` ve kırmızı tutar (yoksa `Gecikme yok`).
+/// Başlık yazıları koyu (kullanıcı, 27 Kasım 2026: renkli hâli panoda).
+class DebtSideRail extends StatelessWidget {
+  const DebtSideRail({
+    required this.book,
+    required this.side,
+    required this.onSide,
     super.key,
   });
 
-  final String label;
-  final TransactionScope? scope;
-  final ValueChanged<TransactionScope?> onScope;
+  final DebtBook book;
+  final DebtSide side;
+  final ValueChanged<DebtSide> onSide;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final surfaces = AppSurfaces.of(context);
     return Container(
-      constraints: const BoxConstraints(minHeight: AppSizes.button),
-      padding: const EdgeInsets.only(left: AppSpacing.medium),
-      color: surfaces.cardMuted,
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              label,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: surfaces.inkMuted,
-              ),
-            ),
-          ),
-          AppScopeMenuButton(value: scope, onChanged: onScope),
-        ],
+      padding: const EdgeInsets.all(AppSpacing.xSmall),
+      decoration: BoxDecoration(
+        color: surfaces.cardMuted,
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        border: Border.all(color: surfaces.border),
+      ),
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final (index, value) in DebtSide.values.indexed) ...[
+              if (index > 0) const SizedBox(width: AppSpacing.xSmall),
+              Expanded(child: _segment(context, value)),
+            ],
+          ],
+        ),
       ),
     );
   }
-}
 
-/// Liste özetinin bir sütunu: yön ikonu ve etiket, tutar, varsa gecikmiş.
-class DebtTotalColumn extends StatelessWidget {
-  const DebtTotalColumn({
-    required this.side,
-    required this.amount,
-    required this.overdue,
-    super.key,
-  });
-
-  final DebtSide side;
-  final String amount;
-  final String overdue;
-
-  @override
-  Widget build(BuildContext context) {
+  Widget _segment(BuildContext context, DebtSide value) {
     final theme = Theme.of(context);
     final surfaces = AppSurfaces.of(context);
     final colors = AppFinanceColors.of(context);
-    final label = side == DebtSide.receivable ? 'Alacağınız' : 'Borcunuz';
+    final selected = value == side;
+    final label = value == DebtSide.receivable ? 'Alacağınız' : 'Borcunuz';
+    final total = book.totalOf(value);
+    final overdue = book.overdueOf(value);
     final hasOverdue = isPositiveAmount(overdue);
     final small = theme.textTheme.bodySmall?.copyWith(
       fontSize: AppTextSizes.caption,
       color: surfaces.inkMuted,
     );
-    return MergeSemantics(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(
-                debtSideIcon(side),
-                size: AppTextSizes.row,
-                color: surfaces.inkMuted,
-              ),
-              const SizedBox(width: AppSpacing.xSmall),
-              Flexible(child: Text(label, style: small)),
-            ],
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: [
+        label,
+        MoneyText.format(total, 'TRY'),
+        hasOverdue ? '${debtWholeAmount(overdue)} gecikmiş' : 'Gecikme yok',
+      ].join('. '),
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => onSide(value),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.compact,
+            AppSpacing.compact,
+            AppSpacing.compact,
+            AppSpacing.compact,
           ),
-          const SizedBox(height: AppSpacing.xSmall),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Text(
-              MoneyText.format(amount, 'TRY'),
-              maxLines: 1,
-              style: theme.textTheme.titleLarge?.copyWith(
-                fontSize: AppTextSizes.metric,
-                fontWeight: FontWeight.w700,
-                fontFeatures: AppTypography.tabularFigures,
-                letterSpacing: 0,
-              ),
+          decoration: BoxDecoration(
+            color: selected ? surfaces.card : Colors.transparent,
+            borderRadius: BorderRadius.circular(
+              AppRadius.card - AppSpacing.xSmall,
             ),
+            boxShadow: selected
+                ? [
+                    BoxShadow(
+                      color: theme.colorScheme.shadow.withValues(alpha: 0.08),
+                      blurRadius: AppSpacing.small,
+                      offset: const Offset(0, 2),
+                    ),
+                  ]
+                : null,
           ),
-          if (hasOverdue) ...[
-            const SizedBox(height: AppSpacing.xSmall),
-            Row(
-              children: [
-                Icon(
-                  Icons.schedule,
-                  size: AppTextSizes.body,
-                  color: colors.expense,
-                ),
-                const SizedBox(width: AppSpacing.xSmall),
-                Flexible(
-                  child: Text(
-                    '${MoneyText.format(overdue, 'TRY')} gecikmiş',
-                    style: small?.copyWith(
-                      color: colors.expense,
-                      fontWeight: FontWeight.w600,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Icon(
+                    debtSideIcon(value),
+                    size: AppTextSizes.row,
+                    color: selected ? surfaces.ink : surfaces.inkMuted,
+                  ),
+                  const SizedBox(width: AppSpacing.xSmall),
+                  Flexible(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: selected ? surfaces.ink : surfaces.inkMuted,
+                        fontWeight: selected
+                            ? FontWeight.w700
+                            : FontWeight.w500,
+                      ),
                     ),
                   ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.xSmall),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  MoneyText.format(total, 'TRY'),
+                  maxLines: 1,
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    fontSize: AppTextSizes.metric,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0,
+                    fontFeatures: AppTypography.tabularFigures,
+                    color: selected ? surfaces.ink : surfaces.inkMuted,
+                  ),
                 ),
-              ],
-            ),
-          ],
-        ],
+              ),
+              const SizedBox(height: AppSpacing.small),
+              Divider(height: 1, color: surfaces.border),
+              const SizedBox(height: AppSpacing.step6),
+              // Etiket solda, tutar kutucuğun sağ kenarında (ikisi alanı eşit
+              // paylaşmaz; paylaşınca tutar ortada kalıyordu).
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Flexible(
+                    child: Text(
+                      hasOverdue ? 'Gecikmiş' : 'Gecikme yok',
+                      maxLines: 1,
+                      style: small,
+                    ),
+                  ),
+                  if (hasOverdue) ...[
+                    const SizedBox(width: AppSpacing.xSmall),
+                    Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerRight,
+                        child: Text(
+                          debtWholeAmount(overdue),
+                          maxLines: 1,
+                          style: small?.copyWith(
+                            color: colors.expense,
+                            fontWeight: FontWeight.w700,
+                            fontFeatures: AppTypography.tabularFigures,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

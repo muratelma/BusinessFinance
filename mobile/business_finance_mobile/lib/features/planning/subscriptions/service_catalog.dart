@@ -160,11 +160,33 @@ class ServiceInitial extends StatelessWidget {
 
   /// Adın rengi: arama anahtarından (harf büyüklüğü ve i/ı farkı ad farkı
   /// değildir) türetilen sabit sıra.
-  static Color toneOf(String name) {
+  static Color toneOf(String name) => _tones[_toneIndex(name)];
+
+  /// Listede art arda gelen adların renkleri: her ad kendi rengini alır,
+  /// ama önceki iki adla aynıysa sıradaki renge geçer (aynı harfle başlayan
+  /// komşu kişiler aynı renkte görünmesin; kullanıcı, 27 Kasım 2026). Aynı
+  /// ad ikinci kez geçerse ilk rengini korur.
+  static Map<String, Color> distinctTones(Iterable<String> names) {
+    final tones = <String, Color>{};
+    final recent = <int>[];
+    for (final name in names) {
+      if (tones.containsKey(name)) continue;
+      var index = _toneIndex(name);
+      while (recent.contains(index)) {
+        index = (index + 1) % _tones.length;
+      }
+      tones[name] = _tones[index];
+      recent.add(index);
+      if (recent.length > 2) recent.removeAt(0);
+    }
+    return tones;
+  }
+
+  static int _toneIndex(String name) {
     final hash = serviceSearchKey(
       name,
     ).codeUnits.fold<int>(0, (a, c) => (a * 31 + c) & 0x7fffffff);
-    return _tones[hash % _tones.length];
+    return hash % _tones.length;
   }
 
   /// Türkçe büyük harf: `i` → `İ`, `ı` → `I`.

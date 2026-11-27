@@ -6,14 +6,16 @@ using BusinessFinance.Domain;
 namespace BusinessFinance.Application.Debts;
 
 /// <summary>
-/// Listede bir satırın bölümü: <c>Geciken</c> · <c>Yaklaşan</c> (30 gün) ·
-/// <c>Diğer</c> (vadesi daha ileride ya da vadesiz).
+/// Listede bir satırın bölümü (`05-EKRAN-TASARIMI.md` §6.10): içinde vadesi
+/// geçmiş bir parça olan <c>Gecikmesi olanlar</c>, vadesi gelmemiş bir parçası
+/// olan <c>Vadesi gelmemiş</c>, hiçbir parçasının vadesi olmayan <c>Vadesiz</c>.
+/// Kayıt içindeki en acil parçanın bölümünde durur; gün ufku yoktur.
 /// </summary>
 public enum DebtBookSection
 {
     Overdue = 1,
-    Upcoming = 2,
-    Other = 3
+    Dated = 2,
+    Undated = 3
 }
 
 /// <summary>Açık bir borcun listedeki satırı için okunan ham bilgi.</summary>
@@ -34,7 +36,8 @@ public sealed record DebtBookDebtRow(
     TransactionScope? Scope = null,
     DateOnly? OldestOverdueDate = null,
     int? InstallmentCount = null,
-    int OpenInstallmentCount = 0);
+    int OpenInstallmentCount = 0,
+    DateOnly? LastDueDate = null);
 
 /// <summary>Kapanmış borç: son kapanışının günüyle.</summary>
 public sealed record DebtBookClosedRow(
@@ -55,6 +58,14 @@ public interface IDebtBookReader
 
     Task<IReadOnlyList<DebtBookClosedRow>> ListClosedAsync(
         Guid userId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Kişi başına son hareketin günü: iptal edilmemiş satış/alım, tahsilat/ödeme,
+    /// borç para, vazgeçme, kişili kaydın açılışı ve ödemesi. `Aktif olmayan
+    /// kişiler`deki `Son hareket` satırı (`05-EKRAN-TASARIMI.md` §6.24).
+    /// </summary>
+    Task<IReadOnlyDictionary<Guid, DateOnly>> ListLastActivityAsync(
+        Guid userId, CancellationToken cancellationToken);
 }
 
 /// <summary>
@@ -66,6 +77,12 @@ public interface IDebtBookReader
 /// Kişi satırında kişinin türü (bilinmiyorsa boş), kayıt satırında kaydın
 /// kapsamı. <c>Hepsi</c> görünümünde satırın etiketi olur.
 /// </param>
+/// <param name="OpenCharges">
+/// Kişi satırında kapanmamış kısmı kalan satış (alacak) ya da alım (borç) sayısı;
+/// <paramref name="OpenLoans"/> borç para, <paramref name="OpeningOpen"/> devreden
+/// bakiye. Ekran ikinci satırın adını bunlardan kurar (`3 satış`, `Satış ve borç para`).
+/// </param>
+/// <param name="LastDueDate">Taksitli ya da kişisiz kayıtta son açık kalemin vadesi (bitiş).</param>
 /// <param name="AdvanceAmount">
 /// Kişi satırında tutarın karşı yöndeki fazla ödemeden gelen kısmı: borç
 /// satırında alınan avans, alacak satırında verilen avans. Satırın tamamı
@@ -91,12 +108,20 @@ public sealed record DebtBookItemDto(
     decimal AdvanceAmount = 0m,
     DateOnly? OldestOverdueDate = null,
     int? InstallmentCount = null,
-    int OpenInstallmentCount = 0);
+    int OpenInstallmentCount = 0,
+    int OpenCharges = 0,
+    int OpenLoans = 0,
+    bool OpeningOpen = false,
+    DateOnly? LastDueDate = null);
 
 /// <summary>
 /// Kişiler sekmesi: bütün kişiler, bakiyesi olmayan ve pasif olan dahil; iki
 /// yönün toplamı kişinin hesabı ve kişili kayıtlarıdır.
 /// </summary>
+/// <remarks>
+/// <see cref="NetAmount"/> ve <see cref="NetSide"/> iki yönlü kişinin netidir (ekran
+/// çıkarma yapmaz); sayılar Kişiler satırının tür adını kurar.
+/// </remarks>
 public sealed record DebtBookPersonDto(
     Guid CounterpartyId,
     string Name,
@@ -106,7 +131,18 @@ public sealed record DebtBookPersonDto(
     decimal LedgerOwedByYou,
     int OpenDebtCount,
     bool IsActive = true,
-    TransactionScope? Scope = null);
+    TransactionScope? Scope = null,
+    decimal NetAmount = 0m,
+    DebtDirection? NetSide = null,
+    int OpenSales = 0,
+    int OpenPurchases = 0,
+    int OpenLent = 0,
+    int OpenBorrowed = 0,
+    bool HasAdvance = false,
+    bool HasOpening = false,
+    int OpenInstallmentRecords = 0,
+    int OpenSingleRecords = 0,
+    DateOnly? LastActivityDate = null);
 
 public sealed record DebtBookDto(
     decimal PayableTotal,
@@ -126,7 +162,8 @@ public sealed record DebtBookClosedItemDto(
     string? CounterpartyName,
     DebtPlanKind PlanKind,
     decimal Amount,
-    DateOnly ClosedOn);
+    DateOnly ClosedOn,
+    TransactionScope? Scope = null);
 
 /// <summary>
 /// <c>Borç ve alacak</c> listesi (ADR 0022 İ6; `02-TASARIM.md` §6.1): her kişinin
@@ -153,9 +190,6 @@ public sealed class GetDebtBookUseCase(
     IDebtBookReader reader,
     ICounterpartyRepository counterpartyRepository)
 {
-    /// <summary>Yaklaşan bölümünün ufku (gün).</summary>
-    public const int UpcomingDays = 30;
-
     public async Task<ApplicationResult<DebtBookDto>> ExecuteAsync(
         DateOnly asOfDate,
         CancellationToken cancellationToken = default,
@@ -166,6 +200,7 @@ public sealed class GetDebtBookUseCase(
 
         var debts = await reader.ListOpenAsync(userId, asOfDate, cancellationToken);
         var closed = await reader.ListClosedAsync(userId, cancellationToken);
+        var lastActivity = await reader.ListLastActivityAsync(userId, cancellationToken);
         var people = await counterpartyRepository.ListBalancesAsync(
             userId, CounterpartyBalanceFilter.All, null, asOfDate, cancellationToken);
         var recordScopes = scope is null
@@ -184,32 +219,35 @@ public sealed class GetDebtBookUseCase(
         {
             items.Add(new DebtBookItemDto(
                 "debt", debt.DebtId, debt.Direction,
-                SectionOf(debt.Overdue, debt.NextDueDate, asOfDate),
+                SectionOf(debt.Overdue, debt.NextDueDate),
                 debt.Description ?? debt.CounterpartyName ?? string.Empty,
                 debt.CounterpartyId, debt.CounterpartyName, debt.PlanKind,
                 debt.Remaining, debt.Overdue, debt.NextDueDate, debt.NextDueAmount,
                 debt.HasClosings, debt.IsCarriedOver, debt.StartDate,
-                debt.Scope, 0m, debt.OldestOverdueDate, debt.InstallmentCount, debt.OpenInstallmentCount));
+                debt.Scope, 0m, debt.OldestOverdueDate, debt.InstallmentCount, debt.OpenInstallmentCount,
+                LastDueDate: debt.LastDueDate));
         }
 
         foreach (var person in visiblePeople)
         {
             AddLedger(items, person, DebtDirection.Receivable, person.OwedToYou,
                 Math.Max(-person.Payable, 0m), person.OverdueReceivable, person.NextReceivableDueDate,
-                person.NextReceivableDueAmount, person.OldestOverdueReceivableDate, asOfDate);
+                person.NextReceivableDueAmount, person.OldestOverdueReceivableDate, asOfDate,
+                person.ReceivableOpen);
             AddLedger(items, person, DebtDirection.Payable, person.OwedByYou,
                 Math.Max(-person.Receivable, 0m), person.OverduePayable, person.NextPayableDueDate,
-                person.NextPayableDueAmount, person.OldestOverduePayableDate, asOfDate);
+                person.NextPayableDueAmount, person.OldestOverduePayableDate, asOfDate,
+                person.PayableOpen);
         }
 
-        // Bölüm içinde sıra sabit (K11): gecikenlerde en eski vade, yaklaşanlarda
-        // en yakın vade, diğerlerinde büyük tutar üstte.
+        // Bölüm içinde sıra sabit: gecikmesi olanlarda en eski gecikme, vadesi
+        // gelmemişlerde en yakın vade, vadesizlerde büyük tutar üstte.
         var ordered = items
             .OrderBy(item => item.Section)
             .ThenBy(item => item.Section switch
             {
                 DebtBookSection.Overdue => item.OldestOverdueDate,
-                DebtBookSection.Upcoming => item.NextDueDate,
+                DebtBookSection.Dated => item.NextDueDate,
                 _ => null
             })
             .ThenByDescending(item => item.Remaining)
@@ -224,18 +262,33 @@ public sealed class GetDebtBookUseCase(
             .Select(person =>
             {
                 var rows = personItems[person.CounterpartyId];
+                var owedToYou = rows.Where(item => item.Direction == DebtDirection.Receivable).Sum(item => item.Remaining);
+                var owedByYou = rows.Where(item => item.Direction == DebtDirection.Payable).Sum(item => item.Remaining);
+                var net = owedToYou - owedByYou;
+                var debtRows = rows.Where(item => item.Kind == "debt").ToArray();
                 return new DebtBookPersonDto(
                     person.CounterpartyId,
                     person.Name,
-                    rows.Where(item => item.Direction == DebtDirection.Receivable).Sum(item => item.Remaining),
-                    rows.Where(item => item.Direction == DebtDirection.Payable).Sum(item => item.Remaining),
+                    owedToYou,
+                    owedByYou,
                     rows.Where(item => item.Kind == "ledger" && item.Direction == DebtDirection.Receivable)
                         .Sum(item => item.Remaining),
                     rows.Where(item => item.Kind == "ledger" && item.Direction == DebtDirection.Payable)
                         .Sum(item => item.Remaining),
-                    rows.Count(item => item.Kind == "debt"),
+                    debtRows.Length,
                     person.IsActive,
-                    person.Scope);
+                    person.Scope,
+                    Math.Abs(net),
+                    net > 0m ? DebtDirection.Receivable : net < 0m ? DebtDirection.Payable : null,
+                    person.ReceivableOpen?.Charges ?? 0,
+                    person.PayableOpen?.Charges ?? 0,
+                    person.ReceivableOpen?.Loans ?? 0,
+                    person.PayableOpen?.Loans ?? 0,
+                    rows.Any(item => item.Kind == "ledger" && item.AdvanceAmount > 0m),
+                    (person.ReceivableOpen?.Opening ?? false) || (person.PayableOpen?.Opening ?? false),
+                    debtRows.Count(item => item.PlanKind == DebtPlanKind.Installments),
+                    debtRows.Count(item => item.PlanKind != DebtPlanKind.Installments),
+                    lastActivity.TryGetValue(person.CounterpartyId, out var last) ? last : null);
             })
             .OrderBy(person => person.Name, StringComparer.CurrentCulture)
             .ThenBy(person => person.CounterpartyId)
@@ -263,7 +316,8 @@ public sealed class GetDebtBookUseCase(
         DateOnly? nextDue,
         decimal nextAmount,
         DateOnly? oldestOverdue,
-        DateOnly asOfDate)
+        DateOnly asOfDate,
+        OpenItemCounts? open)
     {
         if (amount <= 0m)
         {
@@ -271,18 +325,19 @@ public sealed class GetDebtBookUseCase(
         }
 
         items.Add(new DebtBookItemDto(
-            "ledger", person.CounterpartyId, direction, SectionOf(overdue, nextDue, asOfDate),
+            "ledger", person.CounterpartyId, direction, SectionOf(overdue, nextDue),
             person.Name, person.CounterpartyId, person.Name, null,
             amount, overdue, nextDue, nextAmount, false, false, null,
-            person.Scope, Math.Min(advance, amount), oldestOverdue));
+            person.Scope, Math.Min(advance, amount), oldestOverdue,
+            OpenCharges: open?.Charges ?? 0, OpenLoans: open?.Loans ?? 0, OpeningOpen: open?.Opening ?? false));
     }
 
-    internal static DebtBookSection SectionOf(decimal overdue, DateOnly? nextDue, DateOnly asOfDate) =>
+    internal static DebtBookSection SectionOf(decimal overdue, DateOnly? nextDue) =>
         overdue > 0m
             ? DebtBookSection.Overdue
-            : nextDue is DateOnly due && due <= asOfDate.AddDays(UpcomingDays)
-                ? DebtBookSection.Upcoming
-                : DebtBookSection.Other;
+            : nextDue is not null
+                ? DebtBookSection.Dated
+                : DebtBookSection.Undated;
 }
 
 /// <summary>Kapanmış borçlar, en yeni kapanış üstte.</summary>
@@ -298,7 +353,7 @@ public sealed class ListClosedDebtsUseCase(ICurrentUser currentUser, IDebtBookRe
             .OrderByDescending(item => item.ClosedOn)
             .Select(item => new DebtBookClosedItemDto(
                 item.DebtId, item.Direction, item.Description ?? item.CounterpartyName ?? string.Empty,
-                item.CounterpartyId, item.CounterpartyName, item.PlanKind, item.Amount, item.ClosedOn))
+                item.CounterpartyId, item.CounterpartyName, item.PlanKind, item.Amount, item.ClosedOn, item.Scope))
             .ToArray());
     }
 }

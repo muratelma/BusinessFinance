@@ -10,6 +10,7 @@ import '../data/debt_book_models.dart';
 import '../data/debt_book_repository.dart';
 import 'debt_book_controller.dart';
 import 'debt_book_view.dart';
+import 'debt_people_page.dart';
 import 'debt_entry_sheet.dart';
 
 /// `Borç ve alacak` sayfası: listeyi sunucudan okur ve [DebtBookView] ile
@@ -110,6 +111,21 @@ class _DebtBookPageState extends State<DebtBookPage> {
     if (mounted) await _controller.load();
   }
 
+  /// `Kişiler ›` hapı: kişiler aynı uçtan okunur; dönüşte liste yenilenir.
+  Future<void> _openPeople() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => DebtPeoplePage(
+          repository: widget.repository,
+          scopeController: widget.scopeController,
+          changes: widget.changes,
+          personPage: widget.personPage,
+        ),
+      ),
+    );
+    if (mounted) await _controller.load();
+  }
+
   void _openItem(DebtBookItem item) {
     if (item.isLedger) {
       _openPerson(item.id, item.title);
@@ -152,6 +168,7 @@ class _DebtBookPageState extends State<DebtBookPage> {
             onOpenItem: _openItem,
             onOpenPerson: (person) =>
                 _openPerson(person.counterpartyId, person.name),
+            onOpenPeople: _openPeople,
             onOpenClosed: widget.closedPage == null ? null : _openClosed,
             onRefresh: _controller.load,
             notice: _controller.isStale

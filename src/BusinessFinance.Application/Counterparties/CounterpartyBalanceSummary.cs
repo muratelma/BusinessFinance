@@ -34,7 +34,12 @@ public sealed record CounterpartyBalanceSummary(
 
     // Kapanmamış kısmı kalan, vadesi geçmiş en eski kalemin vadesi.
     DateOnly? OldestOverdueReceivableDate = null,
-    DateOnly? OldestOverduePayableDate = null)
+    DateOnly? OldestOverduePayableDate = null,
+
+    // Açık kalemlerin türü (listede ikinci satırın adı): kapanmamış kısmı kalan
+    // satış/alım ve borç para sayısı, devreden bakiyenin açık olup olmadığı.
+    OpenItemCounts? ReceivableOpen = null,
+    OpenItemCounts? PayableOpen = null)
 {
     /// <summary>Artı: karşı taraf bize borçlu. Eksi: biz ona borçluyuz.</summary>
     public decimal Net => Receivable - Payable;
@@ -80,3 +85,11 @@ public static class CounterpartyDisplay
     public static decimal OwedByYou(decimal receivable, decimal payable) =>
         Math.Max(payable, 0m) + Math.Max(-receivable, 0m);
 }
+
+/// <summary>
+/// Kişinin hesabında bir yöndeki açık kalemler: kapanmamış kısmı kalan satış ya da
+/// alım (<paramref name="Charges"/>), borç para (<paramref name="Loans"/>) ve
+/// uygulamadan önceki devreden bakiye (<paramref name="Opening"/>). Ödemeler en
+/// eski kalemden düşülür (<c>CounterpartyAging</c>); sayılar ekranın tür adını kurar.
+/// </summary>
+public sealed record OpenItemCounts(int Charges = 0, int Loans = 0, bool Opening = false);

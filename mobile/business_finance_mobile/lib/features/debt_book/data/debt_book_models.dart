@@ -16,20 +16,25 @@ enum DebtSide {
   };
 }
 
-/// Listenin bölümü (`GET /api/v1/debt-book`, `section`).
+/// Listenin bölümü (`GET /api/v1/debt-book`, `section`; 27 Kasım 2026):
+/// içinde vadesi geçmiş parça olan, vadesi gelmemiş parçası olan, hiç vadesi
+/// olmayan. Kayıt en acil parçasının bölümünde durur; gün ufku yoktur.
 enum DebtBookSection {
-  overdue('overdue'),
-  upcoming('upcoming'),
-  other('other');
+  overdue('overdue', 'Gecikmesi olanlar'),
+  dated('dated', 'Vadesi gelmemiş'),
+  undated('undated', 'Vadesiz');
 
-  const DebtBookSection(this.apiValue);
+  const DebtBookSection(this.apiValue, this.title);
   final String apiValue;
 
-  /// Tanınmayan bölüm `Diğer`e düşer: yeni bir bölüm listeyi bozmaz.
+  /// Bölümün başlığı.
+  final String title;
+
+  /// Tanınmayan bölüm `Vadesiz`e düşer: yeni bir bölüm listeyi bozmaz.
   static DebtBookSection fromApi(String value) => switch (value) {
     'overdue' => overdue,
-    'upcoming' => upcoming,
-    _ => other,
+    'dated' => dated,
+    _ => undated,
   };
 }
 
@@ -64,6 +69,10 @@ class DebtBookItem {
     this.oldestOverdueDate,
     this.installmentCount,
     this.openInstallmentCount = 0,
+    this.openCharges = 0,
+    this.openLoans = 0,
+    this.openingOpen = false,
+    this.lastDueDate,
   });
 
   factory DebtBookItem.fromJson(Map<String, dynamic> json) => DebtBookItem(
@@ -87,6 +96,10 @@ class DebtBookItem {
     installmentCount: JsonReaders.nullableInt(json, 'installmentCount'),
     openInstallmentCount:
         JsonReaders.nullableInt(json, 'openInstallmentCount') ?? 0,
+    openCharges: JsonReaders.nullableInt(json, 'openCharges') ?? 0,
+    openLoans: JsonReaders.nullableInt(json, 'openLoans') ?? 0,
+    openingOpen: (json['openingOpen'] as bool?) ?? false,
+    lastDueDate: JsonReaders.nullableString(json, 'lastDueDate'),
   );
 
   final bool isLedger;
@@ -114,6 +127,18 @@ class DebtBookItem {
   final int? installmentCount;
   final int openInstallmentCount;
 
+  /// Kişi satırında kapanmamış kısmı kalan satış (alacak) ya da alım (borç).
+  final int openCharges;
+
+  /// Kişi satırında kapanmamış kısmı kalan borç para.
+  final int openLoans;
+
+  /// Kişi satırında uygulamadan önceki devreden bakiye açık.
+  final bool openingOpen;
+
+  /// Taksitli ya da kişisiz kayıtta son açık kalemin vadesi (bitiş).
+  final String? lastDueDate;
+
   bool get hasOverdue => _positive(overdue);
 
   /// Taksitli kayıt. Plan türünden okunur: sunucu tek ödemeli kayıtta da
@@ -131,6 +156,67 @@ class DebtBookItem {
   /// Ödenmiş taksit sayısı (sunucunun iki sayısından okunur, hesap değil).
   int get paidInstallmentCount =>
       (installmentCount ?? 0) - openInstallmentCount;
+
+  /// İkinci satırın adı (`05-EKRAN-TASARIMI.md` §6.12, §6.19): kişi satırında
+  /// açık kalemlerin türü, kayıtta kişi ya da kaydın türü.
+  String get kindLabel {
+    if (isLedger) {
+      if (isAllAdvance) {
+        return side == DebtSide.payable ? 'Alınan avans' : 'Verilen avans';
+      }
+      final receivable = side == DebtSide.receivable;
+      return debtKindLabel([
+        DebtKindCount(
+          openCharges,
+          receivable ? 'Veresiye satış' : 'Vadeli alım',
+          receivable ? 'satış' : 'alım',
+        ),
+        DebtKindCount(
+          openLoans,
+          receivable ? 'Verilen borç' : 'Alınan borç',
+          'borç para',
+        ),
+        if (openingOpen)
+          const DebtKindCount(1, 'Önceki bakiye', 'önceki bakiye'),
+      ], fallback: receivable ? 'Alacak' : 'Borç');
+    }
+    // Başlık zaten kişinin adıysa (açıklama yok) ikinci satır türü söyler.
+    final person = counterpartyName;
+    if (person != null && person.isNotEmpty && person != title) return person;
+    if (isInstallment) {
+      return side == DebtSide.payable ? 'Taksitli borç' : 'Taksitli alacak';
+    }
+    return side == DebtSide.payable ? 'Vadeli alım' : 'Veresiye satış';
+  }
+}
+
+/// Bir türün açık kalem sayısı: tek kalemde tam adı, birkaçında kısa adı yazılır.
+class DebtKindCount {
+  const DebtKindCount(this.count, this.name, this.short);
+  final int count;
+  final String name;
+  final String short;
+}
+
+/// Tür adı kuralı (kullanıcı onayı, 27 Kasım 2026): tek tür tek kalem → tam ad
+/// (`Veresiye satış`); tek tür birkaç kalem → sayı ve kısa ad (`3 satış`); iki
+/// tür → iki kısa ad (`Satış ve alım`); üç ve fazlası → `N kayıt`.
+String debtKindLabel(List<DebtKindCount> kinds, {required String fallback}) {
+  final present = [
+    for (final kind in kinds)
+      if (kind.count > 0) kind,
+  ];
+  if (present.isEmpty) return fallback;
+  if (present.length == 1) {
+    final kind = present.single;
+    return kind.count == 1 ? kind.name : '${kind.count} ${kind.short}';
+  }
+  if (present.length == 2) {
+    final first = present[0].short;
+    return '${first[0].toUpperCase()}${first.substring(1)} ve ${present[1].short}';
+  }
+  final total = present.fold<int>(0, (sum, kind) => sum + kind.count);
+  return '$total kayıt';
 }
 
 /// `Kişiler` sekmesinin satırı: bütün kişiler, ada göre.
@@ -143,6 +229,17 @@ class DebtBookPerson {
     this.isActive = true,
     this.scope,
     this.openDebtCount = 0,
+    this.netAmount = '0.0000',
+    this.netSide,
+    this.openSales = 0,
+    this.openPurchases = 0,
+    this.openLent = 0,
+    this.openBorrowed = 0,
+    this.hasAdvance = false,
+    this.hasOpening = false,
+    this.openInstallmentRecords = 0,
+    this.openSingleRecords = 0,
+    this.lastActivityDate,
   });
 
   factory DebtBookPerson.fromJson(Map<String, dynamic> json) => DebtBookPerson(
@@ -153,6 +250,21 @@ class DebtBookPerson {
     isActive: (json['isActive'] as bool?) ?? true,
     scope: _scopeOf(json),
     openDebtCount: JsonReaders.nullableInt(json, 'openDebtCount') ?? 0,
+    netAmount: JsonReaders.nullableString(json, 'netAmount') ?? '0.0000',
+    netSide: switch (JsonReaders.nullableString(json, 'netSide')) {
+      final String value => DebtSide.fromApi(value),
+      null => null,
+    },
+    openSales: JsonReaders.nullableInt(json, 'openSales') ?? 0,
+    openPurchases: JsonReaders.nullableInt(json, 'openPurchases') ?? 0,
+    openLent: JsonReaders.nullableInt(json, 'openLent') ?? 0,
+    openBorrowed: JsonReaders.nullableInt(json, 'openBorrowed') ?? 0,
+    hasAdvance: (json['hasAdvance'] as bool?) ?? false,
+    hasOpening: (json['hasOpening'] as bool?) ?? false,
+    openInstallmentRecords:
+        JsonReaders.nullableInt(json, 'openInstallmentRecords') ?? 0,
+    openSingleRecords: JsonReaders.nullableInt(json, 'openSingleRecords') ?? 0,
+    lastActivityDate: JsonReaders.nullableString(json, 'lastActivityDate'),
   );
 
   final String counterpartyId;
@@ -163,7 +275,46 @@ class DebtBookPerson {
   final TransactionScope? scope;
   final int openDebtCount;
 
+  /// İki yönün neti (sunucudan; istemci çıkarma yapmaz) ve yönü.
+  final String netAmount;
+  final DebtSide? netSide;
+  final int openSales;
+  final int openPurchases;
+  final int openLent;
+  final int openBorrowed;
+  final bool hasAdvance;
+  final bool hasOpening;
+  final int openInstallmentRecords;
+  final int openSingleRecords;
+
+  /// Kişinin son hareketinin günü (`yyyy-MM-dd`; sunucudan). `Aktif olmayan
+  /// kişiler`de hesabı kapanan kişinin ikinci satırı.
+  final String? lastActivityDate;
+
   bool get isSettled => !_positive(owedToYou) && !_positive(owedByYou);
+
+  /// Hem alacak hem borç tarafında açık tutar var.
+  bool get isTwoWay => _positive(owedToYou) && _positive(owedByYou);
+
+  /// Kişiler satırının ikinci satırı (§6.19).
+  String get kindLabel => debtKindLabel([
+    DebtKindCount(openSales, 'Veresiye satış', 'satış'),
+    DebtKindCount(openPurchases, 'Vadeli alım', 'alım'),
+    DebtKindCount(
+      openLent + openBorrowed,
+      openLent > 0 ? 'Verilen borç' : 'Alınan borç',
+      'borç para',
+    ),
+    DebtKindCount(openInstallmentRecords, 'Taksitli kayıt', 'taksit'),
+    DebtKindCount(openSingleRecords, 'Ayrı kayıt', 'kayıt'),
+    if (hasAdvance)
+      DebtKindCount(
+        1,
+        _positive(owedByYou) ? 'Alınan avans' : 'Verilen avans',
+        'avans',
+      ),
+    if (hasOpening) const DebtKindCount(1, 'Önceki bakiye', 'önceki bakiye'),
+  ], fallback: isSettled ? '' : 'Hesap');
 }
 
 /// `GET /api/v1/debt-book`: iki toplam, satırlar, kişiler. Toplamlar
@@ -712,6 +863,7 @@ class DebtClosedItem {
     required this.closedOn,
     this.counterpartyId,
     this.counterpartyName,
+    this.scope,
   });
 
   factory DebtClosedItem.fromJson(Map<String, dynamic> json) => DebtClosedItem(
@@ -723,6 +875,7 @@ class DebtClosedItem {
     planKind: JsonReaders.string(json, 'planKind'),
     amount: JsonReaders.string(json, 'amount'),
     closedOn: JsonReaders.string(json, 'closedOn'),
+    scope: _scopeOf(json),
   );
 
   final String id;
@@ -735,6 +888,18 @@ class DebtClosedItem {
   /// Kaydın bedeli.
   final String amount;
   final String closedOn;
+  final TransactionScope? scope;
 
   bool get isInstallment => planKind == 'installments';
+
+  /// İkinci satırın adı: kişili kayıtta kişi, kişisizde türü.
+  String get kindLabel {
+    // Başlık zaten kişinin adıysa (açıklama yok) ikinci satır türü söyler.
+    final person = counterpartyName;
+    if (person != null && person.isNotEmpty && person != title) return person;
+    if (isInstallment) {
+      return side == DebtSide.payable ? 'Taksitli borç' : 'Taksitli alacak';
+    }
+    return side == DebtSide.payable ? 'Vadeli alım' : 'Veresiye satış';
+  }
 }

@@ -137,13 +137,19 @@ public sealed record DebtBookItemResponse(
     string Remaining, string Overdue, string? NextDueDate, string NextDueAmount,
     bool HasClosings, bool IsCarriedOver, string? StartDate,
     string? Scope = null, string AdvanceAmount = "0.0000", string? OldestOverdueDate = null,
-    int? InstallmentCount = null, int OpenInstallmentCount = 0);
+    int? InstallmentCount = null, int OpenInstallmentCount = 0,
+    int OpenCharges = 0, int OpenLoans = 0, bool OpeningOpen = false, string? LastDueDate = null);
 
 /// <summary>Kişiler sekmesi: bütün kişiler, ada göre; pasif ve bakiyesiz olan dahil.</summary>
 public sealed record DebtBookPersonResponse(
     Guid CounterpartyId, string Name, string OwedToYou, string OwedByYou,
     string LedgerOwedToYou, string LedgerOwedByYou, int OpenDebtCount,
-    bool IsActive = true, string? Scope = null);
+    bool IsActive = true, string? Scope = null,
+    string NetAmount = "0.0000", string? NetSide = null,
+    int OpenSales = 0, int OpenPurchases = 0, int OpenLent = 0, int OpenBorrowed = 0,
+    bool HasAdvance = false, bool HasOpening = false,
+    int OpenInstallmentRecords = 0, int OpenSingleRecords = 0,
+    string? LastActivityDate = null);
 
 public sealed record DebtBookResponse(
     string PayableTotal, string ReceivableTotal,
@@ -154,6 +160,6 @@ public sealed record DebtBookResponse(
 
 public sealed record DebtBookClosedItemResponse(
     Guid DebtId, string Direction, string Title, Guid? CounterpartyId, string? CounterpartyName,
-    string PlanKind, string Amount, string ClosedOn);
+    string PlanKind, string Amount, string ClosedOn, string? Scope = null);
 
 public sealed record DebtBookClosedResponse(IReadOnlyList<DebtBookClosedItemResponse> Items);

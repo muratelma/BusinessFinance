@@ -66,7 +66,13 @@ public static class DebtEndpoints
                 person.CounterpartyId, person.Name,
                 FinanceContract.Money(person.OwedToYou), FinanceContract.Money(person.OwedByYou),
                 FinanceContract.Money(person.LedgerOwedToYou), FinanceContract.Money(person.LedgerOwedByYou),
-                person.OpenDebtCount, person.IsActive, FinanceContract.OptionalScopeValue(person.Scope))).ToArray(),
+                person.OpenDebtCount, person.IsActive, FinanceContract.OptionalScopeValue(person.Scope),
+                FinanceContract.Money(person.NetAmount),
+                person.NetSide is DebtDirection side ? DirectionName(side) : null,
+                person.OpenSales, person.OpenPurchases, person.OpenLent, person.OpenBorrowed,
+                person.HasAdvance, person.HasOpening,
+                person.OpenInstallmentRecords, person.OpenSingleRecords,
+                person.LastActivityDate is DateOnly last ? FinanceContract.Date(last) : null)).ToArray(),
             value.ClosedPayableCount, value.ClosedReceivableCount,
             FinanceContract.Money(value.PayableOverdue), FinanceContract.Money(value.ReceivableOverdue)));
     }
@@ -79,7 +85,7 @@ public static class DebtEndpoints
             ? Results.Ok(new DebtBookClosedResponse(result.Value.Select(item => new DebtBookClosedItemResponse(
                 item.DebtId, DirectionName(item.Direction), item.Title, item.CounterpartyId, item.CounterpartyName,
                 PlanKindName(item.PlanKind), FinanceContract.Money(item.Amount),
-                FinanceContract.Date(item.ClosedOn))).ToArray()))
+                FinanceContract.Date(item.ClosedOn), FinanceContract.OptionalScopeValue(item.Scope))).ToArray()))
             : result.Error.ToProblemResult(context);
     }
 
@@ -94,7 +100,9 @@ public static class DebtEndpoints
         item.StartDate is DateOnly start ? FinanceContract.Date(start) : null,
         FinanceContract.OptionalScopeValue(item.Scope), FinanceContract.Money(item.AdvanceAmount),
         item.OldestOverdueDate is DateOnly oldest ? FinanceContract.Date(oldest) : null,
-        item.InstallmentCount, item.OpenInstallmentCount);
+        item.InstallmentCount, item.OpenInstallmentCount,
+        item.OpenCharges, item.OpenLoans, item.OpeningOpen,
+        item.LastDueDate is DateOnly last ? FinanceContract.Date(last) : null);
 
     private static string DirectionName(DebtDirection direction) =>
         direction == DebtDirection.Payable ? "payable" : "receivable";
@@ -102,8 +110,8 @@ public static class DebtEndpoints
     private static string SectionName(DebtBookSection section) => section switch
     {
         DebtBookSection.Overdue => "overdue",
-        DebtBookSection.Upcoming => "upcoming",
-        _ => "other"
+        DebtBookSection.Dated => "dated",
+        _ => "undated"
     };
 
     private static async Task<IResult> GetAsync(

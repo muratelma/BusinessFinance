@@ -102,13 +102,26 @@ public sealed class DebtBookEndpointTests
         Assert.Equal("16000.0000", book.ReceivableTotal);
         Assert.Equal("500.0000", book.PayableTotal);
         var receivables = book.Items.Where(item => item.Direction == "receivable").ToArray();
-        // Bölüm sırası; yaklaşanda yakın vade önce, aynı günde büyük kalan önce.
+        // Bölüm sırası; vadesi gelmemişlerde yakın vade önce, aynı günde büyük kalan önce.
         Assert.Equal(
-            [("overdue", "Ayşe Terzi", "3500.0000"), ("upcoming", "Overlok makinesi", "4500.0000"),
-             ("upcoming", "Montaj işi", "4000.0000"), ("other", "Telefon", "4000.0000")],
+            [("overdue", "Ayşe Terzi", "3500.0000"), ("dated", "Overlok makinesi", "4500.0000"),
+             ("dated", "Montaj işi", "4000.0000"), ("undated", "Telefon", "4000.0000")],
             receivables.Select(item => (item.Section, item.Title, item.Remaining)));
         var ledger = receivables[0];
         Assert.Equal("ledger", ledger.Kind);
+        // İki açık satış; taksitli kaydın bitişi son taksidin günü.
+        Assert.Equal(2, ledger.OpenCharges);
+        Assert.Equal("2027-01-15", receivables[1].LastDueDate);
+        var aysePerson = book.People.Single(person => person.Name == "Ayşe Terzi");
+        Assert.Equal("8000.0000", aysePerson.NetAmount);
+        Assert.Equal("receivable", aysePerson.NetSide);
+        Assert.Equal(2, aysePerson.OpenSales);
+        Assert.Equal(1, aysePerson.OpenInstallmentRecords);
+        // Son hareket: satışlar, taksitli kaydın açılışı ve ödemelerin en geç günü.
+        Assert.Equal("2026-10-20", aysePerson.LastActivityDate);
+        Assert.Equal(
+            "2026-10-01",
+            book.People.Single(candidate => candidate.Name == "Test Toptancı").LastActivityDate);
         Assert.Equal("2000.0000", ledger.Overdue);
         Assert.Equal("2026-11-30", ledger.NextDueDate);
         var overlok = receivables[1];

@@ -14,6 +14,7 @@ import 'package:business_finance_mobile/features/debt_book/presentation/debt_rec
 import 'package:business_finance_mobile/features/debt_book/presentation/debt_settle_sheet.dart';
 import 'package:business_finance_mobile/features/debt_book/presentation/debt_book_controller.dart';
 import 'package:business_finance_mobile/features/debt_book/presentation/debt_book_view.dart';
+import 'package:business_finance_mobile/features/debt_book/presentation/debt_people_page.dart';
 import 'package:business_finance_mobile/features/debt_book/presentation/debt_closed_page.dart';
 import 'package:business_finance_mobile/features/debt_book/presentation/debt_record_view.dart';
 import 'package:flutter/material.dart';
@@ -45,8 +46,8 @@ void main() {
         'openInstallmentCount': 1,
       });
       expect(single.isInstallment, isFalse);
-      // Tanınmayan bölüm listeyi bozmaz, `Diğer`e düşer.
-      expect(book.items[2].section, DebtBookSection.other);
+      // Tanınmayan bölüm listeyi bozmaz, `Vadesiz`e düşer.
+      expect(book.items[2].section, DebtBookSection.undated);
       expect(book.people.single.isActive, isFalse);
     });
 
@@ -82,13 +83,38 @@ void main() {
         isLedger: true,
         id: 'cp',
         side: DebtSide.payable,
-        section: DebtBookSection.other,
+        section: DebtBookSection.undated,
         title: 'Mehmet Usta',
         remaining: '2000.0000',
         overdue: '0.0000',
         advanceAmount: '2000.0000',
       );
       expect(item.isAllAdvance, isTrue);
+      expect(item.kindLabel, 'Alınan avans');
+    });
+
+    test('tür adı kuralı: tam ad, sayı, iki tür, kayıt sayısı', () {
+      DebtBookItem ledger({
+        int charges = 0,
+        int loans = 0,
+        bool opening = false,
+      }) => DebtBookItem(
+        isLedger: true,
+        id: 'cp',
+        side: DebtSide.receivable,
+        section: DebtBookSection.undated,
+        title: 'Ayşe',
+        remaining: '100.0000',
+        overdue: '0.0000',
+        openCharges: charges,
+        openLoans: loans,
+        openingOpen: opening,
+      );
+      expect(ledger(charges: 1).kindLabel, 'Veresiye satış');
+      expect(ledger(charges: 3).kindLabel, '3 satış');
+      expect(ledger(charges: 1, loans: 1).kindLabel, 'Satış ve borç para');
+      expect(ledger(charges: 2, loans: 1, opening: true).kindLabel, '4 kayıt');
+      expect(ledger(loans: 1).kindLabel, 'Verilen borç');
     });
   });
 
@@ -448,7 +474,8 @@ void main() {
 
       expect(find.text('Su faturası'), findsOneWidget);
       expect(find.text('Mobilya'), findsNothing);
-      expect(find.textContaining('Kapandı 20 Kasım 2026'), findsOneWidget);
+      expect(find.text('Kapanan borçlar'), findsOneWidget);
+      expect(find.text('20 Kasım'), findsOneWidget);
 
       await tester.tap(find.text('Su faturası'));
       await tester.pumpAndSettle();
@@ -457,41 +484,39 @@ void main() {
   });
 
   group('DebtBookView', () {
-    testWidgets('sekme tarafı değiştirir, süzgeç yalnız gecikenleri bırakır', (
-      tester,
-    ) async {
+    testWidgets('rayda taraf değişir; bölümler vadeye göre', (tester) async {
       await tester.pumpWidget(_host(DebtBookView(book: _book)));
       expect(find.text('Ayşe Terzi'), findsOneWidget);
       expect(find.text('Kaya Yapı'), findsOneWidget);
+      expect(find.text('Gecikmesi olanlar'), findsOneWidget);
+      expect(find.text('Vadesi gelmemiş'), findsOneWidget);
       expect(find.text('Toptancı Demir'), findsNothing);
 
-      await tester.tap(find.text('Yalnız gecikenler'));
-      await tester.pump();
-      expect(find.text('Ayşe Terzi'), findsOneWidget);
-      expect(find.text('Kaya Yapı'), findsNothing);
-
-      await tester.tap(find.text('Borçlar'));
+      await tester.tap(find.text('Borcunuz'));
       await tester.pump();
       expect(find.text('Toptancı Demir'), findsOneWidget);
       expect(find.text('Ayşe Terzi'), findsNothing);
-      // Borç tarafında gecikme yok: süzgeç çizilmez.
-      expect(find.text('Yalnız gecikenler'), findsNothing);
+      expect(find.text('Vadesiz'), findsOneWidget);
     });
 
-    testWidgets('pasif kişi Kişiler sekmesinde yok, aramada Pasif yazar', (
-      tester,
-    ) async {
-      await tester.pumpWidget(
-        _host(DebtBookView(book: _book, initialTab: DebtBookTab.people)),
-      );
-      expect(find.text('Eski Kiracı'), findsNothing);
-
-      await tester.tap(find.byTooltip('Ara'));
+    testWidgets('süzgeçte Göster yalnız o bölümü bırakır', (tester) async {
+      await tester.pumpWidget(_host(DebtBookView(book: _book)));
+      await tester.tap(find.text('Süzgeç'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Vadesi gelmemiş').last);
       await tester.pump();
+      await tester.tap(find.text('Sonuçları göster'));
+      await tester.pumpAndSettle();
+      expect(find.text('Ayşe Terzi'), findsNothing);
+      expect(find.text('Kaya Yapı'), findsOneWidget);
+    });
+
+    testWidgets('arama kişileri ve kayıtları bulur', (tester) async {
+      await tester.pumpWidget(_host(DebtBookView(book: _book)));
       await tester.enterText(find.byType(TextField), 'kira');
       await tester.pump();
       expect(find.text('Eski Kiracı'), findsOneWidget);
-      expect(find.textContaining('Pasif'), findsOneWidget);
+      expect(find.text('Ayşe Terzi'), findsNothing);
     });
 
     testWidgets('hiç kayıt yoksa ilk kullanım; + başlıkta çizilmez', (
@@ -514,6 +539,20 @@ void main() {
     });
   });
 
+  group('DebtPeopleView', () {
+    testWidgets('bakiyesi olanlar harf harf; aktif olmayanlar altta', (
+      tester,
+    ) async {
+      await tester.pumpWidget(_host(DebtPeopleView(people: _book.people)));
+      expect(find.text('Ayşe Terzi'), findsOneWidget);
+      expect(find.text('Eski Kiracı'), findsNothing);
+      expect(find.text('Aktif olmayan kişiler'), findsOneWidget);
+      // İki yönlü kişide net ve yönü (sunucudan).
+      expect(find.text('Borçlusunuz'), findsOneWidget);
+      expect(find.text('Size borçlu'), findsOneWidget);
+    });
+  });
+
   // Faz 5 kapısı: 320–800 dp ve 1.0–2.0 yazı ölçeğinde taşma yok.
   for (final width in [320.0, 360.0, 412.0, 600.0, 800.0]) {
     for (final scale in [1.0, 1.3, 2.0]) {
@@ -523,11 +562,7 @@ void main() {
         addTearDown(tester.view.reset);
         for (final page in [
           DebtBookView(book: _book, scopeVisible: true),
-          DebtBookView(
-            book: _book,
-            scopeVisible: true,
-            initialTab: DebtBookTab.people,
-          ),
+          DebtPeopleView(people: _book.people, scopeVisible: true),
           const CounterpartyPageView(
             page: _person,
             movements: [],
@@ -537,7 +572,11 @@ void main() {
         ]) {
           await tester.pumpWidget(_host(page, scale: scale));
           await tester.pump();
-          expect(tester.takeException(), isNull);
+          expect(
+            tester.takeException(),
+            isNull,
+            reason: page.runtimeType.toString(),
+          );
         }
       });
     }
@@ -862,7 +901,7 @@ const _book = DebtBook(
       isLedger: true,
       id: 'cp-kaya',
       side: DebtSide.receivable,
-      section: DebtBookSection.upcoming,
+      section: DebtBookSection.dated,
       title: 'Kaya Yapı',
       remaining: '6000.0000',
       overdue: '0.0000',
@@ -874,7 +913,7 @@ const _book = DebtBook(
       isLedger: true,
       id: 'cp-demir',
       side: DebtSide.payable,
-      section: DebtBookSection.other,
+      section: DebtBookSection.undated,
       title: 'Toptancı Demir',
       remaining: '1245000.0000',
       overdue: '0.0000',
@@ -902,6 +941,10 @@ const _book = DebtBook(
       owedToYou: '1250.0000',
       owedByYou: '1245000.0000',
       scope: TransactionScope.business,
+      netAmount: '1243750.0000',
+      netSide: DebtSide.payable,
+      openSales: 1,
+      openPurchases: 1,
     ),
   ],
   closedReceivableCount: 1,

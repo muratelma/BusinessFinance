@@ -374,3 +374,371 @@ Yeni kayıt ve kayıt sayfası (aynı gün, ikinci bölüm):
 sonunda kusur yok. Kullanıcı ekranlara emülatörde, sunucuya bağlandıktan
 sonra bakacak (23 Kasım kararı); K15 sapması da o incelemede değerlendirilir.
 
+
+## 6. Liste — üçüncü tur karar haritası (27 Kasım 2026)
+
+Pano 02 beğenilmedi (devir `research/DEVIR-2026-11-27-borc-alacak.md` §3).
+Kullanıcının yönü: sayfa **cari hesabın, yükümlülüklerin ve borç-alacağın ortak
+sayfasıdır**; ölçüt "en az seçenek" değil **en iyi tasarım**; kararlar
+senaryolarla denenir; parçalar ayrı tasarlanır, kararlar bütün olarak verilir.
+
+### 6.1 Çalışma yapısı
+
+1. **Karar haritası** (bu bölüm): listenin bütün kararları, seçenekleri,
+   önerisi ve neyi etkilediği. Tek tek kesinleşmez; set olarak onaylanır.
+2. **Konu panoları:** her pano tek konuyu çözer, diğerleri haritadaki
+   önerisinde sabit kalır ve panoda "sabit" diye yazar.
+3. **Bütün panosu:** seçilenler birleşir; açılış, süzgeç paneli, süzülmüş,
+   kapananlar, 360 dp. Koddan önceki son bakış. Sonraki bir konu önceki kararı
+   bozarsa harita güncellenir ve değişen karar yazılır.
+
+Ana kural: **kartı değiştiren kartın üstünde durur, yalnız listeyi daraltan
+süzgeçte durur.**
+
+### 6.2 Sayfanın üstlendiği üç eski ekran ve soruları
+
+| Eski ekran | Kaldığı soru | Eski denetim |
+|---|---|---|
+| Cari hesap (İşletme kişileri) | Kim borçlu, ne kadar, kim gecikti; vadesiz veresiye ne zamandır açık; kapanmış hesaplar | `Tümü · Açık hesap · Kapanmış` |
+| Yükümlülükler (tek ödemeli, çoğu kişisiz fatura) | Hangi faturalar ödenmedi, hangisi gecikti, hangileri yaklaşıyor, ödenenler | `Yaklaşan · Geciken · Kapanan` sekmeleri |
+| Borçlar (kredi, taksitli satış, borç para) | Kalan, sıradaki taksit, ilerleme | Yok |
+
+### 6.3 Gerçek veride bulunan sorun: `Yaklaşan (30 gün)` bölümünün tutarı
+
+Test hesabı, İşletme, Borçlar: bugünkü `Yaklaşan` bölümünde Toptancı Gıda
+₺8.750 (30 Kasım) ve İşletme kredisi ₺133.100 (sıradaki taksit 15 Aralık)
+duruyor; bölüm toplamı ₺141.850. **30 gün içinde gerçekten ödenecek tutar
+₺14.800**dür (₺8.750 + ₺6.050 taksit). Hepsi görünümünde pano 02 başlığı
+₺183.700 yazıyordu, gerçek ₺19.450. Satırın tutarı kalan toplamdır; onu bir
+gün penceresinin altında toplamak yanlış bir sayı üretir. Gün sorusunun doğru
+cevabı vadedeki parçaların toplamıdır ve bu sayı **planlanan görünümde zaten
+var** (kişi vadeleri `includeCounterpartyDues`, türler `Borç ödemesi` /
+`Alacak tahsilatı`, dönem 7/30/90).
+
+### 6.4 Senaryolar
+
+| # | Kim | Soru | Yeni tasarımda cevap | Durum |
+|---|---|---|---|---|
+| 1 | Cari | En büyük alacağım kimde? | Alacaklar, `Sıra: Tutara göre` → Demir İnşaat ₺10.400 | Karşılanıyor |
+| 2 | Cari | Kim gecikti, ne zamandır? | Liste vade sırasında, gecikmişler üstte en eskiden (Örnek Elektrik 48 gün); ya da karttaki `gecikmiş`e dokun | Karşılanıyor |
+| 3 | Cari | Vadesiz veresiye ne zamandır açık? (Ayşe Terzi ₺2.950, Mehmet Usta ₺1.400) | Bugün satırda yalnız `Vadesiz` yazıyor; bakiyenin yaşı yok | **Eksik**: sunucuya en eski açık kalemin günü; vadesizler bu güne göre dizilir, satır yaşı yazar |
+| 4 | Cari | Yalnız cari hesaplar | Kapsam `İşletme` (kartın üstünde) | Karşılanıyor |
+| 5 | Cari | Kapanmış cari hesaplar | Bakiyesi sıfır kişi bir "kayıt" değildir; `Kapananlar` yalnız kapanmış taksitli/kişisiz kaydı tutar | Kişiler sayfasının işi (Kişiler turu) |
+| 6 | Yükümlülük | Ödenmemiş faturalarım | Borçlar, `Tür: Kişisiz` → Su faturası, Toptancı faturası | Karşılanıyor |
+| 7 | Yükümlülük | Bu ay hangi faturalar/ödemeler var, ne kadar? | Kartın altındaki `30 gün içinde · ₺14.800 ›` → Planlananlar, `Borç ödemesi`, 30 gün | Yeni kapı (L3) |
+| 8 | Yükümlülük | Ödediğim faturalar | `Durum: Kapanmış` + `Tür: Kişisiz`; ya da en alttaki `Kapananlar ›` | Karşılanıyor |
+| 9 | Borç | Kredilerim ne durumda? | Borçlar, `Tür: Taksitli` → Garanti, Ziraat | Karşılanıyor |
+| 10 | Borç | Kardeşime verdiğim borç | Arama ya da `Kişiler ›` | Karşılanıyor |
+| 11 | Hepsi | Şahsi borçlarım | Kapsam `Şahsi` | Karşılanıyor |
+| 12 | Hepsi | Kayıt çoğalınca eski bir kapanmış kaydı bulmak | `Kapanmış` görünümü kapanış ayına göre gruplu + arama | Karşılanıyor; sunucuda kapananlar şimdilik sayfasız |
+
+### 6.5 Karar haritası
+
+| # | Karar | Seçenekler | Öneri | Etkilediği |
+|---|---|---|---|---|
+| L1 | Yön | Kart çifti sekme olur (pano 02) / ayrı sekme şeridi | Kart çifti sekme; `Kişiler ›` hapı aramanın yanında (pano 01–02, itiraz yok) | L2 |
+| L2 | Üst kart | Kapsamla değişir, süzgeçle değişmez; seçili tarafta `₺… gecikmiş` (kırmızı yazı, bant yok), dokununca `Gecikmiş` süzgeci | Böyle | L5, L9 |
+| L3 | 30 gün | **a)** süzgeçte gün seçeneği; **b)** listede `Yaklaşan` bölümü (bugünkü); **c)** kartın altında kapı satırı `30 gün içinde · ₺14.800 ›` → Planlananlar (`Borç ödemesi` ya da `Alacak tahsilatı`, 30 gün); **d)** hiçbiri | **c.** a ve b satırın kalan tutarını gün penceresine koyar (§6.3); c doğru sayıyı tek kaynaktan gösterir. Sayı sunucudan, planlanan görünümle aynı kaynaktan | L2, satır |
+| L4 | Liste düzeni | **A** tek liste vade sırası, başlıksız; **B** aya göre gruplar; **C** üç bölüm | **A**: gecikmiş (en eski üstte) → vadeli (yakından uzağa) → vadesiz (en eski açık kalemden). Kırmızı yalnız satırda | L5, L6, satır |
+| L5 | Süzgeç `Durum` | `Açık · Gecikmiş · Kapanmış`, tek seçim | Böyle; varsayılan `Açık` | L4, L8 |
+| L6 | Süzgeç `Sıra` | `Vadeye göre · Tutara göre` (+ `Ada göre`?) | İki seçenek; ada göre arama ve Kişiler sayfası karşılar | L4 |
+| L7 | Süzgeç `Tür` | `Kişi hesabı · Taksitli · Kişisiz`, çoklu | Böyle; adlar satır turunda doğal Türkçeyle son hâlini alır | Satır |
+| L8 | Kapananlar | Süzgeçte / altta bağlantı / ikisi | **İkisi**: en altta sessiz `Kapananlar · 6 ›` aynı görünümü açar (24 Ekim: menüdeki erişim fark edilmemişti). Kapanmış görünümde kapanış ayına göre gruplu, satırda kapanış günü | L5 |
+| L9 | Süzülmüş toplam | Bölüm başlığında / tek sonuç satırı / yok | Süzgeç varken listenin üstünde tek satır `Gecikmiş · 3 kayıt · ₺13.600` + `Temizle` (sunucudan) | L2, L4 |
+| L10 | Süzgeç girişi | Başlıkta simge (Planlananlar, İşlemler) | Ayar simgesi; seçim varken dolu huni; panel `AppFilterSheet` | — |
+| L11 | Arama | Seçili yönde mi, her yerde mi; süzgeçle ilişkisi | Seçili yönde, açık ve kapanmış birlikte (kapanmış satır işaretli); süzgeç korunur ama `Durum` aramada uygulanmaz | L5 |
+| L12 | Kapsam | Kartın üstünde (Planlananlar'daki menü) / süzgeçte | Kartın üstünde: hem kartı hem listeyi değiştirir | L2 |
+
+Değerlendirilip eklenmeyen süzgeçler: tutar aralığı, oluşturulma tarihi,
+hesap/kart, kategori. Hiçbir senaryo bunları istemedi.
+
+### 6.6 Sunucuya gerekecekler (henüz yapılmadı)
+
+- Kişi satırına en eski açık kalemin günü (vadesizlerin sırası ve yaşı; §6.4/3).
+- Seçili kapsam ve yönde 30 gün içinde vadesi gelen toplam, planlanan
+  görünümle aynı kaynaktan (L3).
+- Süzülmüş toplam (L9) ve sıra (L6) sunucuda; kapananlarda sayfalama ileride.
+- Önceden yazılanlar: kişi satırının baskın türü ve son hareket günü (devir §5).
+
+### 6.7 Pano sırası
+
+1. **Pano 03 · iskelet ve süzgeç** (L2–L5, L8–L10 birlikte; satır pano 02'deki gibi sabit). Çizildi: `tasarim-onizleme/borc-alacak-2026-11-27/03-liste-iskelet-ve-suzgec.png`; kullanıcının değerlendirmesini bekliyor.
+2. Pano 04 · satır içeriği (L7 adları, vadesiz yaşı, kalabalığın azalması).
+3. Pano 05 · bütün panosu.
+
+### 6.8 Planlananlar'daki kişi vadeleri (kullanıcı, 27 Kasım; incelendi)
+
+| Bulgu | Neden (koddan) | Öneri |
+|---|---|---|
+| Kişi satırı ne olduğunu söylemiyor: başlık kişi, alt yazı yalnız `Kişiden tahsilat` (Selin Arslan borç para, Yıldız Kuaför veresiye satış; ikisi aynı görünüyor) | Sunucu kişi vadesinde açıklamayı ve kaydın türünü göndermiyor (`EfPlannedActivityRepository.ListCounterpartyDuesAsync`: `Description: null`) | Alt yazı borç-alacak satırının diliyle: `Borç verdiniz`, `Veresiye satış · Saç bakım ürünleri` |
+| `Hepsi`de kapsam yazmıyor (Selin Arslan Şahsi) | Aynı okuma kapsamı göndermiyor | Öbür planlanan satırlar gibi sonda `Şahsi` |
+| `Tahsil ettim` paneli ₺0 ile açılıyor | `openCounterpartySettle` vadenin tutarını panele vermiyor (`initialAmount` var, kullanılmıyor) | Panel vadenin tutarıyla dolu açılır (tekrarlayan ödeme paneli gibi) |
+| Panelin başlığı yalnız `Tahsilat`; Planlananlar'dan açılınca kimden olduğu görünmüyor | `AppPayHeader` başlığı sabit | Başlık kişinin adı ve baş harfi, durum satırında `Kişiden tahsilat · vade 1 Aralık` |
+
+Uygulama: pano 03 kararından sonra, ayrı küçük iş olarak (Tahsilat/Ödeme rötuşuyla birlikte).
+
+### 6.9 Pano 03 reddedildi, iki yeni yön (27 Kasım 2026)
+
+Kullanıcı pano 03'ü beğenmedi: bölüm başlığı olmaması kötü, başlığın altındaki
+`Açık bakiye · bugün` yazısı saçma, genel görünüm "tamam" dedirtmiyor; uygulamadaki
+kalıpları kopyalamak yerine abonelik ay şeridi gibi yaratıcı bir çözüm istendi.
+L4 (başlıksız liste) ve L12'nin yeri değişti; pano 05 iki yön gösterir:
+
+- **A · zaman şeridi:** yön rayının yanında kapsam; kartta `Alacağınız ₺…`,
+  altında şerit (solda gecikenler kırmızı zeminde, `Bugün`, 30 günün çizgisinde
+  vadesi gelenlerin baş harfi ya da simgesi; yakın olan eğik sapla kayar) ve dört
+  parça (`Gecikmiş · 30 gün içinde › · Daha sonra · Vadesiz`, toplamı verir).
+  Liste aynı parçaların renkli noktalı başlıklarıyla bölümlü.
+- **B · tutar çubuğu:** büyük toplam, dört parçalı çubuk, ay başlıklı liste.
+
+Sunucu eki: dört parçanın tutarı (vadeye düşen parçalarla; kredinin kalanı
+`Daha sonra`), şeridin vadeleri. Pano: `05-liste-iki-yon.png`.
+
+### 6.10 Bağlanan yapı ve pano 06 (27 Kasım 2026)
+
+Pano 05 de beğenilmedi; yapı kullanıcıyla sohbette bağlandı:
+
+- Kayıtlar kapsayıcıdır: kişi hesabı (kapanmaz, bakiyesi sıfırlanır; geçmişi
+  kişi sayfasında Hareketler), taksitli kayıt ve kişisiz tek ödemeli kayıt
+  (kapanır; kendi kayıt sayfası). Kayıt içindeki en acil parçanın bölümünde durur.
+- Bölümler `Gecikmesi olanlar · Vadesi gelmemiş · Vadesiz`; başlıkta sayı yok.
+  En altta `Kapanan alacaklar` / `Kapanan borçlar`: yalnız kapanmış taksitli ve
+  kişisiz kayıtlar. Bakiyesi sıfırlanan kişi Kişiler sayfasında (`Bakiyesi
+  olmayanlar` gibi bir bölüm; Kişiler turunda).
+- 30 gün konusu bu sayfadan çıktı (Planlananlar karşılıyor); `Daha sonra` yok.
+- Üst: iki kutucuk özet ve yön seçici; sağ üstte yalnız `+`; arama ve `Kişiler ›`
+  eski yerinde. Listenin denetimi ilk bölüm başlığının sağında, seçili kapsamı
+  yazar (`Hepsi`); paneli Kapsam, Tür, Sıra (Durum bölümlerle karşılandığı için yok).
+- Satır iki satır: ad + kalan; kısa tür (+ `Hepsi`de kapsam) + durum. Gecikmede
+  gün değil gecikmiş tutar (kapsayıcıda birden çok gecikme olabilir).
+- Kişi sayfası eksiği: kişinin kapanmış taksitli kayıtları sayfadan kayboluyor
+  (sayfa yalnız açıkları okuyor); kişi sayfasına `Kapananlar` gerekir.
+- Açık: 360 dp'de kişili taksitli satırın ikinci satırı kesiliyor (satır turu).
+
+Pano: `06-liste.png`.
+
+### 6.11 Üst kısım seçildi (27 Kasım 2026)
+
+- Pano 07: **C · seçici ray** (gri rayın içinde iki taraf, seçili olan beyaz ve
+  hafif gölgeli; ikisinde de toplam görünür).
+- Pano 08: gecikme satırı **4 · etiket ve değer** (tutarın altında ince ayraç,
+  solda soluk `Gecikmiş`, sağda kırmızı kuruşsuz tutar). Gecikme yoksa aynı
+  satır `Gecikme yok` der (soluk, tutarsız); satır kalkmaz, iki taraf aynı boyda kalır.
+- Süzgece `Göster: Hepsi · Vadesi gelmemiş · Vadesiz · Kapananlar` eklenecek;
+  `Gecikmesi olanlar` eklenmez (liste zaten onunla başlar).
+- Sıradaki: satır içeriği (Mobilya takımı ve kredi satırlarındaki yoğunluk).
+
+### 6.12 Satır ve adlar (pano 09, 27 Kasım 2026; karar bekliyor)
+
+Adlar `Ne oldu?` seçeneklerinden türer; kişisiz kayıt aynı olayın adını alır:
+
+| Kayıt | Eski ad (pano 06) | Öneri |
+|---|---|---|
+| Veresiye sattım (kişi hesabı ya da kişisiz) | Veresiye | Veresiye satış; birden çoksa `2 veresiye satış` |
+| Vadeli aldım (kişili ya da kişisiz; eski "fatura") | Vadeli alım / Fatura | Vadeli alım |
+| Borç verdim | Borç para | Verilen borç |
+| Borç aldım | Borç para | Alınan borç |
+| Avans | Verilen / Alınan avans | Aynı |
+| Taksitli, alacak tarafı | Taksitli satış | Taksitli satış (borç verdimse Taksitli alacak) |
+| Taksitli, borç tarafı | Kredi | Taksitli borç (kredi olduğunu başlık söyler) |
+| Birden çok türü olan kişi hesabı | — | `3 kayıt` (ayrıntı kişi sayfasında) |
+
+Düzenler: A iki satır + kapsam simgesi; B kapsam yazıyla, taksitli üç satır;
+C (öneri) kapsam simgesi + taksitli üç satır, kişili taksitlide ikinci satır kişi.
+Kapsam simgesi kapsam menüsündekiyle aynı (dükkân İşletme, kişi Şahsi); türü
+bilinmeyen eski kişide simge yok. Pano: `09-satir.png`.
+
+### 6.13 Kişili taksitli, kredi ve taksit satırı (27 Kasım 2026; öneri)
+
+- **Kişili taksitli kayıt:** ana listede bugünkü gibi kendi satırı (dokununca
+  kayıt sayfası). Kişi sayfasında `Hareketler` ve `Taksitli kayıtlar` iki
+  bölüm; taksitli kayıtlar açık ve kapanmış birlikte. Kişinin taksitli dahil
+  toplamı kişi sayfasının üstünde ve Kişiler sayfasında (sunucu bugün de
+  taksitliyi kişi toplamına katıyor). Kişi sayfası turunda çizilir.
+- **Kredi:** bugün `Borç aldım` + `Taksitli`, banka ve kredi adı yalnız
+  açıklamada. Öneri: `Ne oldu?`ya `Kredi çektim`; banka kişi olarak seçilir
+  (aynı bankanın kredileri bir kişide), kredinin adı (İhtiyaç, İşletme, Konut,
+  Taşıt ya da serbest), taksitli her zaman açık. Satırda başlık kredinin adı,
+  ikinci satır banka. Sunucuda kaydın kredi olduğunu taşıyan bir alan gerekir
+  (migration; ayrıca onaylanacak). Değerlendirilen: taksitli tikinin altına
+  `Banka kredisi` tiki (gömülü kalır); kişisiz taksitli borcu kendiliğinden kredi
+  saymak (kişisiz taksitli alımı yanlış adlandırır).
+- **Taksit satırı (pano 11):** taksitli kayıt üç satır; üçüncü satır her taksit
+  için bir benek (ödenen dolu) + `0/6 taksit`; benekler sığmazsa yalnız yazı.
+  Sıradaki taksidin tutarı ve toplam kaydın sayfasında.
+- **Kapsam simgesi olmayan satırlar:** türü girilmemiş eski kişiler; yeni kişi
+  eklerken tür her zaman seçili (`DebtPersonChoice`), yenilerde boş kalmaz.
+
+### 6.14 Takip listesi (27 Kasım 2026; her turda güncellenir)
+
+Kullanıcı bağlamdan koptuğunu söyledi; takip burada tutulur. ✔ karar verildi,
+◐ öneri var / karar bekliyor, ○ sırada.
+
+**Liste**
+- ✔ Üst kısım: C seçici ray; gecikme satırı 4 (etiket + değer, kuruşsuz).
+- ✔ Bölümler: Gecikmesi olanlar · Vadesi gelmemiş · Vadesiz; sayı yok; en altta Kapanan alacaklar / borçlar (yalnız taksitli ve kişisiz kayıtlar).
+- ✔ Listenin denetimi ilk başlığın sağında (seçili kapsamı yazar); panel Kapsam · Göster (Hepsi, Vadesi gelmemiş, Vadesiz, Kapananlar) · Tür · Sıra.
+- ✔ Satır: iki satır, kapsam simgesi; adlar §6.12 tablosu.
+- ✔ Kredi: `Kredi çektim` (banka kişi, kredinin adı); sunucu alanı ayrıca onaylanacak.
+- ◐ Taksitli satır: simgenin çevresinde halka (ödenen pay) + üçüncü satır `6 taksit kaldı · Nisan 2027’de biter`; pano 13 (ana sayfanın bütün panosu) onay bekliyor.
+- ✔ Satır başlığı: kendi satırı olan kayıtta zorunlu `Ad`, kişi hesabında `Not` (kullanıcı onayı; formda çizilecek).
+- ◐ Süzgeç paneli pano 13'te (Kapsam · Göster · Tür (Kredi eklendi) · Sıra). ○ Boş, arama ve süzülmüş hâller uygulamada.
+
+**Formlar (`+`)**
+- ○ `Ne oldu?` seçenekleri tek tek (Veresiye sattım, Vadeli aldım, Borç verdim, Borç aldım, Avans, Kredi çektim).
+- ◐ Kendi satırı olan kayıtta (taksitli, kişisiz, kredi) `Açıklama` yerine zorunlu `Ad` (Tekrarlayanlar'daki `Plan adı` gibi, örnekli); kişinin hesabına giden kayıtta isteğe bağlı `Not`.
+
+**Kişi sayfası**
+- ○ `Hareketler` ve `Taksitli kayıtlar` iki bölüm; taksitli kayıtlar satır olarak, açık ve kapanmış; üçten çoksa `Tümü ›`; dokununca kaydın sayfası.
+- ○ Kişinin toplamı (taksitli dahil) üstte.
+
+**Kişiler sayfası**
+- ◐ Pano 15: açık hesaplar + `Hesabı kapalı ve pasif kişiler ›` ayrı sayfa; iki yönlü kişide net; süzgeç.
+
+**Kayıt sayfası**
+- ○ Taksit takvimi, sıradaki taksidin tutarı, ödenen ve toplam.
+
+**Tahsilat / Ödeme**
+- ○ Planlananlar'dan açılınca tutar dolu, başlıkta kişi, satırda tür ve kapsam (§6.8).
+
+**Sunucu ekleri (uygulamada)**
+- Kişi satırının türü / kayıt sayısı; kredi alanı; kayıt adı; kişi sayfasında kapanmış taksitliler; Göster/Tür/Sıra süzgeci; gecikmiş tutar kuruşsuz gösterim istemcide.
+
+### 6.15 Pano 13 üzerine (27 Kasım 2026)
+
+- Bölüm adı `Gecikmesi olanlar` kalır (`Gecikmişi olanlar` değerlendirildi; `gecikme` adı daha doğal).
+- Süzgeç sırası: Kapsam · **Tür** · Göster · Sıra (açılır alan aşağı açılsın diye Tür yukarı).
+- Süzgeç panelindeki `✕` yalnız bu panelde var (`AppFilterSheet`); öbür paneller aşağı
+  kaydırılarak ya da dışına dokunarak kapanır. `✕` ortak bileşenden kalktı (kullanıcı onayı;
+  Planlananlar, İşlemler ve kart hareketleri de değişti; commit edilmedi).
+- Üst/alt boşluklar (durum çubuğu, yüzen alt çubuk) panoda çizilmez, uygulamada
+  kontrol edilir (kullanıcı, 27 Kasım).
+- Sıra (kullanıcı, 27 Kasım): önce **Kişiler sayfası** ve **`+` (Ne oldu?)** ana görünümleri
+  tasarlanır; sonra ana sayfa, Kişiler ve `+` birlikte uygulanır; en son ayrıntı
+  sayfaları (kişi, kayıt, tahsilat/ödeme).
+
+### 6.16 Kişiler sayfası (pano 14; karar bekliyor)
+
+- K1 (öneri): `Bakiyesi olanlar` (ada göre; ikinci satırda ana listedeki tür adı
+  ve kapsam simgesi, sağda yön: yeşil `↙ Size borçlu`, soluk `↗ Borçlusunuz`;
+  tutar taksitli dahil) ve `Bakiyesi olmayanlar` (tek satır, sade). Süzgeç ilk
+  başlıkta: Kapsam, Sıra (Ada göre · Tutara göre). Başlıkta `Kişi ekle`.
+- K2: rehber (harf başlıkları, bakiyesi olmayan soluk ve aynı yerde).
+- Pasif kişiler: yalnız aramada (bugünkü kural), `Pasif` etiketiyle.
+- İki yönlü kişi (veride yok): iki tutar iki satırda; sunucu `owedToYou` / `owedByYou`.
+
+### 6.17 Kişiler ve kapananlar ayrıntısı (pano 15; karar bekliyor)
+
+- **İki yönlü kişi:** ana listede iki sekmede ayrı tutarla (bugün de böyle); kayıtlar
+  birbirinden düşülmez. Kişiler sayfasında büyük tutar net, ikinci satırda iki taraf
+  (`₺10.400 alacak · ₺1.200 borç`), sağda netin yönü. Kişi kartındaki `Size borcu /
+  Sizin borcunuz / Net` kuralıyla aynı.
+- **Kişiler:** `Hesabı açık` listesi; en altta `Hesabı kapalı ve pasif kişiler · 6 ›`
+  (pano 01'deki yapı) **ayrı sayfa** açar (öneri). Karşılaştırma: yerinde açılan liste.
+  Ayrı sayfa: kendi araması ve süzgeci, iki bölüm (Hesabı kapalı, Pasif).
+- **Kapananlar** aynı kalıp: ana sayfanın altındaki satır ayrı sayfa açar; ay ay,
+  satırda tür ve kapandığı gün; süzgeç Kapsam ve Tür.
+- **Kişilerin süzgeci:** Kapsam · Göster (Hepsi, Size borçlu olanlar, Borçlu
+  olduklarınız) · Sıra (Ada göre, Tutara göre).
+- **Ana sayfanın süzgeci:** Kapsam · Tür · Göster · Sıra.
+
+### 6.18 Kişiler, ikinci tur (pano 16; karar bekliyor)
+
+- Kişiler A–Z harf başlıklarıyla (yalnız bakiyesi olanlar); `Hesabı açık` başlığı
+  yok. Süzgeç ilk harf satırında. `Tutara göre` seçilince harfler kalkar, tek
+  başlık `Hesabı açık`.
+- İki yönlü kişi tek satırda iki tutar göstermez: ikinci satırda `Alacak ve borç`,
+  büyük tutar ve sağdaki yön netin; iki taraf kişi sayfasında.
+- Alttaki satır `Bakiyesiz ve pasif kişiler · 6 ›` (360 dp'de tek satır); sayfa
+  başlığı `Bakiyesiz ve pasif`, bölümler `Bakiyesiz` ve `Pasif`.
+- Kapalı ile pasif: `Bakiyesiz` bir durumdur (yeni kayıtla hesap kendiliğinden
+  açılır); `Pasif` kullanıcının kararıdır (yeni satış ya da alım yazılamaz,
+  tahsilat/ödeme yazılır; bakiyesi olan kişi de pasife alınabilir; geri alınır).
+  Bakiyesi olan pasif kişi A–Z listesinde kalır (parası bekliyor) ve `Pasif`
+  etiketi taşır; bakiyesi olmayan pasif kişi alttaki sayfada.
+- Kapanan borçlar: tutar soluk ve ince; alt yazı `Ödemesi biten taksitli ve kişisiz kayıtlar.`
+
+### 6.19 Ad ve ikinci satır kararları (27 Kasım 2026)
+
+- Alttaki satır `Hesabı kapanan ve pasif kişiler` (A); 360 dp'de sığıyor (pano 17).
+  Sayfa başlığı olarak 360'ta kesiliyor; başlık için öneri `Kapanan ve pasif kişiler`
+  (sığıyor), bölümler `Hesabı kapananlar` ve `Pasif`. `Bakiyesiz` kalktı.
+- Kişi satırının ikinci satırı (kullanıcı onayı): tek tür → tam ad (`Veresiye satış`);
+  aynı türden birkaç → sayı + kısa ad (`3 satış`); iki tür → iki kısa ad
+  (`Satış ve alım`); üç ve fazlası → `N kayıt`. Kısa adlar: satış, alım, borç para,
+  avans, taksit. Sağda netin yönü. Sunucu kişi satırında kayıt türlerini gönderir.
+- **Karar (kullanıcı, 27 Kasım):** alttaki satır ve sayfa başlığı `Aktif olmayan kişiler`;
+  bölümler `Hesabı kapananlar` ve `Pasif kişiler`. Kişiler sayfası tasarımı tamam.
+
+### 6.20 `+` · Ne oldu? (pano 18; karar bekliyor)
+
+Bugün beş satır: Veresiye sattım, Vadeli aldım, Borç verdim, Borç aldım (ipucu
+"kredi"), Avans aldım / verdim (formda yön seçilir). Öneri:
+- Avans ikiye ayrılır (`Avans verdim` alacak, `Avans aldım` borç); formdaki yön sorusu kalkar.
+- `Kredi çektim` eklenir (§6.13).
+- `Tahsilat yaptım` / `Ödeme yaptım` (öneri): kişi seçilir, var olan Tahsilat/Ödeme
+  paneli açılır; kişiyi önce bulmak gerekmez.
+- Düzen: N1 yöne göre gruplu liste; N2 (öneri) iki sütun, her alacak seçeneğinin
+  karşısında borç karşılığı, kredi tam genişlik, altta tahsilat/ödeme çifti.
+- İpuçları 360 dp'de tek satır: Tahsil edeceğim, Sonra ödeyeceğim, Geri alacağım,
+  Geri ödeyeceğim, İş ya da mal öncesi, Bankadan taksitle, Kişiden para aldım,
+  Kişiye para verdim.
+- Kişi sayfasından açılınca kişi hazır gelir; pasif kişide yeni satış/alım/borç soluk.
+
+### 6.21 Renk ve uygulama sırası (27 Kasım 2026)
+
+- **Renk (kullanıcı):** panoda üstteki `Alacağınız` yeşil, `Borcunuz` kırmızı; **uygulamada koyu**
+  (kullanıcı, 27 Kasım: kırmızı gecikmeyle karışabilir; ikisi karşılaştırılıp seçilecek).
+  Seçili taraf beyaz zemin ve kalın yazıyla. Diğer her yer tasarlandığı gibi
+  (Kişiler'de `Size borçlu` yeşil). Renkler ayrıca karşılaştırılacak.
+- **Ayrı konu (takip):** Planlananlar'ın renk kuralı ana kuraldan ayrı (ödeme renksiz,
+  karta yansıyan mavi); İşlemler'de gelir yeşil, gider kırmızı, nötr mavi (ADR 0008).
+- `Ne oldu?` ve `Tahsilat yaptım / Ödeme yaptım` kişi ve kayıt sayfalarıyla birlikte
+  düşünülecek (kullanıcı). Kişi sayfasındaki `⋮` menüsü tek bir yönetim paneline
+  döner (Tekrarlayanlar'daki gibi; kişi sayfası turunda).
+- **Sıradaki: uygulama** — ana sayfa (pano 13), Kişiler (pano 16 + §6.19), Aktif olmayan
+  kişiler, Kapanan alacaklar/borçlar.
+
+**Uygulama için sunucu farkı (ekleme; sözleşme kırılmaz):**
+- `debt-book` bölümleri: `overdue · dated · undated` (bugünkü `upcoming` 30 gün ve
+  `other` yerine). Bölüm ve sıra sunucudan.
+- Taksitli satırda son taksidin günü (`lastDueDate`); ödenen taksit `installmentCount −
+  openInstallmentCount`.
+- Kişi satırında ve Kişiler'de açık kalemlerin türleri (`kinds`: satış, alım, borç para,
+  avans, taksitli sayıları) — ikinci satırın adı istemcide bu kuralla kurulur.
+- Kişiler'de net (`net`, `side`); istemci çıkarma yapmaz.
+- Kredi işareti (migration) `Kredi çektim` ile birlikte; o zamana kadar kişisiz taksitli
+  borç `Taksitli borç` yazar.
+
+### 6.22 Uygulandı (27 Kasım 2026; commit edilmedi, emülatör incelemesi bekliyor)
+
+- **Sunucu:** `debt-book` bölümleri `overdue · dated · undated`; satırda
+  `openCharges`, `openLoans`, `openingOpen`, `lastDueDate`; kişide `netAmount`,
+  `netSide` ve açık kalem sayıları; kapananlarda `scope`. Veritabanı değişmedi.
+- **Uygulama:** ana sayfa (seçici ray, arama + `Kişiler ›`, üç bölüm, ilk
+  başlıkta süzgeç: Kapsam · Tür · Göster · Sıra, satır ve taksit halkası,
+  `Kapanan alacaklar/borçlar`), Kişiler (harf başlıkları, süzgeç, `Aktif olmayan
+  kişiler`), kapananlar sayfası (aylara göre, aramalı). Süzgeç panelinde `✕` yok
+  (ortak bileşen).
+- **Bilerek bırakılanlar:** Kişiler'de `Kişi ekle` düğmesi (kişi ekleme ayrı bir
+  akış; kişi formu tasarlanınca), kapananlar sayfasında süzgeç (Kapsam, Tür),
+  `Kredi` türü (migration, `Kredi çektim` ile), vadesizlerin en eski kalemden
+  sıralanması (bugün büyük tutar üstte).
+- Emülatörde gerçek API ile bakıldı; bulunup düzeltilen: `Emre (kardeşim)` baş
+  harfi `E(`, taksit satırının sağa yaslanması, kapananlarda başlığı tekrar eden
+  kişi adı, avans satırının yönsüz `Avans` yazması.
+
+### 6.23 Emülatör incelemesi, ilk tur (27 Kasım 2026; commit edilmedi)
+
+- Üst kutucukta gecikmiş tutarı kutucuğun sağ kenarında (yazı ile tutar alanı eşit bölüyordu, tutar ortada kalıyordu).
+- Kişi renkleri: ad kendi rengini alır, ama sayfada önceki iki kişiyle aynıysa sıradaki renge geçer (`ServiceInitial.distinctTones`, `DebtPersonTones`). Bilinen sınır: kaymış bir kişinin rengi kişi sayfasında farklı olabilir.
+- `Aktif olmayan kişiler`: bütün pasif kişiler (bakiyesi olan da; o Kişiler listesinde de `Pasif` etiketiyle kalır), süzgeç Kapsam · Göster (Hepsi, Hesabı kapananlar, Pasif kişiler), simgeli alt yazı (`DebtFootnote`).
+- Kapananlar: süzgeç Kapsam · Tür (Hepsi, Taksitli, Kişisiz), satırda kapsam simgesi, simgeli alt yazı.
+- Test hesabı: türü boş eski kişiler ve kayıtları silindi; yerine türü dolu kişilerle `3 satış`, `2 satış`, `Satış ve alım`, `3 kayıt`, hesabı kapanan, pasif ve kapanmış kayıt örnekleri yazıldı.
+- Taksit satırı `son taksit Mart 2027` kalır (kullanıcı, 27 Kasım; pano 13'teki `… biter` yazımı alınmadı).
+
+### 6.24 Aktif olmayan kişiler, satırlar (27 Kasım 2026; commit edilmedi)
+
+- Hesabı kapanan kişi: soluk, ikinci satır `Son hareket 25 Ekim` (sunucu `lastActivityDate`; iptal edilmemiş satış/alım, tahsilat/ödeme, borç para, vazgeçme, kişili kaydın açılışı ve ödemesi arasında en geç gün; veritabanı değişmedi).
+- Pasif kişi bu sayfada bütünüyle soluk: daire, ad, tutar ve yön yazısı gri; `Pasif ·` yazılmaz (bölüm başlığı söyler). Kişiler listesinde bakiyesi olan pasif kişi bugünkü gibi `Pasif · …` etiketiyle kalır.
+- Sayfa açıkken kişi sayfasındaki değişiklik (yeniden etkinleştirme) listeye yansır; önceden açıldığı anın kopyasını gösteriyordu.

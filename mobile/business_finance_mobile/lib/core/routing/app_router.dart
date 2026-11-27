@@ -719,6 +719,7 @@ GoRouter createAppRouter({
             repository: debtBookRepository,
             activityRepository: activityRepository,
             changes: financialDataChanges,
+            scopeController: scopeController,
           );
           return _sessionPage(
             state,
@@ -1581,11 +1582,13 @@ class _DebtBookPages {
     required this.repository,
     this.activityRepository,
     this.changes,
+    this.scopeController,
   });
 
   final DebtBookRepositoryContract? repository;
   final ActivityRepositoryContract? activityRepository;
   final FinancialDataChanges? changes;
+  final ScopeController? scopeController;
 
   Widget person(String id, String name) => CounterpartyPage(
     repository: repository!,
@@ -1597,8 +1600,12 @@ class _DebtBookPages {
     entryPage: entry,
   );
 
-  Widget closed(DebtSide side) =>
-      DebtClosedPage(repository: repository!, side: side, recordPage: record);
+  Widget closed(DebtSide side) => DebtClosedPage(
+    repository: repository!,
+    side: side,
+    recordPage: record,
+    scopeVisible: scopeController?.isVisible ?? false,
+  );
 
   Widget entry(DebtEntryKind kind, DebtPersonChoice? person) => DebtEntryPage(
     repository: repository!,

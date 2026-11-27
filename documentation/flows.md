@@ -2291,6 +2291,21 @@ Aşağı çekince yenilenir; yenileme düşerse liste yerinde kalır ve üstte
 satırı kayıt sayfasını, `Kapananlar` kapanan kayıtları, `+` `Ne oldu?`
 panelini açar (Faz 6–8; geçiş sayfaları kalktı).
 
+## Borç ve alacak listesi, Kişiler ve kapananlar · 27 Kasım 2026
+
+Yeniden tasarım (`stages/06.3-borc-alacak/05-EKRAN-TASARIMI.md` §6.10–§6.21).
+Üstte seçici ray: `Alacağınız` / `Borcunuz` toplam ve gecikmiş tutarıyla;
+dokunulan taraf seçilir. Altında arama (kişi ve kayıt) ve `Kişiler ›` hapı.
+Bölümler `Gecikmesi olanlar · Vadesi gelmemiş · Vadesiz` (gün ufku yok; kayıt
+en acil parçasının bölümünde). İlk bölüm başlığının sağındaki düğme seçili
+kapsamı yazar ve süzgeç panelini açar: Kapsam (uygulamanın genel kapsamı) ·
+Tür · Göster (`Kapananlar` kapanan kayıtlar sayfasını açar) · Sıra. Sonda
+`Kapanan alacaklar` / `Kapanan borçlar`: aylara göre, aramalı. `Kişiler ›`
+bakiyesi olan kişileri harf başlıklarıyla açar (süzgeç: Kapsam · Göster ·
+Sıra; tutara göre seçilince tek `Hesabı açık` başlığı); en altta
+`Aktif olmayan kişiler` (`Hesabı kapananlar`, `Pasif kişiler`). Yukarıdaki
+Faz 5 tarifinin sekme, `Yalnız gecikenler` ve 30 gün bölümü kalktı.
+
 ## Kişi sayfası, tahsilat ve ödeme · 23 Kasım 2026 (Faz 6)
 
 `Borç ve alacak` listesinde kişiye dokununca yeni kişi sayfası açılır

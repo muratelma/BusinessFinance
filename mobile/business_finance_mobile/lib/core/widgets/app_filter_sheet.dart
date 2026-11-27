@@ -11,7 +11,7 @@ import 'app_segment_rail.dart';
 import 'app_text_action.dart';
 
 /// Alttan açılan filtre paneli (Claude Design, kart hareketleri teslimi §3):
-/// solda ✕, başlık, sağda `Sıfırla`; bölümler; altta tam genişlik
+/// başlık, sağda `Sıfırla`; bölümler; altta tam genişlik
 /// `Sonuçları göster`. Seçim taslaktır, düğmeyle geçerli olur.
 ///
 /// Borç-alacak ve İşlemler aynı düzeni kullanacak; değişen yalnız
@@ -48,7 +48,10 @@ class AppFilterSheet extends StatelessWidget {
         children: [
           Padding(
             padding: const EdgeInsets.only(
-              left: AppSpacing.xSmall,
+              // Başlık bölümlerle aynı kenarda başlar. `✕` kalktı (kullanıcı,
+              // 27 Kasım 2026): öbür paneller gibi aşağı kaydırılarak ya da
+              // dışına dokunarak kapanır.
+              left: AppSheetInsets.edge,
               // `Sıfırla`nın yazısı bölümlerin iç hizasında (alanların 12 dp
               // iç boşluğu: `Bu ekstre`nin tarihi, satırların oku) biter;
               // düğmenin yuvarlak ucuyla aynı çizgide dururken göze kenara
@@ -59,12 +62,6 @@ class AppFilterSheet extends StatelessWidget {
             ),
             child: Row(
               children: [
-                IconButton(
-                  tooltip: 'Kapat',
-                  onPressed: () => Navigator.of(context).pop(),
-                  icon: const Icon(Icons.close),
-                ),
-                const SizedBox(width: AppSpacing.xSmall),
                 Expanded(
                   child: Semantics(
                     header: true,

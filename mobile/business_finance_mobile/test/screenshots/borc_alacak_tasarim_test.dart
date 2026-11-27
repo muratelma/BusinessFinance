@@ -5,6 +5,7 @@ import 'package:business_finance_mobile/features/activities/data/activity_models
 import 'package:business_finance_mobile/features/debt_book/data/debt_book_models.dart';
 import 'package:business_finance_mobile/features/debt_book/presentation/counterparty_page_view.dart';
 import 'package:business_finance_mobile/features/debt_book/presentation/debt_book_view.dart';
+import 'package:business_finance_mobile/features/debt_book/presentation/debt_people_page.dart';
 import 'package:business_finance_mobile/core/widgets/app_category_field.dart';
 import 'package:business_finance_mobile/features/debt_book/presentation/debt_entry_form_view.dart';
 import 'package:business_finance_mobile/features/debt_book/presentation/debt_entry_sheet.dart';
@@ -27,11 +28,10 @@ void main() {
   Widget page(Widget child) =>
       Scaffold(body: SafeArea(bottom: false, child: child));
 
-  for (final (name, tab, scope) in [
-    ('01-liste-alacaklar', DebtBookTab.receivables, null),
-    ('02-liste-borclar', DebtBookTab.payables, null),
-    ('03-liste-kisiler', DebtBookTab.people, null),
-    ('04-liste-isletme', DebtBookTab.receivables, TransactionScope.business),
+  for (final (name, side, scope) in [
+    ('01-liste-alacaklar', DebtSide.receivable, null),
+    ('02-liste-borclar', DebtSide.payable, null),
+    ('04-liste-isletme', DebtSide.receivable, TransactionScope.business),
   ]) {
     testWidgets('borç ve alacak $name', (tester) async {
       await captureScreen(
@@ -42,9 +42,11 @@ void main() {
             book: scope == null ? _book : _businessBook,
             scope: scope,
             scopeVisible: true,
-            initialTab: tab,
+            initialSide: side,
             onBack: () {},
             onAdd: () {},
+            onOpenPeople: () {},
+            onOpenClosed: (_) {},
           ),
         ),
         withNavBar: false,
@@ -52,18 +54,12 @@ void main() {
     }, skip: !screenshotsEnabled);
   }
 
-  testWidgets('borç ve alacak 05 yalnız gecikenler', (tester) async {
+  testWidgets('borç ve alacak 03 kişiler', (tester) async {
     await captureScreen(
       tester,
-      '05-liste-gecikenler',
+      '03-liste-kisiler',
       page(
-        DebtBookView(
-          book: _book,
-          scopeVisible: true,
-          initialOverdueOnly: true,
-          onBack: () {},
-          onAdd: () {},
-        ),
+        DebtPeopleView(people: _book.people, scopeVisible: true, onBack: () {}),
       ),
       withNavBar: false,
     );
@@ -489,7 +485,7 @@ const _receivables = [
     isLedger: false,
     id: 'debt-gelinlik',
     side: DebtSide.receivable,
-    section: DebtBookSection.upcoming,
+    section: DebtBookSection.dated,
     title: 'Gelinlik dikimi',
     counterpartyId: 'cp-ayse',
     counterpartyName: 'Ayşe Terzi',
@@ -506,7 +502,7 @@ const _receivables = [
     isLedger: true,
     id: 'cp-kaya',
     side: DebtSide.receivable,
-    section: DebtBookSection.upcoming,
+    section: DebtBookSection.dated,
     title: 'Kaya Yapı Malzemeleri',
     remaining: '6000.0000',
     overdue: '0.0000',
@@ -518,7 +514,7 @@ const _receivables = [
     isLedger: true,
     id: 'cp-annem',
     side: DebtSide.receivable,
-    section: DebtBookSection.other,
+    section: DebtBookSection.undated,
     title: 'Annem',
     remaining: '5000.0000',
     overdue: '0.0000',
@@ -528,7 +524,7 @@ const _receivables = [
     isLedger: true,
     id: 'cp-hasan',
     side: DebtSide.receivable,
-    section: DebtBookSection.other,
+    section: DebtBookSection.undated,
     title: 'Hasan Bakkal',
     remaining: '1250.0000',
     overdue: '0.0000',
@@ -554,7 +550,7 @@ const _payables = [
     isLedger: false,
     id: 'debt-konut',
     side: DebtSide.payable,
-    section: DebtBookSection.upcoming,
+    section: DebtBookSection.dated,
     title: 'Konut kredisi',
     counterpartyId: 'cp-ziraat',
     counterpartyName: 'Ziraat Bankası',
@@ -571,7 +567,7 @@ const _payables = [
     isLedger: true,
     id: 'cp-hasan',
     side: DebtSide.payable,
-    section: DebtBookSection.upcoming,
+    section: DebtBookSection.dated,
     title: 'Hasan Bakkal',
     remaining: '400.0000',
     overdue: '0.0000',
@@ -583,7 +579,7 @@ const _payables = [
     isLedger: true,
     id: 'cp-mehmet',
     side: DebtSide.payable,
-    section: DebtBookSection.other,
+    section: DebtBookSection.undated,
     title: 'Mehmet Usta',
     remaining: '2000.0000',
     overdue: '0.0000',
@@ -594,7 +590,7 @@ const _payables = [
     isLedger: false,
     id: 'debt-sigorta',
     side: DebtSide.payable,
-    section: DebtBookSection.other,
+    section: DebtBookSection.undated,
     title: 'İşyeri sigortası',
     planKind: 'single',
     remaining: '800.0000',
@@ -723,7 +719,7 @@ const _ayse = CounterpartyPageData(
       isLedger: false,
       id: 'debt-gelinlik',
       side: DebtSide.receivable,
-      section: DebtBookSection.upcoming,
+      section: DebtBookSection.dated,
       title: 'Gelinlik dikimi',
       counterpartyId: 'cp-ayse',
       counterpartyName: 'Ayşe Terzi',
