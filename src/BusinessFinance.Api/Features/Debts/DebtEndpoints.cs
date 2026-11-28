@@ -35,6 +35,9 @@ public static class DebtEndpoints
         group.MapPost("/{debtId:guid}/discounts", ApplyDiscountAsync)
             .Produces<DebtResponse>().ProducesProblem(400).ProducesProblem(401)
             .ProducesProblem(404).ProducesProblem(409);
+        group.MapPut("/{debtId:guid}/name", RenameAsync)
+            .Produces<DebtResponse>().ProducesProblem(400).ProducesProblem(401)
+            .ProducesProblem(404).ProducesProblem(409);
         group.MapPut("/{debtId:guid}/plan", ChangePlanAsync)
             .Produces<DebtResponse>().ProducesProblem(400).ProducesProblem(401)
             .ProducesProblem(404).ProducesProblem(409);
@@ -160,6 +163,16 @@ public static class DebtEndpoints
         var result = await useCase.ExecuteAsync(
             new ApplyDebtDiscountCommand(debtId, request.ClientRequestId, amount, discountDate),
             asOf, cancellationToken);
+        return result.IsSuccess ? Results.Ok(ToResponse(result.Value)) : result.Error.ToProblemResult(context);
+    }
+
+    private static async Task<IResult> RenameAsync(
+        Guid debtId, RenameDebtRequest request, RenameDebtUseCase useCase,
+        HttpContext context, CancellationToken cancellationToken)
+    {
+        if (!FinanceContract.TryParseDate(request.AsOfDate, out var asOf))
+            return ApiProblemResults.Validation(context, "asOfDate must use yyyy-MM-dd.", "debt.invalid_as_of_date");
+        var result = await useCase.ExecuteAsync(new RenameDebtCommand(debtId, request.Description), asOf, cancellationToken);
         return result.IsSuccess ? Results.Ok(ToResponse(result.Value)) : result.Error.ToProblemResult(context);
     }
 

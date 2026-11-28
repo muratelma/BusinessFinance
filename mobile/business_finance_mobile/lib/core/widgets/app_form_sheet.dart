@@ -192,7 +192,7 @@ class AppFormSheet<T> extends StatelessWidget {
           Padding(
             // Gövdenin alt payı (16) düğmeyle son alan arasındaki boşluktur;
             // üstüne ayrıca pay eklenmez.
-            padding: AppSheetInsets.actions.copyWith(top: 0),
+            padding: AppSheetInsets.actionsOf(context).copyWith(top: 0),
             child: SizedBox(
               width: double.infinity,
               child: AppSubmitButton(
@@ -210,7 +210,7 @@ class AppFormSheet<T> extends StatelessWidget {
         else
           Container(
             decoration: BoxDecoration(border: Border(top: surfaces.cardBorder)),
-            padding: AppSheetInsets.actions,
+            padding: AppSheetInsets.actionsOf(context),
             // `Row` değil `OverflowBar`: 2.0× yazı ölçeğinde üç buton tek satıra
             // sığmıyor ve sığdırılmaya çalışılınca eylem satırı sağdan taşıyordu
             // (ölçülen 334 px). `OverflowBar` sığdığında yatay dizer, sığmadığında

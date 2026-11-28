@@ -93,7 +93,25 @@ public sealed record CounterpartyPageResponse(
     string NextPayableDueAmount,
     CounterpartyShortcutsResponse Collect,
     CounterpartyShortcutsResponse Pay,
-    IReadOnlyList<BusinessFinance.Api.Features.Debts.DebtBookItemResponse> Records);
+    IReadOnlyList<BusinessFinance.Api.Features.Debts.DebtBookItemResponse> Records,
+    IReadOnlyList<CounterpartyOpenLineResponse>? OpenLines = null,
+    string NetAmount = "0.0000",
+    string? NetSide = null);
+
+/// <summary>
+/// Kişinin hesabında kapanmamış kısmı kalan kalem. <c>kind</c>: <c>charge</c>
+/// (satış ya da alım) · <c>loan</c> (borç para). <c>open</c> kalan,
+/// <c>amount</c> indirimler düşülmüş bedel; ödemeler en eskiden düşülür.
+/// </summary>
+/// <summary>Hareketten sonra kalan: artı kişinin size borcu, eksi sizin borcunuz.</summary>
+public sealed record CounterpartyRunningBalanceResponse(Guid Id, string BalanceAfter);
+
+/// <summary>Satış ya da alımın ödeme durumu: vade, bedel, kapanan (`settled`), kalan.</summary>
+public sealed record CounterpartyChargeStatusResponse(string? DueDate, string Amount, string Settled, string Open);
+
+public sealed record CounterpartyOpenLineResponse(
+    Guid Id, string Direction, string Kind, string Date, string? DueDate,
+    string Amount, string Open, string? Description);
 
 // Borç para. `direction`: `receivable` verdim (hesaptan çıkar), `payable`
 // aldım (hesaba girer). Avans ayrı kayıt değildir; tahsilat ya da ödemedir.

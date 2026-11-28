@@ -21,6 +21,7 @@ class _ActivityFilterSheetState extends State<ActivityFilterSheet> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return SafeArea(
+      bottom: false,
       child: SingleChildScrollView(
         padding: AppSheetInsets.detail(context),
         child: Column(

@@ -148,6 +148,26 @@ public interface ICounterpartyRepository
         Guid userId,
         CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Kişinin hesabında kapanmamış kısmı kalan kalemler (satış/alım ve borç
+    /// para); gecikmeyle aynı düşüm sırası. Kişi yoksa boş.
+    /// </summary>
+    /// <summary>
+    /// Kişinin iptal edilmemiş hareketleri (satış/alım, tahsilat/ödeme, borç
+    /// para, vazgeçme, kişili kaydın açılışı ve ödemeleri) gün ve giriş sırasıyla;
+    /// her birinden sonra kalan. Başlangıç uygulamadan önceki bakiyedir.
+    /// </summary>
+    Task<IReadOnlyList<CounterpartyRunningBalance>> ListRunningBalancesAsync(
+        Guid counterpartyId,
+        Guid userId,
+        CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<CounterpartyOpenLine>> ListOpenLinesAsync(
+        Guid counterpartyId,
+        Guid userId,
+        DateOnly asOfDate,
+        CancellationToken cancellationToken);
+
     /// <summary>Verilen alımlar, izlenen hâlde ve indirimleriyle.</summary>
     Task<IReadOnlyList<CounterpartyCharge>> FindOwnedChargesAsync(
         IReadOnlyCollection<Guid> chargeIds,

@@ -9,6 +9,24 @@ import '../data/debt_book_models.dart';
 
 /// `Ne oldu?` panelinin seçenekleri (`02-TASARIM.md` §6.4). Seçenek
 /// kullanıcının ağzından yazılır; kaydın nereye gideceğini uygulama bilir.
+/// Yeni kaydın başlangıcı: tür, taksitli mi, avansın yönü (`Diğer
+/// işlemler` ve `Ne oldu?` panellerinden).
+class DebtEntryStart {
+  const DebtEntryStart(
+    this.kind, {
+    this.installments = false,
+    this.advanceSide,
+  });
+
+  final DebtEntryKind kind;
+  final bool installments;
+  final DebtSide? advanceSide;
+}
+
+/// Yeni kayıt formunu kuran işlev (yönlendirme verir).
+typedef DebtEntryBuilder =
+    Widget Function(DebtEntryStart start, DebtPersonChoice? person);
+
 enum DebtEntryKind {
   sale('Veresiye sattım', 'Sonra tahsil edeceğim', 'Veresiye satış'),
   purchase('Vadeli aldım', 'Sonra ödeyeceğim', 'Vadeli alım'),
@@ -63,6 +81,7 @@ class DebtEntrySheet extends StatelessWidget {
     final theme = Theme.of(context);
     final surfaces = AppSurfaces.of(context);
     return SafeArea(
+      bottom: false,
       child: SingleChildScrollView(
         padding: AppSheetInsets.detail(context),
         child: Column(

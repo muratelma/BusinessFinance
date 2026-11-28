@@ -86,6 +86,7 @@ class DebtRecordController extends LoadableViewModel {
       remainingPrincipal: data.remainingPrincipal,
       isCarriedOver: data.isCarriedOver,
       sourceType: data.sourceType,
+      description: data.description,
       installments: data.installments,
       closings: [
         for (final closing in data.closings) closing.named(nameOf(closing)),
@@ -140,6 +141,14 @@ class DebtRecordController extends LoadableViewModel {
       'planKind': planKind,
       'firstDueDate': firstDueDate,
       'installmentCount': installmentCount,
+      'asOfDate': todayIso,
+    }),
+  );
+
+  /// Kaydın adı (`Kaydı düzenle`); boş ad kişili kayıtta kişinin adına döner.
+  Future<String?> rename(String? description) => _write(
+    () => _repository.renameRecord(debtId, {
+      'description': description,
       'asOfDate': todayIso,
     }),
   );

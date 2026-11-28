@@ -9,6 +9,7 @@ import '../../../core/widgets/app_adaptive_sheet.dart';
 import '../../../core/widgets/app_filter_menu.dart';
 import '../../../core/widgets/app_filter_sheet.dart';
 import '../../../core/widgets/app_first_use_view.dart';
+import '../../../core/widgets/app_fill_list.dart';
 import '../../../core/widgets/app_no_results_view.dart';
 import '../../../core/widgets/app_page_header.dart';
 import '../../../core/widgets/app_search_field.dart';
@@ -128,6 +129,23 @@ class _DebtBookViewState extends State<DebtBookView> {
   bool get _filterActive =>
       _type != DebtBookTypeFilter.all || _show != DebtBookShow.all || _byAmount;
 
+  /// Seçili süzgeçlerin adları (`AppNoResultsView.filterSentence`).
+  List<String> get _filterNames => [
+    if (widget.scope != null) widget.scope!.label,
+    if (_type != DebtBookTypeFilter.all) _type.label,
+    if (_show != DebtBookShow.all) _show.label,
+    if (_byAmount) 'Tutara göre',
+  ];
+
+  void _clearFilter() {
+    setState(() {
+      _type = DebtBookTypeFilter.all;
+      _show = DebtBookShow.all;
+      _byAmount = false;
+    });
+    if (widget.scope != null) widget.onScope?.call(null);
+  }
+
   @override
   void dispose() {
     _query.dispose();
@@ -211,6 +229,7 @@ class _DebtBookViewState extends State<DebtBookView> {
       for (final person in widget.book.people.take(3)) person.name,
     ];
     final names = [...pillNames];
+    _fill = null;
     final children = <Widget>[
       if (widget.notice != null) ...[
         widget.notice!,
@@ -241,10 +260,11 @@ class _DebtBookViewState extends State<DebtBookView> {
     ];
     final list = DebtPersonTones(
       names: names,
-      child: ListView(
+      child: AppFillList(
         controller: _scroll,
         physics: const AlwaysScrollableScrollPhysics(),
         padding: AppPageInsets.aboveBar(context, AppPageInsets.list),
+        fill: searching ? null : _fill,
         children: children,
       ),
     );
@@ -320,29 +340,54 @@ class _DebtBookViewState extends State<DebtBookView> {
           title: receivable ? 'Alacaklar' : 'Borçlar',
           trailing: _control(),
         ),
-        AppSectionEmpty(
-          _filterActive
-              ? 'Bu süzgece uyan kayıt yok.'
-              : receivable
-              ? 'Açık alacağınız yok.'
-              : 'Açık borcunuz yok.',
-        ),
+        if (!(_filterActive || widget.scope != null))
+          AppSectionEmpty(
+            receivable ? 'Açık alacağınız yok.' : 'Açık borcunuz yok.',
+          ),
       ]);
-    }
-    if (widget.book.closedCountOf(_side) > 0 && widget.onOpenClosed != null) {
-      children
-        ..add(const SizedBox(height: AppGaps.section))
-        ..add(
-          DebtGateRow(
-            label: _side == DebtSide.receivable
-                ? 'Kapanan alacaklar'
-                : 'Kapanan borçlar',
-            onTap: () => widget.onOpenClosed?.call(_side),
+      // Süzgeç doluysa uygulamanın ortak `sonuç yok` görünümü kalan alanda:
+      // blok başlıktan 78 dp aşağıda, kapananlar satırı ekranın dibinde
+      // (kullanıcı, 27 Kasım 2026; kısa ekranda sayfa kayar).
+      if (_filterActive || widget.scope != null) {
+        _fill = AppEmptyFill(
+          topGap: AppSpacing.step14 + AppSpacing.medium,
+          footer: _closedGate(),
+          child: AppNoResultsView(
+            reason: AppNoResultsReason.filter,
+            inSection: true,
+            title: receivable
+                ? 'Bu filtreye uyan alacak yok'
+                : 'Bu filtreye uyan borç yok',
+            message: AppNoResultsView.filterSentence(_filterNames),
+            actionLabel: 'Filtreyi temizle',
+            onAction: _clearFilter,
           ),
         );
+        return children;
+      }
+    }
+    final gate = _closedGate();
+    if (gate != null) {
+      children
+        ..add(const SizedBox(height: AppGaps.section))
+        ..add(gate);
     }
     return children;
   }
+
+  Widget? _closedGate() =>
+      widget.book.closedCountOf(_side) > 0 && widget.onOpenClosed != null
+      ? DebtGateRow(
+          label: _side == DebtSide.receivable
+              ? 'Kapanan alacaklar'
+              : 'Kapanan borçlar',
+          onTap: () => widget.onOpenClosed?.call(_side),
+        )
+      : null;
+
+  /// Boş süzgeç hâlinde listenin altında kalan alanı dolduran yerleşim
+  /// (`_sections` kurar, `_body` okur).
+  Widget? _fill;
 
   List<Widget> _searchResults(BuildContext context, List<String> names) {
     final query = _query.text.trim().toLowerCase();

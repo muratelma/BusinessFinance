@@ -14,6 +14,7 @@ import '../../../core/widgets/app_icon_capsule.dart';
 import '../../../core/widgets/app_money_text.dart';
 import '../../planning/subscriptions/service_catalog.dart';
 import '../data/debt_book_models.dart';
+import 'debt_person_parts.dart';
 
 /// Borç ve alacak ekranlarının ortak parçaları: satır, baş harf dairesi,
 /// bölüm kartı. Görsel dil Planlananlar ve Tekrarlayanlar satırıdır
@@ -178,12 +179,17 @@ class DebtSectionCard extends StatelessWidget {
     required this.children,
     super.key,
     this.indent = debtRowTextInset,
+    this.footer,
   });
 
   final List<Widget> children;
 
   /// Ayırıcının başladığı yer: satırın yazısının başı.
   final double indent;
+
+  /// Kartın son satırı (`2 taksit daha ›`): üstündeki çizgi boydan boyadır,
+  /// satırlardan ayrı bir bağlantı olduğu görünür.
+  final Widget? footer;
 
   @override
   Widget build(BuildContext context) => AppCard(
@@ -197,6 +203,7 @@ class DebtSectionCard extends StatelessWidget {
 
           child,
         ],
+        if (footer != null) ...[const Divider(height: 1), footer!],
       ],
     ),
   );
@@ -464,6 +471,7 @@ class DebtBookItemRow extends StatelessWidget {
     required this.item,
     super.key,
     this.showScope = false,
+    this.sideMark = false,
     this.onTap,
   });
 
@@ -471,6 +479,9 @@ class DebtBookItemRow extends StatelessWidget {
 
   /// `Hepsi` görünümünde ikinci satırın başında kapsam simgesi.
   final bool showScope;
+
+  /// Kişi sayfasında: simgenin köşesinde taraf rozeti (§6.29).
+  final bool sideMark;
   final VoidCallback? onTap;
 
   String? get _state {
@@ -502,6 +513,15 @@ class DebtBookItemRow extends StatelessWidget {
     final Widget leading;
     if (item.isLedger) {
       leading = PersonInitials(name: item.title);
+    } else if (sideMark) {
+      leading = DebtSideMark(
+        icon: item.isInstallment
+            ? Icons.event_repeat
+            : Icons.receipt_long_outlined,
+        side: item.side,
+        paid: item.isInstallment ? item.paidInstallmentCount : 0,
+        count: item.isInstallment ? (item.installmentCount ?? 0) : 0,
+      );
     } else if (item.isInstallment) {
       leading = DebtInstallmentMark(
         icon: item.side == DebtSide.payable && item.counterpartyName == null

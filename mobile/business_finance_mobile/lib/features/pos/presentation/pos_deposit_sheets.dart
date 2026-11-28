@@ -652,6 +652,7 @@ class _PosDepositDetailSheetState extends State<PosDepositDetailSheet> {
     final hasDeduction = summary.deductionAmount != null;
     final loading = deposit == null && controller.errorMessage == null;
     return SafeArea(
+      bottom: false,
       child: SingleChildScrollView(
         padding: AppSheetInsets.detail(context),
         child: Column(

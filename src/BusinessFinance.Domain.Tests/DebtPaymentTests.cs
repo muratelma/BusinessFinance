@@ -143,6 +143,29 @@ public sealed class DebtPaymentTests
     }
 
     [Fact]
+    public void Renaming_ChangesOnlyTheName_AndKeepsAPersonlessDebtNamed()
+    {
+        var (loan, account) = Loan(3, 1_000m);
+        loan.Pay(Guid.NewGuid(), 1_000m, Today, Now, account);
+        var remaining = loan.RemainingAmount;
+
+        loan.Rename("  Mobilya takımı  ");
+        Assert.Equal("Mobilya takımı", loan.Description);
+        Assert.Equal(remaining, loan.RemainingAmount);
+        loan.Rename(null);
+        Assert.Null(loan.Description);
+
+        var (invoice, _) = Invoice(1_000m);
+        Assert.Null(invoice.CounterpartyId);
+        invoice.Rename("Su faturası");
+        Assert.Throws<ArgumentException>(() => invoice.Rename(" "));
+        Assert.Equal("Su faturası", invoice.Description);
+
+        invoice.Cancel(Now);
+        Assert.Throws<InvalidOperationException>(() => invoice.Rename("Elektrik"));
+    }
+
+    [Fact]
     public void ChangingThePlan_SplitsTheRemaining_AndKeepsThePaymentsAndTheExpense()
     {
         var (debt, account) = Invoice(10_000m);

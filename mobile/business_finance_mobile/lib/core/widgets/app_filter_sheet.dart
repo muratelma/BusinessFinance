@@ -41,14 +41,19 @@ class AppFilterSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    // Alt boşluğu düğme taşır (`AppSheetInsets.actionsBottom`, 27 Kasım
+    // 2026): `SafeArea` + 16 dp düğmeyi hareket çizgisinden 40 dp yukarıda
+    // tutuyordu.
     return SafeArea(
+      bottom: false,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: const EdgeInsets.only(
-              // Başlık bölümlerle aynı kenarda başlar. `✕` kalktı (kullanıcı,
+            padding: AppSheetInsets.header(context).copyWith(
+              // Üstü ve altı form panellerinin başlığıyla aynı
+              // (`AppSheetInsets.header`). Başlık bölümlerle aynı kenarda başlar. `✕` kalktı (kullanıcı,
               // 27 Kasım 2026): öbür paneller gibi aşağı kaydırılarak ya da
               // dışına dokunarak kapanır.
               left: AppSheetInsets.edge,
@@ -86,7 +91,7 @@ class AppFilterSheet extends StatelessWidget {
             child: SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(
                 AppSheetInsets.edge,
-                AppSpacing.compact,
+                AppSpacing.small,
                 AppSheetInsets.edge,
                 0,
               ),
@@ -103,8 +108,8 @@ class AppFilterSheet extends StatelessWidget {
             ),
           ),
           Padding(
-            padding: const EdgeInsets.all(
-              AppSheetInsets.edge,
+            padding: AppSheetInsets.actionsOf(
+              context,
             ).copyWith(top: AppSpacing.large),
             child: FilledButton(
               onPressed: onSubmit,

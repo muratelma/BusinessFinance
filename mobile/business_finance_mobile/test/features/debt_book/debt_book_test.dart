@@ -11,6 +11,7 @@ import 'package:business_finance_mobile/features/debt_book/presentation/debt_ent
 import 'package:business_finance_mobile/features/debt_book/presentation/debt_entry_sheet.dart';
 import 'package:business_finance_mobile/features/debt_book/presentation/debt_entry_submitter.dart';
 import 'package:business_finance_mobile/features/debt_book/presentation/debt_record_controller.dart';
+import 'package:business_finance_mobile/features/debt_book/presentation/debt_record_edit.dart';
 import 'package:business_finance_mobile/features/debt_book/presentation/debt_settle_sheet.dart';
 import 'package:business_finance_mobile/features/debt_book/presentation/debt_book_controller.dart';
 import 'package:business_finance_mobile/features/debt_book/presentation/debt_book_view.dart';
@@ -23,6 +24,7 @@ import 'package:flutter_test/flutter_test.dart';
 /// `Borç ve alacak` (Faz 5): sunucu cevabının okunması, kapsam ve yenileme,
 /// listenin sekme/süzgeç/arama davranışı ve taşma.
 void main() {
+  _recordEditTests();
   group('DebtBook.fromJson', () {
     test('satırları, kişileri ve toplamları sunucudan okur', () {
       final book = DebtBook.fromJson(_json);
@@ -432,6 +434,7 @@ void main() {
         debtId: 'd-1',
         now: () => DateTime(2026, 11, 23),
       );
+      await record.loadSources();
       await record.load();
       expect(record.record?.title, 'Konut kredisi');
       await record.pay(
@@ -443,6 +446,9 @@ void main() {
           clientRequestId: 'req',
         ),
       );
+      // Hesap adları eklenen kopya kaydın adını korur (`Kaydı düzenle`
+      // alanı boş açılıyordu, 27 Kasım 2026).
+      expect(record.record?.description, 'Konut kredisi');
       final pay = repository.created.first;
       expect(pay.$1, 'pay:d-1');
       expect(pay.$2, containsPair('creditCardId', 'c1'));
@@ -583,6 +589,99 @@ void main() {
   }
 }
 
+void _recordEditTests() {
+  group('Kaydı düzenle', () {
+    const invoice = DebtRecordData(
+      id: 'd1',
+      title: 'Su faturası',
+      description: 'Su faturası',
+      side: DebtSide.payable,
+      remaining: '0.0000',
+      planKind: 'single',
+      installments: [],
+      closings: [],
+    );
+
+    Future<(List<String?>, List<int>)> pump(
+      WidgetTester tester,
+      DebtRecordData record,
+    ) async {
+      final names = <String?>[];
+      final plans = <int>[];
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          home: DebtRecordEditPage(
+            record: record,
+            today: DateTime(2026, 11, 27),
+            preview: (count, first) async => throw const FormatException('yok'),
+            onSave:
+                ({
+                  required planKind,
+                  required firstDueDate,
+                  required installmentCount,
+                }) async {
+                  plans.add(installmentCount);
+                  return null;
+                },
+            onRename: (description) async {
+              names.add(description);
+              return null;
+            },
+            onCancelRecord: () async {},
+          ),
+        ),
+      );
+      return (names, plans);
+    }
+
+    testWidgets('yalnız değişen adı yazar, planı yeniden kurmaz', (
+      tester,
+    ) async {
+      final (names, plans) = await pump(tester, invoice);
+      await tester.enterText(find.byType(TextField), '  Su faturası Kasım ');
+      await tester.tap(find.text('Değişiklikleri kaydet'));
+      await tester.pumpAndSettle();
+
+      expect(names, ['Su faturası Kasım']);
+      expect(plans, isEmpty);
+    });
+
+    testWidgets('kişisiz kaydın adı boş kalamaz', (tester) async {
+      final (names, _) = await pump(tester, invoice);
+      await tester.enterText(find.byType(TextField), ' ');
+      await tester.tap(find.text('Değişiklikleri kaydet'));
+      await tester.pump();
+
+      expect(names, isEmpty);
+      expect(find.text('Kaydın adını yazın.'), findsOneWidget);
+    });
+
+    testWidgets('kişili kayıtta boş ad kişinin adına döner', (tester) async {
+      final (names, _) = await pump(
+        tester,
+        const DebtRecordData(
+          id: 'd2',
+          title: 'Mobilya takımı',
+          description: 'Mobilya takımı',
+          side: DebtSide.receivable,
+          remaining: '0.0000',
+          planKind: 'installments',
+          counterpartyId: 'p1',
+          counterpartyName: 'Okan Kaya',
+          installments: [],
+          closings: [],
+        ),
+      );
+      await tester.enterText(find.byType(TextField), '');
+      await tester.tap(find.text('Değişiklikleri kaydet'));
+      await tester.pumpAndSettle();
+
+      expect(names, [null]);
+    });
+  });
+}
+
 Widget _host(Widget child, {double scale = 1.0}) => MaterialApp(
   theme: AppTheme.light(),
   home: Builder(
@@ -596,6 +695,27 @@ Widget _host(Widget child, {double scale = 1.0}) => MaterialApp(
 );
 
 class _Repository implements DebtBookRepositoryContract {
+  @override
+  Future<void> createWriteOff(
+    String counterpartyId,
+    Map<String, Object?> body,
+  ) async {}
+
+  @override
+  Future<Map<String, String>> loadRunningBalances(
+    String counterpartyId,
+  ) async => const {};
+
+  @override
+  Future<CounterpartyChargeStatus> loadChargeStatus(
+    String chargeId, {
+    required String asOfDate,
+  }) async => const CounterpartyChargeStatus(
+    amount: '0.0000',
+    settled: '0.0000',
+    open: '0.0000',
+  );
+
   final calls = <({String asOf, TransactionScope? scope})>[];
   final movementCalls = <({PersonMovementFilter filter, int page})>[];
   final settled = <Map<String, Object?>>[];
@@ -724,8 +844,12 @@ class _Repository implements DebtBookRepositoryContract {
   Future<String> createCounterparty(
     String name, {
     TransactionScope? scope,
+    String? note,
   }) async {
-    created.add(('counterparty', {'name': name, 'scope': scope?.apiValue}));
+    created.add((
+      'counterparty',
+      {'name': name, 'scope': scope?.apiValue, 'note': note},
+    ));
     return 'cp-new';
   }
 
@@ -792,6 +916,10 @@ class _Repository implements DebtBookRepositoryContract {
     String debtId,
     Map<String, Object?> body,
   ) async => created.add(('plan:$debtId', body));
+
+  @override
+  Future<void> renameRecord(String debtId, Map<String, Object?> body) async =>
+      created.add(('name:$debtId', body));
 
   @override
   Future<void> cancelRecord(String debtId, {required String asOfDate}) async =>
@@ -966,6 +1094,7 @@ const _person = CounterpartyPageData(
 final _record = DebtRecordData(
   id: 'd-1',
   title: 'Konut kredisi',
+  description: 'Konut kredisi',
   side: DebtSide.payable,
   remaining: '1245000.0000',
   planKind: 'installments',

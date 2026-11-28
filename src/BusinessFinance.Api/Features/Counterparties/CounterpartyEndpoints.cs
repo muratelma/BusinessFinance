@@ -31,6 +31,11 @@ public static class CounterpartyEndpoints
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status404NotFound);
+        group.MapGet("/{counterpartyId:guid}/running-balances", GetRunningBalancesAsync)
+            .WithName("GetCounterpartyRunningBalances")
+            .Produces<IReadOnlyList<CounterpartyRunningBalanceResponse>>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status404NotFound);
         group.MapGet("/{counterpartyId:guid}", GetAsync)
             .WithName("GetCounterparty")
             .Produces<CounterpartyResponse>(StatusCodes.Status200OK)
@@ -67,6 +72,13 @@ public static class CounterpartyEndpoints
 
         // İptal, kart tarafındaki desenin aynısı: kayıt kendi köküyle
         // adreslenir, karşı tarafın altında değil.
+        endpoints.MapGet("/api/v1/counterparty-charges/{chargeId:guid}/status", GetChargeStatusAsync)
+            .WithName("GetCounterpartyChargeStatus")
+            .RequireAuthorization()
+            .Produces<CounterpartyChargeStatusResponse>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status404NotFound);
         endpoints.MapDelete("/api/v1/counterparty-charges/{chargeId:guid}", CancelChargeAsync)
             .WithName("CancelCounterpartyCharge")
             .RequireAuthorization()
@@ -479,6 +491,45 @@ public static class CounterpartyEndpoints
         return false;
     }
 
+    private static async Task<IResult> GetRunningBalancesAsync(
+        Guid counterpartyId,
+        GetCounterpartyRunningBalancesUseCase useCase,
+        HttpContext httpContext,
+        CancellationToken cancellationToken)
+    {
+        var result = await useCase.ExecuteAsync(counterpartyId, cancellationToken);
+        return result.IsSuccess
+            ? Results.Ok(result.Value.Select(row =>
+                new CounterpartyRunningBalanceResponse(row.Id, FinanceContract.Money(row.BalanceAfter))).ToArray())
+            : result.Error.ToProblemResult(httpContext);
+    }
+
+    private static async Task<IResult> GetChargeStatusAsync(
+        Guid chargeId,
+        GetCounterpartyChargeStatusUseCase useCase,
+        HttpContext httpContext,
+        CancellationToken cancellationToken,
+        string? asOfDate = null)
+    {
+        if (!TryParseOptionalAsOfDate(asOfDate, httpContext, out var parsedAsOfDate, out var dateError))
+        {
+            return dateError!;
+        }
+
+        var result = await useCase.ExecuteAsync(chargeId, parsedAsOfDate, cancellationToken);
+        if (!result.IsSuccess)
+        {
+            return result.Error.ToProblemResult(httpContext);
+        }
+
+        var status = result.Value;
+        return Results.Ok(new CounterpartyChargeStatusResponse(
+            status.DueDate is DateOnly due ? FinanceContract.Date(due) : null,
+            FinanceContract.Money(status.Amount),
+            FinanceContract.Money(status.Settled),
+            FinanceContract.Money(status.Open)));
+    }
+
     private static async Task<IResult> GetPageAsync(
         Guid counterpartyId,
         GetCounterpartyPageUseCase useCase,
@@ -518,7 +569,23 @@ public static class CounterpartyEndpoints
                 FinanceContract.Money(page.Collect.Full), FinanceContract.Money(page.Collect.Overdue)),
             new CounterpartyShortcutsResponse(
                 FinanceContract.Money(page.Pay.Full), FinanceContract.Money(page.Pay.Overdue)),
-            [.. page.Records.Select(BusinessFinance.Api.Features.Debts.DebtEndpoints.ToBookItem)]));
+            [.. page.Records.Select(BusinessFinance.Api.Features.Debts.DebtEndpoints.ToBookItem)],
+            [.. (page.OpenLines ?? []).Select(line => new CounterpartyOpenLineResponse(
+                line.Id,
+                line.Direction == DebtDirection.Receivable ? "receivable" : "payable",
+                line.IsLoan ? "loan" : "charge",
+                FinanceContract.Date(line.Date),
+                line.DueDate is DateOnly due ? FinanceContract.Date(due) : null,
+                FinanceContract.Money(line.Amount),
+                FinanceContract.Money(line.Open),
+                line.Description))],
+            FinanceContract.Money(page.NetAmount),
+            page.NetSide switch
+            {
+                DebtDirection.Receivable => "receivable",
+                DebtDirection.Payable => "payable",
+                _ => null
+            }));
     }
 
     internal static bool TryParseDirection(string? value, out DebtDirection direction)

@@ -120,7 +120,7 @@ public sealed class Debt
     public DateOnly? FirstDueDate { get; private set; }
 
     public int InstallmentCount { get; private set; }
-    public string? Description { get; }
+    public string? Description { get; private set; }
 
     /// <summary>
     /// Kaydın giriş anı. Tek ödemeli borçta oluşturulduğu an yazılır; taksitli
@@ -891,6 +891,22 @@ public sealed class Debt
                 keepSplits ? amount : null, keepSplits ? 0m : null, PlanRevision));
         }
 
+        Revision++;
+    }
+
+    /// <summary>
+    /// Kaydın adını değiştirir. Para, plan ve ödemeler değişmez; kişisiz
+    /// kaydı listede ayırt eden tek şey adı olduğu için orada boş kalamaz
+    /// (CB24). Kapanmış kaydın adı da düzeltilebilir.
+    /// </summary>
+    public void Rename(string? description)
+    {
+        if (IsCancelled) throw new InvalidOperationException("A cancelled debt cannot change.");
+        var normalized = NormalizeDescription(description);
+        if (CounterpartyId is null && normalized is null)
+            throw new ArgumentException("A debt without a person needs a description.", nameof(description));
+        if (normalized == Description) return;
+        Description = normalized;
         Revision++;
     }
 

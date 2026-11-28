@@ -424,6 +424,131 @@ internal sealed class EfCounterpartyRepository(BusinessFinanceDbContext dbContex
             .Select(row => new CounterpartyOpenItem(row.Id, row.IsCharge, row.Date, row.Amount))];
     }
 
+    public async Task<IReadOnlyList<CounterpartyRunningBalance>> ListRunningBalancesAsync(
+        Guid counterpartyId,
+        Guid userId,
+        CancellationToken cancellationToken)
+    {
+        var person = await dbContext.Counterparties.AsNoTracking()
+            .Where(row => row.UserId == userId && row.Id == counterpartyId)
+            .Select(row => new { row.OpeningReceivable, row.OpeningPayable })
+            .SingleOrDefaultAsync(cancellationToken);
+        if (person is null)
+        {
+            return [];
+        }
+
+        // Tutar kişinin size borcu yönünden işaretli: alacağı artıran artı.
+        var rows = await dbContext.CounterpartyCharges.AsNoTracking()
+            .Where(row => row.UserId == userId && row.CounterpartyId == counterpartyId && !row.IsCancelled)
+            .Select(row => new
+            {
+                row.Id,
+                Date = row.ChargeDate,
+                EntryAt = EF.Property<DateTimeOffset?>(row, EntryTimestamp.PropertyName),
+                Delta = (row.Direction == DebtDirection.Receivable ? 1m : -1m) *
+                    (row.Amount.Amount -
+                     (dbContext.CounterpartyChargeDiscounts
+                         .Where(discount => discount.UserId == userId &&
+                                            discount.ChargeId == row.Id &&
+                                            !discount.IsCancelled)
+                         .Sum(discount => (decimal?)discount.Amount) ?? 0m))
+            })
+            .Concat(dbContext.CounterpartyPayments.AsNoTracking()
+                .Where(row => row.UserId == userId && row.CounterpartyId == counterpartyId && !row.IsCancelled)
+                .Select(row => new
+                {
+                    row.Id,
+                    Date = row.PaymentDate,
+                    EntryAt = EF.Property<DateTimeOffset?>(row, EntryTimestamp.PropertyName),
+                    Delta = (row.Direction == DebtDirection.Receivable ? -1m : 1m) * row.Amount.Amount
+                }))
+            .Concat(dbContext.CounterpartyLoans.AsNoTracking()
+                .Where(row => row.UserId == userId && row.CounterpartyId == counterpartyId && !row.IsCancelled)
+                .Select(row => new
+                {
+                    row.Id,
+                    Date = row.LoanDate,
+                    EntryAt = EF.Property<DateTimeOffset?>(row, EntryTimestamp.PropertyName),
+                    Delta = (row.Direction == DebtDirection.Receivable ? 1m : -1m) * row.Amount.Amount
+                }))
+            .Concat(dbContext.CounterpartyWriteOffs.AsNoTracking()
+                .Where(row => row.UserId == userId && row.CounterpartyId == counterpartyId && !row.IsCancelled)
+                .Select(row => new
+                {
+                    row.Id,
+                    Date = row.WriteOffDate,
+                    EntryAt = EF.Property<DateTimeOffset?>(row, EntryTimestamp.PropertyName),
+                    Delta = (row.Direction == DebtDirection.Receivable ? -1m : 1m) * row.Amount.Amount
+                }))
+            .Concat(dbContext.Debts.AsNoTracking()
+                .Where(row => row.UserId == userId && row.CounterpartyId == counterpartyId && !row.IsCancelled)
+                .Select(row => new
+                {
+                    row.Id,
+                    Date = row.StartDate,
+                    EntryAt = EF.Property<DateTimeOffset?>(row, EntryTimestamp.PropertyName),
+                    Delta = (row.Direction == DebtDirection.Receivable ? 1m : -1m) * row.TotalRepayment.Amount
+                }))
+            .Concat(dbContext.DebtPayments.AsNoTracking()
+                .Where(payment => payment.UserId == userId && !payment.IsCancelled)
+                .Join(
+                    dbContext.Debts.AsNoTracking().Where(debt =>
+                        debt.UserId == userId && debt.CounterpartyId == counterpartyId && !debt.IsCancelled),
+                    payment => payment.DebtId,
+                    debt => debt.Id,
+                    (payment, debt) => new
+                    {
+                        payment.Id,
+                        Date = payment.PaymentDate,
+                        EntryAt = (DateTimeOffset?)payment.PaidAtUtc,
+                        Delta = (debt.Direction == DebtDirection.Receivable ? -1m : 1m) * payment.Amount.Amount
+                    }))
+            .ToArrayAsync(cancellationToken);
+
+        var balance = person.OpeningReceivable - person.OpeningPayable;
+        var result = new List<CounterpartyRunningBalance>(rows.Length);
+        foreach (var row in rows
+                     .OrderBy(row => row.Date)
+                     .ThenBy(row => row.EntryAt ?? DateTimeOffset.MinValue)
+                     .ThenBy(row => row.Id))
+        {
+            balance += row.Delta;
+            result.Add(new CounterpartyRunningBalance(row.Id, balance));
+        }
+
+        return result;
+    }
+
+    public async Task<IReadOnlyList<CounterpartyOpenLine>> ListOpenLinesAsync(
+        Guid counterpartyId,
+        Guid userId,
+        DateOnly asOfDate,
+        CancellationToken cancellationToken)
+    {
+        var row = await ProjectBalances(userId, asOfDate)
+            .SingleOrDefaultAsync(candidate => candidate.Id == counterpartyId, cancellationToken);
+        if (row is null)
+        {
+            return [];
+        }
+
+        var payments = new Dictionary<(Guid, DebtDirection), decimal>
+        {
+            [(row.Id, DebtDirection.Receivable)] = row.ReceivablePayments,
+            [(row.Id, DebtDirection.Payable)] = row.PayablePayments
+        };
+        var openings = new Dictionary<(Guid, DebtDirection), decimal>
+        {
+            [(row.Id, DebtDirection.Receivable)] = row.OpeningReceivable,
+            [(row.Id, DebtDirection.Payable)] = row.OpeningPayable
+        };
+        var items = new List<CounterpartyOpenLine>();
+        await CounterpartyAging.ComputeAsync(
+            dbContext, userId, [row.Id], payments, openings, asOfDate, cancellationToken, items);
+        return items;
+    }
+
     public async Task<IReadOnlyDictionary<Guid, IReadOnlySet<TransactionScope>>> ListRecordScopesAsync(
         Guid userId,
         CancellationToken cancellationToken)

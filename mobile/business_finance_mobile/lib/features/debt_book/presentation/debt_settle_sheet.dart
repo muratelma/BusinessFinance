@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/theme/app_finance_colors.dart';
+
 import '../../../core/formatters/money_text.dart';
 import '../../../core/network/client_request_id.dart';
 import '../../../core/theme/app_spacing.dart';
@@ -12,6 +14,7 @@ import '../../../core/widgets/app_pay_parts.dart';
 import '../../../core/widgets/app_form_sheet.dart';
 import '../data/debt_book_models.dart';
 import 'debt_book_parts.dart';
+import 'debt_person_parts.dart';
 
 /// Kişinin hesabına tahsilat ya da ödeme (`05-EKRAN-TASARIMI.md` §3.3). Tek
 /// panel, tek adım; hedef sormaz (K6). Kısayol tutarları sunucudandır ve
@@ -33,7 +36,24 @@ class DebtSettleSheet extends StatefulWidget {
     this.fixedAmount,
     this.overLimitNote,
     this.allowDiscount = true,
+    this.title,
+    this.dueAmount,
+    this.onPerson,
+    this.subtitleAlert,
   });
+
+  /// Durum satırının sonuna kırmızı eklenen parça (`12 gün gecikti`).
+  final String? subtitleAlert;
+
+  /// Başlık; verilmezse kişinin adı (kayıttan açılınca kaydın adı).
+  final String? title;
+
+  /// Planlananlar'dan açılınca vadenin tutarı: alan dolu açılır, altında
+  /// soluk `Vadenin tutarı`, değişince `Geri al` (§6.37).
+  final String? dueAmount;
+
+  /// Sağdaki `Kişi ›` hapı (Planlananlar'dan ya da kayıttan açılınca).
+  final VoidCallback? onPerson;
 
   /// Başlığın altındaki satır; verilmezse kişinin adı ve kalan.
   final String? subtitle;
@@ -104,9 +124,12 @@ class DebtSettlement {
 
 class _DebtSettleSheetState extends State<DebtSettleSheet> {
   late final TextEditingController _amount = TextEditingController(
-    text: (widget.fixedAmount ?? widget.initialAmount) == null
+    text:
+        (widget.fixedAmount ?? widget.dueAmount ?? widget.initialAmount) == null
         ? null
-        : MoneyText.field((widget.fixedAmount ?? widget.initialAmount)!),
+        : MoneyText.field(
+            (widget.fixedAmount ?? widget.dueAmount ?? widget.initialAmount)!,
+          ),
   );
   final TextEditingController _description = TextEditingController();
   final String _requestId = newClientRequestId();
@@ -177,7 +200,6 @@ class _DebtSettleSheetState extends State<DebtSettleSheet> {
     final surfaces = AppSurfaces.of(context);
     final shortcuts = widget.shortcuts;
     final compared = _comparedToFull;
-    final full = MoneyText.format(shortcuts.full, 'TRY');
     final chips =
         widget.chips ??
         [
@@ -185,13 +207,17 @@ class _DebtSettleSheetState extends State<DebtSettleSheet> {
           if (shortcuts.hasOverdue && shortcuts.overdue != shortcuts.full)
             ('Gecikmiş', shortcuts.overdue),
         ];
+    final due = widget.dueAmount;
     final fixed = widget.fixedAmount != null;
+    // Durum tek satır; gecikmiş yalnız kısayolda yazılır (aynı bilgi iki
+    // yerde yazılmaz; §6.37).
+    final action = _isCollect ? 'Tahsilat' : 'Ödeme';
     final status =
         widget.subtitle ??
         (shortcuts.hasFull
-            ? '${widget.personName} · '
-                  '${_isCollect ? 'alacağınız' : 'borcunuz'} $full'
-            : widget.personName);
+            ? '$action · ${_isCollect ? 'alacağınız' : 'borcunuz'} '
+                  '${debtWholeAmount(shortcuts.full)}'
+            : action);
     final showDiscount =
         widget.allowDiscount && !_isCollect && compared != null && compared < 0;
     final note = fixed
@@ -207,12 +233,27 @@ class _DebtSettleSheetState extends State<DebtSettleSheet> {
     return AppFormSheet<bool>(
       title: _isCollect ? 'Tahsilat' : 'Ödeme',
       header: AppPayHeader(
-        title: _isCollect ? 'Tahsilat' : 'Ödeme',
-        mark: AppIconCapsule(
+        title: widget.title ?? widget.personName,
+        mark: DebtSideMark(
           icon: _isCollect ? Icons.south_west : Icons.north_east,
-          size: AppSizes.menuButton,
+          side: widget.side,
+          person: widget.personName,
         ),
-        status: TextSpan(text: status),
+        status: TextSpan(
+          text: status,
+          children: [
+            if (widget.subtitleAlert != null)
+              TextSpan(
+                text: ' · ${widget.subtitleAlert}',
+                style: TextStyle(
+                  color: AppFinanceColors.of(context).expense,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+          ],
+        ),
+        linkLabel: widget.onPerson == null ? null : 'Kişi',
+        onLink: widget.onPerson,
       ),
       fullWidthSubmit: true,
       submitLabel: _isCollect ? 'Tahsilatı kaydet' : 'Ödemeyi kaydet',
@@ -223,11 +264,19 @@ class _DebtSettleSheetState extends State<DebtSettleSheet> {
           padding: const EdgeInsets.only(bottom: AppSpacing.compact),
           child: AppPayAmountBlock(
             controller: _amount,
-            label: 'Tutar',
+            label: _isCollect ? 'Alınan tutar' : 'Ödenen tutar',
             readOnly: fixed,
             onChanged: () => setState(() {}),
             shortcuts: fixed
                 ? const []
+                : due != null
+                ? [
+                    AppPayShortcut(
+                      label: 'Vadenin tutarı',
+                      amount: due,
+                      returnLabel: 'Geri al',
+                    ),
+                  ]
                 : [
                     for (final (label, amount) in chips)
                       AppPayShortcut(label: label, amount: amount),

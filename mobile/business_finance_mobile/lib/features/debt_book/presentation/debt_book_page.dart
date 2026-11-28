@@ -11,6 +11,10 @@ import '../data/debt_book_repository.dart';
 import 'debt_book_controller.dart';
 import 'debt_book_view.dart';
 import 'debt_people_page.dart';
+import '../../accounts/presentation/account_directory.dart';
+import 'counterparty_page.dart';
+import 'counterparty_subpages.dart';
+import 'debt_actions.dart';
 import 'debt_entry_sheet.dart';
 
 /// `Borç ve alacak` sayfası: listeyi sunucudan okur ve [DebtBookView] ile
@@ -45,8 +49,7 @@ class DebtBookPage extends StatefulWidget {
 
   /// `Ne oldu?` panelinde seçilen kayıt türü.
   /// Yeni kayıt formu (tür, varsa kişi); kaydedilince liste yenilenir.
-  final Widget Function(DebtEntryKind kind, DebtPersonChoice? person)?
-  entryPage;
+  final DebtEntryBuilder? entryPage;
 
   @override
   State<DebtBookPage> createState() => _DebtBookPageState();
@@ -71,17 +74,58 @@ class _DebtBookPageState extends State<DebtBookPage> {
     super.dispose();
   }
 
+  /// `+` · `Ne oldu?` (§6.40): iki sütun, bütün seçenekler; tahsilat,
+  /// ödeme ve silme önce kişiyi sorar.
   Future<void> _add() async {
-    final kind = await AppAdaptiveSheet.show<DebtEntryKind>(
+    final action = await AppAdaptiveSheet.show<DebtAction>(
       context: context,
-      builder: (_) => const DebtEntrySheet(),
+      builder: (_) => const DebtActionSheet(
+        title: 'Ne oldu?',
+        rows: DebtActionSheet.generalRows,
+        wide: DebtAction.credit,
+      ),
     );
-    final builder = widget.entryPage;
-    if (kind == null || builder == null || !mounted) return;
-    await Navigator.of(
-      context,
-    ).push(MaterialPageRoute<bool>(builder: (_) => builder(kind, null)));
-    if (mounted) await _controller.load();
+    if (action == null || !mounted) return;
+    final start = debtStartOf(action);
+    if (start != null) {
+      final builder = widget.entryPage;
+      if (builder == null) return;
+      await Navigator.of(
+        context,
+      ).push(MaterialPageRoute<bool>(builder: (_) => builder(start, null)));
+      if (mounted) await _controller.load();
+      return;
+    }
+    final people = _controller.book?.people ?? const <DebtBookPerson>[];
+    final collect =
+        action == DebtAction.collect || action == DebtAction.writeOff;
+    final side = collect ? DebtSide.receivable : DebtSide.payable;
+    final person = await AppAdaptiveSheet.show<DebtBookPerson>(
+      context: context,
+      builder: (_) => DebtPersonPickSheet(
+        people: people,
+        side: side,
+        title: collect ? 'Kimden?' : 'Kime?',
+      ),
+    );
+    if (person == null || !mounted) return;
+    final done = action == DebtAction.collect || action == DebtAction.pay
+        ? await openCounterpartySettle(
+            context,
+            repository: widget.repository,
+            counterpartyId: person.counterpartyId,
+            side: side,
+            choices: AccountChoices.of(context),
+            changes: widget.changes,
+          )
+        : await openCounterpartyWriteOff(
+            context,
+            repository: widget.repository,
+            counterpartyId: person.counterpartyId,
+            side: side,
+            changes: widget.changes,
+          );
+    if ((done ?? false) && mounted) await _controller.load();
   }
 
   Future<void> _openPerson(String id, String name) async {

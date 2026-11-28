@@ -473,7 +473,9 @@ class _PlanDetailState extends State<_PlanDetail> {
       height: 1.2,
       color: surfaces.inkMuted,
     );
+    // Düğme varsa alt boşluğu o taşır (`AppSheetInsets.actionsOf`).
     return SafeArea(
+      bottom: !due,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -607,7 +609,7 @@ class _PlanDetailState extends State<_PlanDetail> {
           if (due) ...[
             Divider(height: 1, color: surfaces.border),
             Padding(
-              padding: AppSheetInsets.actions,
+              padding: AppSheetInsets.actionsOf(context),
               child: Semantics(
                 button: true,
                 label:

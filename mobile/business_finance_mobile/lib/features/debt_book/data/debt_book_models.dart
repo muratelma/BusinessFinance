@@ -417,45 +417,56 @@ class CounterpartyPageData {
     this.records = const [],
     this.openingReceivable = '0.0000',
     this.openingPayable = '0.0000',
+    this.openLines = const [],
+    this.netAmount = '0.0000',
+    this.netSide,
   });
 
-  factory CounterpartyPageData.fromJson(Map<String, dynamic> json) =>
-      CounterpartyPageData(
-        id: JsonReaders.string(json, 'id'),
-        name: JsonReaders.string(json, 'name'),
-        note: JsonReaders.nullableString(json, 'note'),
-        isActive: (json['isActive'] as bool?) ?? true,
-        scope: _scopeOf(json),
-        openingReceivable:
-            JsonReaders.nullableString(json, 'openingReceivable') ?? '0.0000',
-        openingPayable:
-            JsonReaders.nullableString(json, 'openingPayable') ?? '0.0000',
-        owedToYou: JsonReaders.string(json, 'owedToYou'),
-        owedByYou: JsonReaders.string(json, 'owedByYou'),
-        overdueReceivable: JsonReaders.string(json, 'overdueReceivable'),
-        overduePayable: JsonReaders.string(json, 'overduePayable'),
-        nextReceivableDueDate: JsonReaders.nullableString(
-          json,
-          'nextReceivableDueDate',
-        ),
-        nextReceivableDueAmount: JsonReaders.string(
-          json,
-          'nextReceivableDueAmount',
-        ),
-        nextPayableDueDate: JsonReaders.nullableString(
-          json,
-          'nextPayableDueDate',
-        ),
-        nextPayableDueAmount: JsonReaders.string(json, 'nextPayableDueAmount'),
-        collect: DebtShortcuts.fromJson(
-          JsonReaders.object(json['collect'], 'collect'),
-        ),
-        pay: DebtShortcuts.fromJson(JsonReaders.object(json['pay'], 'pay')),
-        records: [
-          for (final item in JsonReaders.list(json, 'records'))
-            DebtBookItem.fromJson(JsonReaders.object(item, 'record')),
-        ],
-      );
+  factory CounterpartyPageData.fromJson(
+    Map<String, dynamic> json,
+  ) => CounterpartyPageData(
+    id: JsonReaders.string(json, 'id'),
+    name: JsonReaders.string(json, 'name'),
+    note: JsonReaders.nullableString(json, 'note'),
+    isActive: (json['isActive'] as bool?) ?? true,
+    scope: _scopeOf(json),
+    openingReceivable:
+        JsonReaders.nullableString(json, 'openingReceivable') ?? '0.0000',
+    openingPayable:
+        JsonReaders.nullableString(json, 'openingPayable') ?? '0.0000',
+    owedToYou: JsonReaders.string(json, 'owedToYou'),
+    owedByYou: JsonReaders.string(json, 'owedByYou'),
+    overdueReceivable: JsonReaders.string(json, 'overdueReceivable'),
+    overduePayable: JsonReaders.string(json, 'overduePayable'),
+    nextReceivableDueDate: JsonReaders.nullableString(
+      json,
+      'nextReceivableDueDate',
+    ),
+    nextReceivableDueAmount: JsonReaders.string(
+      json,
+      'nextReceivableDueAmount',
+    ),
+    nextPayableDueDate: JsonReaders.nullableString(json, 'nextPayableDueDate'),
+    nextPayableDueAmount: JsonReaders.string(json, 'nextPayableDueAmount'),
+    collect: DebtShortcuts.fromJson(
+      JsonReaders.object(json['collect'], 'collect'),
+    ),
+    pay: DebtShortcuts.fromJson(JsonReaders.object(json['pay'], 'pay')),
+    records: [
+      for (final item in JsonReaders.list(json, 'records'))
+        DebtBookItem.fromJson(JsonReaders.object(item, 'record')),
+    ],
+    openLines: [
+      if (json['openLines'] is List)
+        for (final item in json['openLines'] as List)
+          CounterpartyOpenLine.fromJson(JsonReaders.object(item, 'openLine')),
+    ],
+    netAmount: JsonReaders.nullableString(json, 'netAmount') ?? '0.0000',
+    netSide: switch (JsonReaders.nullableString(json, 'netSide')) {
+      final String value => DebtSide.fromApi(value),
+      null => null,
+    },
+  );
 
   final String id;
   final String name;
@@ -478,8 +489,85 @@ class CounterpartyPageData {
   final String openingReceivable;
   final String openingPayable;
 
+  /// Kişinin hesabında kapanmamış kısmı kalan kalemler, sunucunun sırasıyla
+  /// (gecikenler, vadeliler, vadesizler).
+  final List<CounterpartyOpenLine> openLines;
+
+  /// İki yönün neti ve tarafı (sunucudan; istemci çıkarma yapmaz).
+  final String netAmount;
+  final DebtSide? netSide;
+
   bool get owesYou => _positive(owedToYou);
   bool get youOwe => _positive(owedByYou);
+}
+
+/// Kişinin hesabındaki açık kalem (satış/alım ya da borç para). `open`
+/// kalan, `amount` indirimler düşülmüş bedel; kalan sunucudandır.
+class CounterpartyOpenLine {
+  const CounterpartyOpenLine({
+    required this.id,
+    required this.side,
+    required this.isLoan,
+    required this.date,
+    required this.amount,
+    required this.open,
+    this.dueDate,
+    this.description,
+  });
+
+  factory CounterpartyOpenLine.fromJson(Map<String, dynamic> json) =>
+      CounterpartyOpenLine(
+        id: JsonReaders.string(json, 'id'),
+        side: DebtSide.fromApi(JsonReaders.string(json, 'direction')),
+        isLoan: JsonReaders.string(json, 'kind') == 'loan',
+        date: JsonReaders.string(json, 'date'),
+        dueDate: JsonReaders.nullableString(json, 'dueDate'),
+        amount: JsonReaders.string(json, 'amount'),
+        open: JsonReaders.string(json, 'open'),
+        description: JsonReaders.nullableString(json, 'description'),
+      );
+
+  final String id;
+  final DebtSide side;
+  final bool isLoan;
+  final String date;
+  final String? dueDate;
+  final String amount;
+  final String open;
+  final String? description;
+
+  /// Satırın türü (§6.12): satış/alım ya da verilen/alınan borç.
+  String get kindLabel => isLoan
+      ? (side == DebtSide.receivable ? 'Verilen borç' : 'Alınan borç')
+      : (side == DebtSide.receivable ? 'Veresiye satış' : 'Vadeli alım');
+
+  /// Başlık: açıklama, yoksa türü.
+  String get title => description == null || description!.trim().isEmpty
+      ? kindLabel
+      : description!;
+}
+
+/// Satış ya da alımın ödeme durumu (ayrıntı panelinin `Vade · Alınan · Kalan`).
+class CounterpartyChargeStatus {
+  const CounterpartyChargeStatus({
+    required this.amount,
+    required this.settled,
+    required this.open,
+    this.dueDate,
+  });
+
+  factory CounterpartyChargeStatus.fromJson(Map<String, dynamic> json) =>
+      CounterpartyChargeStatus(
+        dueDate: JsonReaders.nullableString(json, 'dueDate'),
+        amount: JsonReaders.string(json, 'amount'),
+        settled: JsonReaders.string(json, 'settled'),
+        open: JsonReaders.string(json, 'open'),
+      );
+
+  final String? dueDate;
+  final String amount;
+  final String settled;
+  final String open;
 }
 
 /// Sunucunun dört ondalıklı tutarı sıfırdan büyük mü (karşılaştırma; hesap
@@ -500,6 +588,9 @@ class DebtRecordInstallment {
     required this.openAmount,
     required this.paidAmount,
     this.dueDate,
+    this.interest,
+    this.paymentDate,
+    this.paymentAccountId,
   });
 
   factory DebtRecordInstallment.fromJson(Map<String, dynamic> json) =>
@@ -510,16 +601,27 @@ class DebtRecordInstallment {
         status: JsonReaders.string(json, 'status'),
         openAmount: JsonReaders.string(json, 'openAmount'),
         paidAmount: JsonReaders.string(json, 'paidAmount'),
+        interest: JsonReaders.nullableString(json, 'interestPortion'),
+        paymentDate: JsonReaders.nullableString(json, 'paymentDate'),
+        paymentAccountId: JsonReaders.nullableString(json, 'paymentAccountId'),
       );
 
   final int sequence;
   final String amount;
   final String? dueDate;
 
-  /// `paid` · `open` · `overdue`.
+  /// `paid` · `overdue` · `due-today` · `upcoming` · `open` (vadesiz).
   final String status;
   final String openAmount;
   final String paidAmount;
+
+  /// Faizli taksitte faiz payı (sunucudan); faizsizde sıfır ya da boş.
+  final String? interest;
+
+  /// Taksidi kapatan ödemenin günü ve hesabı (indirimle kapandıysa hesap
+  /// boş); `Taksitler` sayfası yazar.
+  final String? paymentDate;
+  final String? paymentAccountId;
 
   bool get isPaid => status == 'paid';
   bool get isOverdue => status == 'overdue';
@@ -601,6 +703,7 @@ class DebtRecordData {
     this.remainingPrincipal,
     this.isCarriedOver = false,
     this.sourceType,
+    this.description,
   });
 
   factory DebtRecordData.fromJson(Map<String, dynamic> json) {
@@ -625,6 +728,7 @@ class DebtRecordData {
       ),
       isCarriedOver: (json['isCarriedOver'] as bool?) ?? false,
       sourceType: JsonReaders.nullableString(json, 'sourceType'),
+      description: description?.trim().isNotEmpty == true ? description : null,
       installments: [
         for (final item in JsonReaders.list(json, 'installments'))
           DebtRecordInstallment.fromJson(
@@ -640,6 +744,9 @@ class DebtRecordData {
 
   final String id;
   final String title;
+
+  /// Kaydın kendi adı (`Kaydı düzenle`); boşsa başlık kişinin adıdır.
+  final String? description;
   final DebtSide side;
   final String remaining;
 

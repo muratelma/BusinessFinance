@@ -18,10 +18,13 @@ import '../../activities/presentation/activity_controller.dart';
 import '../../activities/presentation/show_activity_detail.dart';
 import '../data/debt_book_models.dart';
 import '../data/debt_book_repository.dart';
-import 'counterparty_manage_sheets.dart';
+import '../../../core/widgets/app_category_field.dart';
+import 'counterparty_subpages.dart';
+import 'debt_actions.dart';
 import 'counterparty_page_controller.dart';
 import 'counterparty_page_view.dart';
 import 'debt_book_parts.dart';
+import 'debt_person_parts.dart';
 import 'debt_discount_sheet.dart';
 import 'debt_entry_sheet.dart';
 import 'debt_settle_sheet.dart';
@@ -50,8 +53,7 @@ class CounterpartyPage extends StatefulWidget {
   final FinancialDataChanges? changes;
 
   /// Yeni kayıt formu; kişi dolu ve kilitli gelir.
-  final Widget Function(DebtEntryKind kind, DebtPersonChoice? person)?
-  entryPage;
+  final DebtEntryBuilder? entryPage;
 
   /// Taksitli kaydın sayfası (kimlik, başlık); dönüşte sayfa yenilenir.
   final Widget Function(String debtId, String title)? recordPage;
@@ -98,14 +100,9 @@ class _CounterpartyPageState extends State<CounterpartyPage> {
     }
   }
 
-  Future<void> _add(CounterpartyPageData page) async {
-    final kind = await AppAdaptiveSheet.show<DebtEntryKind>(
-      context: context,
-      builder: (_) =>
-          DebtEntrySheet(personName: page.name, personActive: page.isActive),
-    );
+  Future<void> _entry(CounterpartyPageData page, DebtEntryStart start) async {
     final builder = widget.entryPage;
-    if (kind == null || builder == null || !mounted) return;
+    if (builder == null) return;
     final person = DebtPersonChoice(
       id: page.id,
       name: page.name,
@@ -113,9 +110,123 @@ class _CounterpartyPageState extends State<CounterpartyPage> {
     );
     await Navigator.of(
       context,
-    ).push(MaterialPageRoute<bool>(builder: (_) => builder(kind, person)));
+    ).push(MaterialPageRoute<bool>(builder: (_) => builder(start, person)));
     if (mounted) await _controller.load();
   }
+
+  /// `Diğer işlemler` (§6.38): dört kutunun dışında kalan kayıtlar.
+  Future<void> _more(CounterpartyPageData page) async {
+    final action = await AppAdaptiveSheet.show<DebtAction>(
+      context: context,
+      builder: (_) => DebtActionSheet(
+        title: 'Diğer işlemler',
+        rows: DebtActionSheet.personRows,
+        personActive: page.isActive,
+      ),
+    );
+    if (action == null || !mounted) return;
+    final start = debtStartOf(action);
+    if (start != null) {
+      await _entry(page, start);
+    } else if (action == DebtAction.writeOff || action == DebtAction.forgiven) {
+      await _writeOff(page, action.side);
+    }
+  }
+
+  Future<void> _writeOff(CounterpartyPageData page, DebtSide side) =>
+      showCounterpartyWriteOffSheet(
+        context,
+        controller: _controller,
+        page: page,
+        side: side,
+      );
+
+  /// Kalem: `Kişiyi düzenle` sayfası (§6.25); kişi yönetimi orada.
+  Future<void> _edit(CounterpartyPageData page) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<bool>(
+        builder: (editContext) => CounterpartyEditPage(
+          page: page,
+          scopeVisible: _scopeVisible,
+          onSave: (name, note, scope, receivable, payable) async {
+            final error = await _controller.edit(
+              name: name,
+              note: note,
+              scope: scope,
+            );
+            if (error != null) return error;
+            if (receivable != page.openingReceivable ||
+                payable != page.openingPayable) {
+              return _controller.setOpening(
+                receivable: receivable,
+                payable: payable,
+              );
+            }
+            return null;
+          },
+          // Onay paneli düzenle sayfasının üstünde açılır; sayfa yalnız
+          // onaylanınca kapanır (27 Kasım 2026).
+          onToggleActive: () async {
+            if (page.isActive) {
+              await _confirmDeactivate(page, over: editContext);
+            } else {
+              Navigator.of(editContext).pop();
+              final error = await _controller.setActive(true);
+              if (error != null && mounted) _say(error);
+            }
+          },
+          onDelete: () =>
+              _manage(page, _PersonAction.delete, over: editContext),
+        ),
+      ),
+    );
+  }
+
+  /// Açık kaleme dokununca satışın (ya da borç paranın) ayrıntı paneli.
+  Future<void> _openLine(CounterpartyOpenLine line) async {
+    FinancialActivity? activity;
+    for (final candidate in _controller.movements) {
+      if (candidate.activityId == line.id) activity = candidate;
+    }
+    if (activity == null) {
+      try {
+        final all = await widget.repository.loadMovements(
+          widget.counterpartyId,
+          filter: const PersonMovementFilter(),
+          today: _controller.today,
+          pageSize: 200,
+        );
+        for (final candidate in all.items) {
+          if (candidate.activityId == line.id) activity = candidate;
+        }
+      } on Exception {
+        if (mounted) _say('Kayıt okunamadı. Tekrar deneyin.');
+        return;
+      }
+    }
+    if (activity != null && mounted) await _openMovement(activity);
+  }
+
+  Future<void> _openAll(CounterpartyPageData page) =>
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => CounterpartyMovementsPage(
+            name: page.name,
+            listenable: _controller,
+            movements: () => _controller.movements,
+            runningBalances: () => _controller.runningBalances,
+            hasMore: () => _controller.hasMore,
+            isLoadingMore: () => _controller.isLoadingMore,
+            filterActive: !_controller.filter.isEmpty,
+            filterLabels: () => _controller.filter.labels,
+            onFilter: () => _filter(page),
+            onClearFilter: () =>
+                _controller.applyFilter(const PersonMovementFilter()),
+            onLoadMore: _controller.loadMore,
+            onOpen: _openMovement,
+          ),
+        ),
+      );
 
   Future<void> _settle(CounterpartyPageData page, DebtSide side) =>
       showCounterpartySettleSheet(
@@ -132,7 +243,16 @@ class _CounterpartyPageState extends State<CounterpartyPage> {
       builder: (_) => DebtDiscountSheet(
         title: charge.title,
         amount: charge.amount,
+        amountLabel: 'bedel',
         isSale: charge.direction != ActivityDirection.payable,
+        mark: DebtSideMark(
+          icon: charge.direction == ActivityDirection.payable
+              ? Icons.shopping_bag_outlined
+              : Icons.sell_outlined,
+          side: charge.direction == ActivityDirection.payable
+              ? DebtSide.payable
+              : DebtSide.receivable,
+        ),
         today: _controller.today,
         onSubmit: (amount, date, requestId) => _controller.discount(
           charge,
@@ -157,29 +277,14 @@ class _CounterpartyPageState extends State<CounterpartyPage> {
     context,
   ).showSnackBar(SnackBar(content: Text(message)));
 
-  Future<void> _manage(CounterpartyPageData page, _PersonAction action) async {
+  /// [over] verilirse onay o sayfanın üstünde açılır ve sayfa onaylanınca
+  /// kapanır (`Kişiyi düzenle`).
+  Future<void> _manage(
+    CounterpartyPageData page,
+    _PersonAction action, {
+    BuildContext? over,
+  }) async {
     switch (action) {
-      case _PersonAction.edit:
-        await AppFormSheet.show<bool>(
-          context: context,
-          builder: (_) => CounterpartyEditSheet(
-            page: page,
-            scopeVisible: _scopeVisible,
-            onSubmit: (name, note, scope) =>
-                _controller.edit(name: name, note: note, scope: scope),
-          ),
-        );
-      case _PersonAction.opening:
-        await AppFormSheet.show<bool>(
-          context: context,
-          builder: (_) => CounterpartyOpeningSheet(
-            page: page,
-            onSubmit: (receivable, payable) => _controller.setOpening(
-              receivable: receivable,
-              payable: payable,
-            ),
-          ),
-        );
       case _PersonAction.deactivate:
         await _confirmDeactivate(page);
       case _PersonAction.activate:
@@ -190,11 +295,11 @@ class _CounterpartyPageState extends State<CounterpartyPage> {
         // (kullanıcı kararı, 27 Kasım 2026). Önceden herkese "hareketi olan
         // silinemez" deniyor ve sunucunun reddi bekleniyordu.
         if (_controller.hasHistory ?? false) {
-          await _confirmDeactivate(page, cannotDelete: true);
+          await _confirmDeactivate(page, cannotDelete: true, over: over);
           return;
         }
         final confirmed = await AppConfirmDialog.show(
-          context: context,
+          context: over ?? context,
           subject: _subject(page),
           title: 'Kişi silinsin mi?',
           lines: const [
@@ -207,6 +312,7 @@ class _CounterpartyPageState extends State<CounterpartyPage> {
           destructive: true,
         );
         if (!confirmed) return;
+        if (over != null && over.mounted) Navigator.of(over).pop();
         final error = await _controller.delete();
         if (!mounted) return;
         if (error != null) {
@@ -233,9 +339,10 @@ class _CounterpartyPageState extends State<CounterpartyPage> {
   Future<void> _confirmDeactivate(
     CounterpartyPageData page, {
     bool cannotDelete = false,
+    BuildContext? over,
   }) async {
     final confirmed = await AppConfirmDialog.show(
-      context: context,
+      context: over ?? context,
       subject: _subject(page),
       title: 'Kişi pasife alınsın mı?',
       lines: [
@@ -251,39 +358,9 @@ class _CounterpartyPageState extends State<CounterpartyPage> {
       confirmLabel: 'Pasife al',
     );
     if (!confirmed) return;
+    if (over != null && over.mounted) Navigator.of(over).pop();
     final error = await _controller.setActive(false);
     if (error != null && mounted) _say(error);
-  }
-
-  Widget _moreMenu(CounterpartyPageData page) {
-    final actions = [
-      (_PersonAction.edit, 'Düzenle'),
-      (_PersonAction.opening, 'Açılış bakiyesi'),
-      if (page.isActive)
-        (_PersonAction.deactivate, 'Pasife al')
-      else
-        (_PersonAction.activate, 'Yeniden etkinleştir'),
-      // Kaydı olan pasif kişi silinemez ve zaten pasiftir: seçenek yok.
-      if (page.isActive || !(_controller.hasHistory ?? false))
-        (_PersonAction.delete, 'Kişiyi sil'),
-    ];
-    return PopupMenuButton<_PersonAction>(
-      tooltip: 'Diğer seçenekler',
-      icon: const Icon(Icons.more_vert),
-      onSelected: (action) => _manage(page, action),
-      itemBuilder: (_) => [
-        for (final (action, label) in actions)
-          PopupMenuItem(
-            value: action,
-            child: Text(
-              label,
-              style: action == _PersonAction.delete
-                  ? TextStyle(color: Theme.of(context).colorScheme.error)
-                  : null,
-            ),
-          ),
-      ],
-    );
   }
 
   Future<void> _filter(CounterpartyPageData page) async {
@@ -346,21 +423,22 @@ class _CounterpartyPageState extends State<CounterpartyPage> {
           return CounterpartyPageView(
             page: page,
             movements: _controller.movements,
+            runningBalances: _controller.runningBalances,
+            today: _controller.today,
             scopeVisible: _scopeVisible,
             onBack: back,
-            onAdd: () => _add(page),
-            moreMenu: _moreMenu(page),
+            onEdit: () => _edit(page),
             onCollect: () => _settle(page, DebtSide.receivable),
             onPay: () => _settle(page, DebtSide.payable),
+            onSale: () =>
+                _entry(page, const DebtEntryStart(DebtEntryKind.sale)),
+            onPurchase: () =>
+                _entry(page, const DebtEntryStart(DebtEntryKind.purchase)),
+            onMore: () => _more(page),
+            onOpenLine: _openLine,
             onOpenRecord: widget.recordPage == null ? null : _openRecord,
             onOpenMovement: _openMovement,
-            onFilter: () => _filter(page),
-            filterLabels: _controller.filter.labels,
-            onClearFilter: () =>
-                _controller.applyFilter(const PersonMovementFilter()),
-            hasMore: _controller.hasMore,
-            isLoadingMore: _controller.isLoadingMore,
-            onLoadMore: _controller.loadMore,
+            onOpenAll: () => _openAll(page),
             onRefresh: _controller.load,
             notice: _controller.isStale
                 ? AppInlineNotice(
@@ -385,7 +463,7 @@ class _CounterpartyPageState extends State<CounterpartyPage> {
   );
 }
 
-enum _PersonAction { edit, opening, deactivate, activate, delete }
+enum _PersonAction { deactivate, activate, delete }
 
 /// Hareket süzgeci: dönem, tür ve (iki yönlü kişide) taraf (K15).
 class _MovementFilterSheet extends StatefulWidget {
@@ -467,6 +545,8 @@ Future<bool?> showCounterpartySettleSheet(
   required CounterpartyPageData page,
   required DebtSide side,
   required AccountChoices choices,
+  String? dueAmount,
+  VoidCallback? onPerson,
 }) async {
   final DebtSettleSources sources;
   try {
@@ -496,13 +576,20 @@ Future<bool?> showCounterpartySettleSheet(
   ];
   return AppFormSheet.show<bool>(
     context: context,
-    builder: (_) => DebtSettleSheet(
+    builder: (sheetContext) => DebtSettleSheet(
       side: side,
       personName: page.name,
       shortcuts: collect ? page.collect : page.pay,
       options: options,
       initialAccountId: options.firstOrNull?.id,
       today: controller.today,
+      dueAmount: dueAmount,
+      onPerson: onPerson == null
+          ? null
+          : () {
+              Navigator.of(sheetContext).pop();
+              onPerson();
+            },
       onSubmit: controller.settle,
     ),
   );
@@ -517,6 +604,8 @@ Future<bool?> openCounterpartySettle(
   required DebtSide side,
   required AccountChoices choices,
   FinancialDataChanges? changes,
+  String? dueAmount,
+  VoidCallback? onPerson,
 }) async {
   final controller = CounterpartyPageController(
     repository,
@@ -539,6 +628,86 @@ Future<bool?> openCounterpartySettle(
       page: page,
       side: side,
       choices: choices,
+      dueAmount: dueAmount,
+      onPerson: onPerson,
+    );
+  } finally {
+    controller.dispose();
+  }
+}
+
+/// `Alacağı sildim` / `Borç silindi` paneli: kategoriler okunur, kalan
+/// kısayol olur. Kaydedilince `true` döner.
+Future<bool?> showCounterpartyWriteOffSheet(
+  BuildContext context, {
+  required CounterpartyPageController controller,
+  required CounterpartyPageData page,
+  required DebtSide side,
+}) async {
+  final DebtEntryOptions options;
+  try {
+    options = await controller.loadEntryOptions();
+  } on Exception {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Kategoriler okunamadı. Tekrar deneyin.')),
+      );
+    }
+    return null;
+  }
+  if (!context.mounted) return null;
+  final receivable = side == DebtSide.receivable;
+  return AppFormSheet.show<bool>(
+    context: context,
+    builder: (_) => DebtWriteOffSheet(
+      side: side,
+      personName: page.name,
+      remaining: receivable ? page.collect.full : page.pay.full,
+      categories: [
+        for (final category
+            in receivable
+                ? options.expenseCategories
+                : options.incomeCategories)
+          AppCategoryOption(
+            id: category.id,
+            name: category.name,
+            scope: category.scope,
+          ),
+      ],
+      today: controller.today,
+      onSubmit: controller.writeOff,
+    ),
+  );
+}
+
+/// Genel `Ne oldu?`dan silme: kişinin sayfası açılmadan.
+Future<bool?> openCounterpartyWriteOff(
+  BuildContext context, {
+  required DebtBookRepositoryContract repository,
+  required String counterpartyId,
+  required DebtSide side,
+  FinancialDataChanges? changes,
+}) async {
+  final controller = CounterpartyPageController(
+    repository,
+    counterpartyId: counterpartyId,
+    changes: changes,
+  );
+  try {
+    await controller.load();
+    final page = controller.page;
+    if (!context.mounted) return null;
+    if (page == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(controller.errorMessage ?? 'Kişi okunamadı.')),
+      );
+      return null;
+    }
+    return await showCounterpartyWriteOffSheet(
+      context,
+      controller: controller,
+      page: page,
+      side: side,
     );
   } finally {
     controller.dispose();

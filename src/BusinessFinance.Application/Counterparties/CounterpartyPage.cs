@@ -32,7 +32,10 @@ public sealed record CounterpartyPageDto(
     decimal NextPayableDueAmount,
     CounterpartyShortcutsDto Collect,
     CounterpartyShortcutsDto Pay,
-    IReadOnlyList<DebtBookItemDto> Records);
+    IReadOnlyList<DebtBookItemDto> Records,
+    IReadOnlyList<CounterpartyOpenLine>? OpenLines = null,
+    decimal NetAmount = 0m,
+    DebtDirection? NetSide = null);
 
 public sealed class GetCounterpartyPageUseCase(
     ICurrentUser currentUser,
@@ -60,6 +63,13 @@ public sealed class GetCounterpartyPageUseCase(
 
         var ledger = await repository.FindBalanceAsync(counterpartyId, userId, day, cancellationToken)
             ?? throw new InvalidOperationException("An owned counterparty has no balance row.");
+        // Açık kalemler: gecikenler (en eski vade üstte), vadeliler (yakın vade
+        // üstte), vadesizler (en eski satış üstte) — kişi sayfası §6.26 K1.
+        var openLines = (await repository.ListOpenLinesAsync(counterpartyId, userId, day, cancellationToken))
+            .OrderBy(line => line.DueDate is DateOnly due ? (due < day ? 0 : 1) : 2)
+            .ThenBy(line => line.DueDate ?? line.Date)
+            .ThenBy(line => line.Date)
+            .ToArray();
         var debts = (await debtBookReader.ListOpenAsync(userId, day, cancellationToken))
             .Where(debt => debt.CounterpartyId == counterpartyId)
             .ToArray();
@@ -84,6 +94,9 @@ public sealed class GetCounterpartyPageUseCase(
         var (nextPayable, nextPayableAmount) = Next(
             ledger.NextPayableDueDate, ledger.NextPayableDueAmount, debts, DebtDirection.Payable);
 
+        var owedToYou = ledger.OwedToYou + Sum(debts, DebtDirection.Receivable, debt => debt.Remaining);
+        var owedByYou = ledger.OwedByYou + Sum(debts, DebtDirection.Payable, debt => debt.Remaining);
+        var net = owedToYou - owedByYou;
         return ApplicationResult<CounterpartyPageDto>.Success(new CounterpartyPageDto(
             counterparty.Id,
             counterparty.Name,
@@ -92,8 +105,8 @@ public sealed class GetCounterpartyPageUseCase(
             counterparty.Scope,
             counterparty.OpeningReceivable,
             counterparty.OpeningPayable,
-            ledger.OwedToYou + Sum(debts, DebtDirection.Receivable, debt => debt.Remaining),
-            ledger.OwedByYou + Sum(debts, DebtDirection.Payable, debt => debt.Remaining),
+            owedToYou,
+            owedByYou,
             ledger.OverdueReceivable + Sum(debts, DebtDirection.Receivable, debt => debt.Overdue),
             ledger.OverduePayable + Sum(debts, DebtDirection.Payable, debt => debt.Overdue),
             nextReceivable,
@@ -102,7 +115,10 @@ public sealed class GetCounterpartyPageUseCase(
             nextPayableAmount,
             new CounterpartyShortcutsDto(ledger.OwedToYou, ledger.OverdueReceivable),
             new CounterpartyShortcutsDto(ledger.OwedByYou, ledger.OverduePayable),
-            records));
+            records,
+            openLines,
+            Math.Abs(net),
+            net > 0m ? DebtDirection.Receivable : net < 0m ? DebtDirection.Payable : null));
     }
 
     private static decimal Sum(

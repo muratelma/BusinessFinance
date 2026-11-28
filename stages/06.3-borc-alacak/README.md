@@ -40,7 +40,14 @@ kullanıcıya sorulmaz.
 
 ## Sıradaki tek görev
 
-> **Devir: `research/DEVIR-2026-11-27-borc-alacak-gece.md`** (27 Kasım gecesi): ana sayfa, Kişiler ve kapananlar yeniden tasarlandı ve uygulandı, **commit edilmedi**. Sabah ilk iş çizimlerle uygulamanın karşılaştırılması; kararlar ve takip listesi `05-EKRAN-TASARIMI.md` §6.
+> **Devir: `research/DEVIR-2026-11-28-borc-alacak.md`** (27 Kasım gecesi →
+> 28 Kasım). Kişi ve kayıt sayfaları, paneller, boş süzgeç yerleşimi, kaydın
+> adını değiştirme ve ortak alt boşluk kuralı uygulandı ve kullanıcı
+> emülatörde onayladı; **commit edilmedi** (tam testler commit'ten önce).
+> Oturum **isim kararlarıyla (A1–A4, panolar 43–44, §6.43–§6.44)** başlar;
+> sonra yeni kayıt formunun tasarımı, kredi, `İşlem ekle` girişi.
+>
+> Önceki devir: `research/DEVIR-2026-11-27-borc-alacak-gece.md` (ana sayfa).
 >
 > Önceki devir: `research/DEVIR-2026-11-27-borc-alacak.md`.
 >
@@ -537,3 +544,38 @@ ve kendi kaydını yazamadı.
   satırında.
 - **Yapılmayan:** emülatörde deneme (Faz 9); Aşama 02 kabul testi
   (`integration_test`) gerçek API'de koşmadı.
+
+### 27 Kasım 2026 — tasarım turu: ana sayfa, kişi sayfası, kayıt sayfası
+
+- **Ana sayfa, Kişiler, kapananlar** (panolar 01–18, §6.10–§6.24): commit
+  `b56f717`.
+- **Kişi sayfası, kayıt sayfası, `Diğer işlemler` / `Ne oldu?`,
+  tahsilat/ödeme paneli** (panolar 19–37, §6.25–§6.40): uygulandı, commit
+  edilmedi. Sunucu `openLines`, `running-balances`, `counterparty-charges/{id}/status`
+  (veritabanı değişmedi). Sapmalar §6.40 sonunda.
+- Oturum limitte bitti; sonraki oturum (aynı akşam) eksik belgeleri tamamladı
+  (`flows.md`, `design-system.md`, §6.14) ve tam koşuyu yaptı.
+- **Doğrulama:** `dotnet format` temiz; SQL Server'a karşı tam koşu: Domain
+  416, Application 439, API 404, Infrastructure 290 (2 atlandı) geçti.
+  Flutter: analyze ve format temiz, 1338 test geçti.
+- **Yapılmayan:** yeni kayıt formu (zorunlu `Ad` / `Not`), kredi işareti
+  (migration onayı), kaydın adını değiştirme, erken kapatma; Faz 9.
+- **Bakılmayan:** kullanıcının panolarla emülatör karşılaştırması sürüyor.
+
+### 27 Kasım 2026 (gece) — kayıt panelleri, boş süzgeç, isim testi
+
+- Kullanıcının emülatör incelemesi üzerine: kaydın adı değişir (sunucu
+  `PUT /debts/{id}/name`), `Kaydı düzenle` panelleri Tekrarlayanlar'ın ortak
+  parçalarıyla, panellerin alt boşluğu sistem payı (ortak kural), Taksitler
+  sayfası, kartın son satırı, İndirim paneli, beş listede boş süzgeç
+  (`AppFillList`), onaylar düzenle sayfasının üstünde, G2, satış
+  ayrıntısında kategori başlıkta ve düğmeler yan yana, Kişi oluştur, panel
+  başlıkları kalktı. Kullanıcı onayladı. Commit yok.
+- İsim testi: sentetik hesapta 13 seçenek açıklamalı/açıklamasız (pano 42);
+  bulunan hata: taksitli kaydın açılış satırı açıklamayı yok sayıyor (A1).
+  Öneriler A1–A4 panolarda (43–44), karar yarın.
+- Bulunan eksik: `İşlem ekle → Borç veya alacak` eski `Ne oldu?` listesini
+  açıyor.
+- **Doğrulama:** analyze temiz; ilgili testler geçti (406). Önceki oturumun
+  işi için SQL dahil tam koşu yapıldı (Domain 416, Application 439, API 404,
+  Infrastructure 290 + 2). Bu turun tam koşusu commit'ten önce.

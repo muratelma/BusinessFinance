@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/models/transaction_scope.dart';
+import '../../../core/network/api_exception.dart';
 import '../../../core/presentation/financial_data_changes.dart';
 import '../../../core/presentation/scope_controller.dart';
 import '../../../core/theme/app_spacing.dart';
@@ -8,6 +9,7 @@ import '../../../core/theme/app_surfaces.dart';
 import '../../../core/widgets/app_adaptive_sheet.dart';
 import '../../../core/widgets/app_filter_sheet.dart';
 import '../../../core/widgets/app_inline_notice.dart';
+import '../../../core/widgets/app_fill_list.dart';
 import '../../../core/widgets/app_no_results_view.dart';
 import '../../../core/widgets/app_page_header.dart';
 import '../../../core/widgets/app_search_field.dart';
@@ -15,6 +17,7 @@ import '../../../core/widgets/app_section_empty.dart';
 import '../../../core/widgets/app_state_views.dart';
 import '../data/debt_book_models.dart';
 import '../data/debt_book_repository.dart';
+import 'counterparty_subpages.dart';
 import 'debt_book_controller.dart';
 import 'debt_book_parts.dart';
 
@@ -123,6 +126,55 @@ class _DebtPeoplePageState extends State<DebtPeoplePage> {
       if (debtPersonIsInactive(person)) person,
   ];
 
+  /// `Kişi oluştur`: kaydedilince liste yenilenir ve yeni kişinin sayfası
+  /// açılır. Uygulamadan önceki bakiye yazıldıysa kişi açıldıktan sonra
+  /// yazılır.
+  Future<void> _create() async {
+    String? createdId;
+    String createdName = '';
+    final created = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
+        builder: (_) => CounterpartyEditPage.create(
+          scopeVisible: _controller.scopeVisible,
+          initialScope: _controller.scope,
+          onSave: (name, note, scope, receivable, payable) async {
+            try {
+              final id =
+                  createdId ??
+                  await widget.repository.createCounterparty(
+                    name,
+                    scope: scope,
+                    note: note,
+                  );
+              createdId = id;
+              createdName = name;
+              if (isPositiveAmount(receivable) || isPositiveAmount(payable)) {
+                await widget.repository.setOpeningBalance(
+                  id,
+                  receivable: receivable,
+                  payable: payable,
+                );
+              }
+            } on ApiException catch (error) {
+              return error.message;
+            }
+            widget.changes?.counterpartyLedgerChanged();
+            return null;
+          },
+        ),
+      ),
+    );
+    if (!mounted || created != true) return;
+    await _controller.load();
+    final id = createdId;
+    final builder = widget.personPage;
+    if (id == null || builder == null || !mounted) return;
+    await Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => builder(id, createdName)));
+    if (mounted) await _controller.load();
+  }
+
   Future<void> _openInactive(List<DebtBookPerson> _) =>
       Navigator.of(context).push(
         MaterialPageRoute<void>(
@@ -167,6 +219,7 @@ class _DebtPeoplePageState extends State<DebtPeoplePage> {
             onBack: back,
             onOpenPerson: _openPerson,
             onOpenInactive: _openInactive,
+            onAdd: _create,
             onRefresh: _controller.load,
             notice: _controller.isStale
                 ? AppInlineNotice(
@@ -202,6 +255,7 @@ class DebtPeopleView extends StatefulWidget {
     this.onBack,
     this.onOpenPerson,
     this.onOpenInactive,
+    this.onAdd,
     this.onRefresh,
     this.notice,
   });
@@ -213,6 +267,9 @@ class DebtPeopleView extends StatefulWidget {
   final VoidCallback? onBack;
   final ValueChanged<DebtBookPerson>? onOpenPerson;
   final ValueChanged<List<DebtBookPerson>>? onOpenInactive;
+
+  /// Başlıktaki `Kişi oluştur` simgesi.
+  final VoidCallback? onAdd;
   final Future<void> Function()? onRefresh;
   final Widget? notice;
 
@@ -262,6 +319,13 @@ class _DebtPeopleViewState extends State<DebtPeopleView> {
     onTap: _openFilter,
   );
 
+  Widget _inactiveGate(List<DebtBookPerson> inactive) => DebtGateRow(
+    label: 'Aktif olmayan kişiler',
+    count: inactive.length,
+    icon: Icons.person_off_outlined,
+    onTap: () => widget.onOpenInactive?.call(inactive),
+  );
+
   bool _matches(DebtBookPerson person) {
     final (_, side) = debtPersonAmount(person);
     return switch (_show) {
@@ -286,6 +350,7 @@ class _DebtPeopleViewState extends State<DebtPeopleView> {
       for (final person in widget.people)
         if (debtPersonIsInactive(person)) person,
     ];
+    Widget? fill;
     final children = <Widget>[
       if (widget.notice != null) ...[
         widget.notice!,
@@ -330,10 +395,36 @@ class _DebtPeopleViewState extends State<DebtPeopleView> {
       children.addAll([
         const SizedBox(height: AppGaps.block),
         DebtSectionTitle(title: 'Hesabı açık', trailing: _control()),
-        AppSectionEmpty(
-          _filterActive ? 'Bu süzgece uyan kişi yok.' : 'Hesabı açık kişi yok.',
-        ),
+        if (!(_filterActive || widget.scope != null))
+          const AppSectionEmpty('Hesabı açık kişi yok.'),
       ]);
+      // Boş süzgeç: blok kalan alanda ortalı, `Aktif olmayan kişiler`
+      // dipte (ana sayfadaki kapananlar gibi; üstü kısa olduğu için ortalı).
+      if (_filterActive || widget.scope != null) {
+        fill = AppEmptyFill(
+          footer: query.isEmpty && inactive.isNotEmpty
+              ? _inactiveGate(inactive)
+              : null,
+          child: AppNoResultsView(
+            reason: AppNoResultsReason.filter,
+            inSection: true,
+            title: 'Bu filtreye uyan kişi yok',
+            message: AppNoResultsView.filterSentence([
+              if (widget.scope != null) widget.scope!.label,
+              if (_show != DebtPeopleShow.all) _show.label,
+              if (_byAmount) 'Tutara göre',
+            ]),
+            actionLabel: 'Filtreyi temizle',
+            onAction: () {
+              setState(() {
+                _show = DebtPeopleShow.all;
+                _byAmount = false;
+              });
+              if (widget.scope != null) widget.onScope?.call(null);
+            },
+          ),
+        );
+      }
     } else if (_byAmount) {
       double value(DebtBookPerson person) =>
           double.tryParse(debtPersonAmount(person).$1) ?? 0;
@@ -384,24 +475,18 @@ class _DebtPeopleViewState extends State<DebtPeopleView> {
       }
     }
 
-    if (query.isEmpty && inactive.isNotEmpty) {
+    if (fill == null && query.isEmpty && inactive.isNotEmpty) {
       children
         ..add(const SizedBox(height: AppGaps.section))
-        ..add(
-          DebtGateRow(
-            label: 'Aktif olmayan kişiler',
-            count: inactive.length,
-            icon: Icons.person_off_outlined,
-            onTap: () => widget.onOpenInactive?.call(inactive),
-          ),
-        );
+        ..add(_inactiveGate(inactive));
     }
 
     final list = DebtPersonTones(
       names: names,
-      child: ListView(
+      child: AppFillList(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: AppPageInsets.aboveBar(context, AppPageInsets.list),
+        fill: fill,
         children: children,
       ),
     );
@@ -409,7 +494,18 @@ class _DebtPeopleViewState extends State<DebtPeopleView> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        AppPageHeader(title: 'Kişiler', onBack: widget.onBack),
+        AppPageHeader(
+          title: 'Kişiler',
+          onBack: widget.onBack,
+          actions: [
+            if (widget.onAdd != null)
+              IconButton(
+                tooltip: 'Kişi oluştur',
+                icon: const Icon(Icons.person_add_alt_1_outlined),
+                onPressed: widget.onAdd,
+              ),
+          ],
+        ),
         Expanded(
           child: refresh == null
               ? list
@@ -670,8 +766,31 @@ class _DebtInactivePeoplePageState extends State<DebtInactivePeoplePage> {
                 names: [
                   for (final person in [...closed, ...passive]) person.name,
                 ],
-                child: ListView(
+                child: AppFillList(
                   padding: AppPageInsets.aboveBar(context, AppPageInsets.list),
+                  // Boş süzgeç: blok kalan alanda göze göre ortalı.
+                  fill: empty && query.isEmpty
+                      ? AppEmptyFill(
+                          footer: const DebtFootnote(
+                            icon: Icons.person_off_outlined,
+                            text: 'Bakiyesi kalmayan ve pasife alınan kişiler.',
+                          ),
+                          child: AppNoResultsView(
+                            reason: AppNoResultsReason.filter,
+                            inSection: true,
+                            title: 'Bu filtreye uyan kişi yok',
+                            message: AppNoResultsView.filterSentence([
+                              if (_scope != null) _scope!.label,
+                              if (_show != DebtInactiveShow.all) _show.label,
+                            ]),
+                            actionLabel: 'Filtreyi temizle',
+                            onAction: () => setState(() {
+                              _show = DebtInactiveShow.all;
+                              _scope = null;
+                            }),
+                          ),
+                        )
+                      : null,
                   children: [
                     AppSearchField(
                       controller: _query,
@@ -688,10 +807,8 @@ class _DebtInactivePeoplePageState extends State<DebtInactivePeoplePage> {
                           actionLabel: 'Aramayı temizle',
                           onAction: () => setState(_query.clear),
                         )
-                      else ...[
+                      else
                         DebtSectionTitle(title: 'Kişiler', trailing: control),
-                        const AppSectionEmpty('Bu süzgece uyan kişi yok.'),
-                      ],
                     ],
                     if (closed.isNotEmpty) ...[
                       const SizedBox(height: AppGaps.block),
@@ -705,11 +822,13 @@ class _DebtInactivePeoplePageState extends State<DebtInactivePeoplePage> {
                       ),
                       section('Pasif kişiler', passive, closed.isEmpty),
                     ],
-                    const SizedBox(height: AppGaps.block),
-                    const DebtFootnote(
-                      icon: Icons.person_off_outlined,
-                      text: 'Bakiyesi kalmayan ve pasife alınan kişiler.',
-                    ),
+                    if (!(empty && query.isEmpty)) ...[
+                      const SizedBox(height: AppGaps.block),
+                      const DebtFootnote(
+                        icon: Icons.person_off_outlined,
+                        text: 'Bakiyesi kalmayan ve pasife alınan kişiler.',
+                      ),
+                    ],
                   ],
                 ),
               ),

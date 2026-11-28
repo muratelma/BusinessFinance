@@ -329,6 +329,47 @@ public sealed class ChangeDebtPlanUseCase(
 }
 
 /// <summary>
+/// Kaydın adını değiştirir (`Kaydı düzenle`); para ve plan değişmez.
+/// </summary>
+public sealed class RenameDebtUseCase(
+    ICurrentUser currentUser,
+    IDebtRepository repository,
+    ICounterpartyRepository counterpartyRepository)
+{
+    public async Task<ApplicationResult<DebtDto>> ExecuteAsync(
+        RenameDebtCommand command,
+        DateOnly asOfDate,
+        CancellationToken cancellationToken = default)
+    {
+        if (currentUser.UserId is not Guid userId || userId == Guid.Empty)
+            return ApplicationResult<DebtDto>.Failure(DebtErrors.AuthenticationRequired);
+        var debt = await repository.FindAnyOwnedAsync(command.DebtId, userId, true, cancellationToken);
+        if (debt is null) return ApplicationResult<DebtDto>.Failure(DebtErrors.NotFound(command.DebtId));
+
+        try
+        {
+            debt.Rename(command.Description);
+            await repository.SaveChangesAsync(null, null, cancellationToken);
+        }
+        catch (DebtConcurrencyException)
+        {
+            return ApplicationResult<DebtDto>.Failure(DebtErrors.Changed);
+        }
+        catch (ArgumentException exception)
+        {
+            return ApplicationResult<DebtDto>.Failure(DebtErrors.Validation(exception.Message));
+        }
+        catch (InvalidOperationException exception)
+        {
+            return ApplicationResult<DebtDto>.Failure(DebtErrors.Conflict(exception.Message));
+        }
+
+        return ApplicationResult<DebtDto>.Success(CreateDebtUseCase.ToDto(
+            debt, await DebtNames.OfAsync(counterpartyRepository, debt, userId, cancellationToken), asOfDate));
+    }
+}
+
+/// <summary>
 /// Borcu bir bütün olarak iptal eder: açılış ve bütün kapanışları birlikte
 /// (ADR 0021 İ7). Gün sonunda sayılmış ya da yatışa bağlanmış kapanışı varsa
 /// reddedilir. İptal edilmiş borç aynı sonucu döner.

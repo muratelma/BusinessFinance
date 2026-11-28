@@ -2306,6 +2306,47 @@ Sıra; tutara göre seçilince tek `Hesabı açık` başlığı); en altta
 `Aktif olmayan kişiler` (`Hesabı kapananlar`, `Pasif kişiler`). Yukarıdaki
 Faz 5 tarifinin sekme, `Yalnız gecikenler` ve 30 gün bölümü kalktı.
 
+## Kişi sayfası, kayıt sayfası ve paneller · 27 Kasım 2026 (akşam)
+
+Yeniden tasarım (`05-EKRAN-TASARIMI.md` §6.25–§6.40); aşağıdaki Faz 6–8
+tariflerinin koyu kartı, `⋮` menüsü ve `Tümünü göster`i kalktı.
+
+- **Kişi sayfası:** özet kartı (kalan; gri bölümde tek yönlü kişide
+  gecikmiş ve sıradaki vade, iki yönlüde iki taraf ve net), dört kutu
+  (`Tahsilat`, `Ödeme`, `Satış`, `Alım`) ve `Diğer` → `Diğer işlemler`
+  paneli (borç para, avans, taksitli satış/alım, alacağı/borcu silme; kişi
+  hazır). `Açık kalemler` (`GET …/counterparties/{id}/page` → `openLines`;
+  gecikmiş → vadeli → vadesiz; taksitli kayıt kendi satırıyla): kaleme
+  dokununca İşlemler'in ortak ayrıntı paneli, taksitliye dokununca kayıt
+  sayfası. `Hareketler` son beş, veresiye defteri satırıyla (kişinin hesabına
+  etki ve `Kalan`; `GET …/counterparties/{id}/running-balances`); `Tümü ›`
+  ayrı sayfa (arama, sağ üstte filtre, kişi aramanın altında).
+- **Kişiyi düzenle** (sağ üstteki kalem): ad, kapsam, not, uygulamadan
+  önceki bakiye; `Kişi yönetimi` (`Kişiyi pasife al` / `etkinleştir`,
+  `Kişiyi sil`) kaydet düğmesinin üstünde.
+- **Satış/alım ayrıntısı** (27 Kasım gece: kategori ve kapsam başlığın
+  altında, `Kayıt`ta tarih ve karşı taraf, `İndirim yap` + `İptal et` yan
+  yana): `Kayıt` · `Ödeme durumu` (vade, gecikme,
+  alınan/ödenen, kalan; `GET /api/v1/counterparty-charges/{id}/status`) ·
+  `Bu kayıttan sonra` (kişinin bakiyesi).
+- **Kayıt sayfası:** özet kartı (türe göre gri bölüm), tarafın rengiyle
+  `Tahsilat` / `Ödeme` + `İndirim`, kredide yalnız `Taksit öde`;
+  `Taksitler` ilk üç ve `N taksit daha · son taksit …`; `Tahsilatlar` /
+  `Ödemeler` defter satırıyla. `N taksit daha ›` bütün taksitleri açar
+  (`Taksitler`: ilerleme, yıllara göre, `Bugün` çizgisi, kapananın günü ve
+  hesabı). Sağ üstteki kalem `Kaydı düzenle`yi açar: ödeme şekli, ilk
+  taksit (bugünden önceki gün seçilemez), taksit sayısı (2–6 ve `Başka
+  sayı`; tutarlar takvim önizlemesinden); `Kaydı iptal et` kaydetin üstünde. Ad da
+  buradan değişir (`PUT /api/v1/debts/{id}/name`); kaydet yalnız değişeni
+  yazar, plan aynıysa yeniden kurulmaz. Kişisiz kaydın adı boş kalamaz.
+- **Ödeme paneli** kayıttan açılınca başlıkta kaydın adı, altında taksit
+  durumu, sağda `Kişi ›`; kısayollar `2. taksit` ve `Kalanın tamamı`.
+  Planlananlar'dan açılınca tutar vadenin tutarıyla dolu.
+- **Genel `+` → `Ne oldu?`:** iki sütunda bütün seçenekler, seçince kişi
+  sorulur; `Kredi çektim` şimdilik taksitli alınan borç formunu açar (kredi
+  işareti migration onayı bekliyor). Formun kendisi (zorunlu `Ad` / `Not`)
+  henüz 23 Kasım hâlindedir.
+
 ## Kişi sayfası, tahsilat ve ödeme · 23 Kasım 2026 (Faz 6)
 
 `Borç ve alacak` listesinde kişiye dokununca yeni kişi sayfası açılır
@@ -2563,3 +2604,18 @@ vadelerinden biridir (`Daha ileri` ile yıllar sonrası); sıklık ya da vade
 değişince seçilen bitiş sıfırlanır. Düzenlemede `Bitiş` açık vadelerden ve
 ritmin devamından son vadeyi sordurur. Aboneliğin `Yenilenme` ve
 `Hatırlatma` seçimleri de aynı seçim panelidir.
+- **İndirim** (kayıt sayfası ve kişi sayfasındaki satış/alım ayrıntısı):
+  ödeme panelinin dilinde; indirim ödeme gibi en eski açık taksitten düşer
+  ve panel hangi taksit olduğunu yazar.
+- **Kişi oluştur** (Kişiler başlığındaki simge): ad, kapsam (ön değer
+  seçili kapsam ya da `İşletme`), uygulamadan önceki bakiye; kaydedince kişi
+  açılır (`POST /api/v1/counterparties`, bakiye yazıldıysa ardından
+  `PUT …/opening-balance`), liste yenilenir ve yeni kişinin sayfası açılır.
+- **Boş süzgeç:** borç-alacağın beş listesinde `Bu filtreye uyan … yok`,
+  seçili süzgeçler ve `Filtreyi temizle` (kapsam dahil hepsini sıfırlar).
+- **Onaylar düzenle sayfasının üstünde:** `Kaydı düzenle`deki `Kaydı iptal
+  et` ve `Kişiyi düzenle`deki `Kişiyi pasife al` / `Kişiyi sil` onay panelini
+  düzenle sayfasının üstünde açar; sayfa yalnız onaylanınca kapanır (önceden
+  önce kapanıyor, panel arkadaki sayfada açılıyordu).
+- **`İşlem ekle → Borç veya alacak`** henüz eski `Ne oldu?` listesini
+  (`DebtEntrySheet`) açar; `+` panele bağlanması sırada.

@@ -121,6 +121,7 @@ class _DayCloseDaySheetState extends State<DayCloseDaySheet> {
     final error = controller.errorMessage;
     final hasAdditional = shown.closes.any((close) => close.isAdditional);
     return SafeArea(
+      bottom: false,
       child: SingleChildScrollView(
         padding: AppSheetInsets.detail(context),
         child: Column(

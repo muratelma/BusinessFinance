@@ -1607,10 +1607,12 @@ class _DebtBookPages {
     scopeVisible: scopeController?.isVisible ?? false,
   );
 
-  Widget entry(DebtEntryKind kind, DebtPersonChoice? person) => DebtEntryPage(
+  Widget entry(DebtEntryStart start, DebtPersonChoice? person) => DebtEntryPage(
     repository: repository!,
-    kind: kind,
+    kind: start.kind,
     person: person,
+    installments: start.installments,
+    advanceSide: start.advanceSide,
     changes: changes,
   );
 

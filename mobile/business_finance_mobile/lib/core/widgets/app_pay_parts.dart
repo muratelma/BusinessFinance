@@ -248,7 +248,16 @@ class _AppPayAmountBlockState extends State<AppPayAmountBlock> {
       void separator() => parts.add(Text('  ·  ', style: muted));
       if (widget.shortcuts.length == 1) {
         final only = widget.shortcuts.single;
-        if (_matches(only)) {
+        if (_matches(only) && only.returnLabel != null) {
+          // Tutar planınki (vadeninki): tıklanmayan soluk bilgi; değişince
+          // yanında dönüş bağlantısı (kullanıcı, 27 Kasım 2026).
+          parts.add(
+            Text(
+              '${only.label} ${MoneyText.format(only.amount, 'TRY')}',
+              style: muted,
+            ),
+          );
+        } else if (_matches(only)) {
           parts.addAll([
             Icon(Icons.check_circle, size: 16, color: colors.income),
             const SizedBox(width: AppSpacing.step6),
@@ -273,27 +282,23 @@ class _AppPayAmountBlockState extends State<AppPayAmountBlock> {
           );
         }
       } else {
-        for (final shortcut in widget.shortcuts) {
-          if (parts.isNotEmpty) separator();
-          if (_matches(shortcut)) {
-            parts.addAll([
-              Icon(Icons.check_circle, size: 16, color: colors.income),
-              const SizedBox(width: AppSpacing.xSmall),
-              Text(
-                '${shortcut.label} ${MoneyText.format(shortcut.amount, 'TRY')}',
-                style: muted,
+        // Birden çok kısayol: eşit kutular, üstte ad, altta tutar; seçili
+        // kutu koyu kenarlı (kutu büyük tutarda da taşmaz; kullanıcı kararı,
+        // 27 Kasım 2026, pano 33).
+        return Row(
+          children: [
+            for (final (index, shortcut) in widget.shortcuts.indexed) ...[
+              if (index > 0) const SizedBox(width: AppSpacing.small),
+              Expanded(
+                child: _ShortcutTile(
+                  shortcut: shortcut,
+                  selected: _matches(shortcut),
+                  onTap: () => _use(shortcut),
+                ),
               ),
-            ]);
-          } else {
-            parts.add(
-              _Link(
-                '${shortcut.label} ${MoneyText.format(shortcut.amount, 'TRY')}',
-                link,
-                () => _use(shortcut),
-              ),
-            );
-          }
-        }
+            ],
+          ],
+        );
       }
       return Wrap(
         crossAxisAlignment: WrapCrossAlignment.center,
@@ -384,6 +389,75 @@ class _AppPayAmountBlockState extends State<AppPayAmountBlock> {
           widget.note!,
         ],
       ],
+    );
+  }
+}
+
+/// Kısayol kutusu: üstte soluk ad, altta kalın tutar; seçiliyken koyu kenar.
+class _ShortcutTile extends StatelessWidget {
+  const _ShortcutTile({
+    required this.shortcut,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final AppPayShortcut shortcut;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final surfaces = AppSurfaces.of(context);
+    final amount = MoneyText.format(shortcut.amount, 'TRY');
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: '${shortcut.label} $amount',
+      excludeSemantics: true,
+      child: Material(
+        color: surfaces.card,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.field),
+          side: BorderSide(
+            color: selected ? surfaces.ink : surfaces.border,
+            width: selected ? 1.5 : 1,
+          ),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.small,
+              vertical: AppSpacing.step6,
+            ),
+            child: Column(
+              children: [
+                Text(
+                  shortcut.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: surfaces.inkMuted,
+                  ),
+                ),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    amount,
+                    maxLines: 1,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      fontFeatures: AppTypography.tabularFigures,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

@@ -356,6 +356,19 @@ internal static class FieldRun
             CancellationToken cancellationToken) =>
             throw new NotSupportedException();
 
+        public Task<IReadOnlyList<CounterpartyRunningBalance>> ListRunningBalancesAsync(
+            Guid counterpartyId,
+            Guid userId,
+            CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
+        public Task<IReadOnlyList<CounterpartyOpenLine>> ListOpenLinesAsync(
+            Guid counterpartyId,
+            Guid userId,
+            DateOnly asOfDate,
+            CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
         public Task<IReadOnlyList<CounterpartyCharge>> FindOwnedChargesAsync(
             IReadOnlyCollection<Guid> chargeIds,
             Guid userId,

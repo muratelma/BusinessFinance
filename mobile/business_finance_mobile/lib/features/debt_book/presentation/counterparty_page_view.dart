@@ -2,13 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../../core/formatters/date_text.dart';
 import '../../../core/formatters/money_text.dart';
-import '../../../core/models/transaction_scope.dart';
 import '../../../core/theme/app_spacing.dart';
-import '../../../core/theme/app_typography.dart';
-import '../../../core/widgets/app_card.dart';
-import '../../../core/widgets/app_icon_capsule.dart';
 import '../../../core/widgets/app_inline_notice.dart';
-import '../../../core/widgets/app_no_results_view.dart';
 import '../../../core/widgets/app_page_header.dart';
 import '../../../core/widgets/app_section_empty.dart';
 import '../../../core/widgets/app_section_header.dart';
@@ -17,65 +12,94 @@ import '../../activities/data/activity_models.dart';
 import '../../activities/presentation/activity_tile.dart';
 import '../data/debt_book_models.dart';
 import 'debt_book_parts.dart';
+import 'debt_person_parts.dart';
 
-/// Kişi sayfası (`05-EKRAN-TASARIMI.md` §3.2). Veriyi okumaz; kişinin özetini
-/// ([page]) ve hareketlerini ([movements], akıştan) çizer.
+/// Kişi sayfası (`05-EKRAN-TASARIMI.md` §6.25–§6.31; panolar 19–26):
+/// özet kartı, dört işlem kutusu ve `Diğer`, açık kalemler (satış satış ve
+/// taksitli kayıtlar), son hareketler (veresiye defteri) ve `Tümü ›`.
+/// Düzenle sağ üstte. Veriyi okumaz.
 class CounterpartyPageView extends StatelessWidget {
   const CounterpartyPageView({
     required this.page,
     required this.movements,
     super.key,
+    this.today,
+    this.runningBalances = const {},
     this.scopeVisible = false,
     this.onBack,
-    this.onAdd,
-    this.onMore,
-    this.moreMenu,
+    this.onEdit,
     this.onCollect,
     this.onPay,
+    this.onSale,
+    this.onPurchase,
+    this.onMore,
+    this.onOpenLine,
     this.onOpenRecord,
     this.onOpenMovement,
-    this.onFilter,
+    this.onOpenAll,
     this.notice,
-    this.filterLabels = const [],
-    this.onClearFilter,
-    this.hasMore = false,
-    this.isLoadingMore = false,
-    this.onLoadMore,
     this.onRefresh,
   });
 
+  /// Kişi sayfasında gösterilen son hareket sayısı; fazlası `Tümü`de.
+  static const int movementLimit = 5;
+
   final CounterpartyPageData page;
   final List<FinancialActivity> movements;
+  final DateTime? today;
+  final Map<String, String> runningBalances;
   final bool scopeVisible;
   final VoidCallback? onBack;
-  final VoidCallback? onAdd;
-  final VoidCallback? onMore;
-
-  /// Başlıktaki `⋮` yerine çizilen menü (canlı sayfa); verilmezse [onMore].
-  final Widget? moreMenu;
+  final VoidCallback? onEdit;
   final VoidCallback? onCollect;
   final VoidCallback? onPay;
+  final VoidCallback? onSale;
+  final VoidCallback? onPurchase;
+  final VoidCallback? onMore;
+  final ValueChanged<CounterpartyOpenLine>? onOpenLine;
   final ValueChanged<DebtBookItem>? onOpenRecord;
   final ValueChanged<FinancialActivity>? onOpenMovement;
-  final VoidCallback? onFilter;
+  final VoidCallback? onOpenAll;
 
   /// Özetin üstündeki not (`Sayfa güncellenemedi.`).
   final Widget? notice;
-
-  /// Hareket süzgecinin seçili parçaları; boşsa süzgeç kapalı.
-  final List<String> filterLabels;
-  final VoidCallback? onClearFilter;
-  final bool hasMore;
-  final bool isLoadingMore;
-  final VoidCallback? onLoadMore;
   final Future<void> Function()? onRefresh;
 
   @override
   Widget build(BuildContext context) {
-    final actions = [
-      if (page.owesYou) ('Tahsilat', onCollect),
-      if (page.youOwe) ('Ödeme', onPay),
-    ];
+    final day = today ?? DateTime.now();
+    final active = page.isActive;
+    final list = ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: AppPageInsets.aboveBar(context, AppPageInsets.list),
+      children: [
+        if (notice != null) ...[
+          notice!,
+          const SizedBox(height: AppGaps.notice),
+        ],
+        _summary(context),
+        if (!active) ...[
+          const SizedBox(height: AppGaps.notice),
+          const AppInlineNotice(
+            margin: EdgeInsets.zero,
+            message:
+                'Pasif kişi. Yeni satış ve alım yazılmaz; tahsilat ve ödeme '
+                'yazılır.',
+          ),
+        ],
+        const SizedBox(height: AppSpacing.compact),
+        DebtPersonActions(
+          onCollect: onCollect,
+          onPay: onPay,
+          onSale: active ? onSale : null,
+          onPurchase: active ? onPurchase : null,
+          onMore: onMore,
+        ),
+        ..._openSection(context, day),
+        ..._movementSection(context),
+      ],
+    );
+    final refresh = onRefresh;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -84,158 +108,224 @@ class CounterpartyPageView extends StatelessWidget {
           onBack: onBack,
           actions: [
             IconButton(
-              tooltip: 'Yeni kayıt',
-              icon: const Icon(Icons.add),
-              onPressed: onAdd,
+              tooltip: 'Düzenle',
+              icon: const Icon(Icons.edit_outlined),
+              onPressed: onEdit,
             ),
-            moreMenu ??
-                IconButton(
-                  tooltip: 'Diğer seçenekler',
-                  icon: const Icon(Icons.more_vert),
-                  onPressed: onMore,
-                ),
           ],
         ),
         Expanded(
-          child: _refreshable(
-            ListView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: AppPageInsets.aboveBar(context, AppPageInsets.list),
-              children: [
-                if (notice != null) ...[
-                  notice!,
-                  const SizedBox(height: AppGaps.notice),
-                ],
-                _PersonSummary(page: page, scopeVisible: scopeVisible),
-                if (!page.isActive) ...[
-                  const SizedBox(height: AppGaps.notice),
-                  const AppInlineNotice(
-                    margin: EdgeInsets.zero,
-                    message:
-                        'Pasif kişi. Yeni satış ve alım yazılmaz; tahsilat ve '
-                        'ödeme yazılır.',
-                  ),
-                ],
-                if (actions.isNotEmpty) ...[
-                  const SizedBox(height: AppGaps.block),
-                  Row(
-                    children: [
-                      for (final (index, (label, onPressed))
-                          in actions.indexed) ...[
-                        if (index > 0) const SizedBox(width: AppSpacing.small),
-                        Expanded(
-                          child: FilledButton(
-                            onPressed: onPressed,
-                            child: Text(label),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ],
-                if (page.records.isNotEmpty) ...[
-                  const SizedBox(height: AppGaps.section),
-                  const AppSectionHeader(title: 'Taksitli kayıtlar'),
-                  DebtSectionCard(
-                    children: [
-                      for (final record in page.records)
-                        DebtBookItemRow(
-                          item: record,
-                          onTap: () => onOpenRecord?.call(record),
-                        ),
-                    ],
-                  ),
-                ],
-                const SizedBox(height: AppGaps.section),
-                AppSectionHeader(
-                  title: 'Hareketler',
-                  padding: EdgeInsets.zero,
-                  // Uygulamanın filtre simgesi: kapalıyken kaydırıcı,
-                  // süzgeç açıkken dolu huni (24 Kasım 2026).
-                  trailing: IconButton(
-                    onPressed: onFilter,
-                    tooltip: 'Filtre',
-                    icon: Icon(
-                      filterLabels.isEmpty ? Icons.tune : Icons.filter_alt,
-                    ),
-                  ),
-                ),
-                if (filterLabels.isNotEmpty) ...[
-                  Wrap(
-                    spacing: AppGaps.chip,
-                    runSpacing: AppGaps.chip,
-                    children: [
-                      InputChip(
-                        label: Text(filterLabels.join(' · ')),
-                        onDeleted: onClearFilter,
-                        deleteButtonTooltipMessage: 'Süzgeci kaldır',
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: AppGaps.notice),
-                ],
-                if (movements.isEmpty && filterLabels.isNotEmpty)
-                  AppNoResultsView(
-                    reason: AppNoResultsReason.filter,
-                    title: 'Bu süzgece uyan hareket yok',
-                    actionLabel: 'Filtreyi temizle',
-                    onAction: onClearFilter,
-                  )
-                else if (movements.isEmpty)
-                  const AppSectionEmpty('Henüz hareket yok.')
-                else
-                  AppCard(
-                    padding: EdgeInsets.zero,
-                    child: Column(
-                      children: [
-                        for (final (index, activity) in movements.indexed) ...[
-                          if (index > 0)
-                            const Divider(
-                              height: 1,
-                              indent: AppIconCapsule.rowInset,
-                            ),
-                          ActivityTile(
-                            activity: activity,
-                            // Kişinin kendi sayfasında başlık kişinin adını
-                            // tekrar etmez; adın yerine kaydın türü yazılır.
-                            title: activity.title == page.name
-                                ? personMovementTitle(activity)
-                                : null,
-                            hideParty: page.name,
-                            onTap: () => onOpenMovement?.call(activity),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                if (hasMore) ...[
-                  const SizedBox(height: AppGaps.card),
-                  Center(
-                    child: isLoadingMore
-                        ? const Padding(
-                            padding: EdgeInsets.all(AppSpacing.compact),
-                            child: CircularProgressIndicator(),
-                          )
-                        : AppTextAction(
-                            label: 'Daha eski hareketler',
-                            onPressed: onLoadMore,
-                          ),
-                  ),
-                ],
-              ],
-            ),
-          ),
+          child: refresh == null
+              ? list
+              : RefreshIndicator(onRefresh: refresh, child: list),
         ),
       ],
     );
   }
 
-  Widget _refreshable(Widget list) {
-    final refresh = onRefresh;
-    return refresh == null
-        ? list
-        : RefreshIndicator(onRefresh: refresh, child: list);
+  /// Kart: tek yönlü kişide gri bölüm `Gecikmiş` / `Sıradaki vade`; iki
+  /// yönlü kişide `Alacağınız` / `Borcunuz` (altlarında durum yok).
+  Widget _summary(BuildContext context) {
+    final twoWay = page.owesYou && page.youOwe;
+    final scope = scopeVisible ? page.scope?.label : null;
+    final DebtSide side = page.youOwe && !page.owesYou
+        ? DebtSide.payable
+        : DebtSide.receivable;
+    final String kind;
+    final String amount;
+    final List<DebtInfoCell> cells;
+    if (twoWay) {
+      // Net ve tarafı sunucudan (istemci çıkarma yapmaz).
+      kind = page.netSide == DebtSide.payable
+          ? 'Net borcunuz'
+          : 'Net alacağınız';
+      amount = page.netAmount;
+      cells = [
+        DebtInfoCell(
+          icon: Icons.south_west,
+          iconColor: debtSideColor(context, DebtSide.receivable),
+          label: 'Alacağınız',
+          value: _money(page.owedToYou),
+        ),
+        DebtInfoCell(
+          icon: Icons.north_east,
+          iconColor: debtSideColor(context, DebtSide.payable),
+          label: 'Borcunuz',
+          value: _money(page.owedByYou),
+        ),
+      ];
+    } else {
+      final receivable = side == DebtSide.receivable;
+      kind = !page.owesYou && !page.youOwe
+          ? 'Hesap kapalı'
+          : receivable
+          ? 'Alacağınız'
+          : 'Borcunuz';
+      amount = receivable ? page.owedToYou : page.owedByYou;
+      final overdue = receivable ? page.overdueReceivable : page.overduePayable;
+      final nextDate = receivable
+          ? page.nextReceivableDueDate
+          : page.nextPayableDueDate;
+      final nextAmount = receivable
+          ? page.nextReceivableDueAmount
+          : page.nextPayableDueAmount;
+      cells = [
+        if (isPositiveAmount(overdue))
+          DebtInfoCell(
+            icon: Icons.schedule,
+            label: 'Gecikmiş',
+            value: debtWholeAmount(overdue),
+            alert: true,
+          ),
+        if (nextDate != null)
+          DebtInfoCell(
+            icon: Icons.event_outlined,
+            label: 'Sıradaki vade',
+            value:
+                '${DateText.dayMonth(nextDate)} · ${debtWholeAmount(nextAmount)}',
+          ),
+      ];
+    }
+    return DebtSummaryCard(
+      leading: PersonInitials(name: page.name),
+      kind: [kind, ?scope].join(' · '),
+      amount: amount,
+      cells: cells,
+    );
   }
+
+  static String _money(String amount) => debtMoney(amount);
+
+  List<Widget> _openSection(BuildContext context, DateTime day) {
+    final lines = page.openLines;
+    final records = page.records;
+    if (lines.isEmpty && records.isEmpty) return const [];
+    bool overdueLine(CounterpartyOpenLine line) {
+      final due = line.dueDate == null
+          ? null
+          : DateTime.tryParse(line.dueDate!);
+      return due != null &&
+          due.isBefore(DateTime(day.year, day.month, day.day));
+    }
+
+    // Sıra: gecikenler, vadeliler, vadesizler; taksitli kayıt kendi
+    // bölümünün içinde (sunucunun sırası korunur).
+    final rows = <Widget>[
+      for (final line in lines.where(overdueLine)) _line(line, day),
+      for (final record in records)
+        if (record.section == DebtBookSection.overdue) _record(record),
+      for (final line in lines)
+        if (!overdueLine(line) && line.dueDate != null) _line(line, day),
+      for (final record in records)
+        if (record.section == DebtBookSection.dated) _record(record),
+      for (final line in lines)
+        if (line.dueDate == null) _line(line, day),
+      for (final record in records)
+        if (record.section == DebtBookSection.undated) _record(record),
+    ];
+    return [
+      const SizedBox(height: AppGaps.section),
+      AppSectionHeader(title: 'Açık kalemler', trailing: DebtTodayLabel(day)),
+      DebtSectionCard(children: rows),
+    ];
+  }
+
+  Widget _line(CounterpartyOpenLine line, DateTime day) => DebtOpenLineRow(
+    line: line,
+    today: day,
+    onTap: onOpenLine == null ? null : () => onOpenLine!(line),
+  );
+
+  Widget _record(DebtBookItem record) => DebtBookItemRow(
+    item: record,
+    sideMark: true,
+    onTap: onOpenRecord == null ? null : () => onOpenRecord!(record),
+  );
+
+  List<Widget> _movementSection(BuildContext context) {
+    final shown = movements.take(movementLimit).toList();
+    return [
+      const SizedBox(height: AppGaps.section),
+      AppSectionHeader(
+        title: 'Hareketler',
+        padding: EdgeInsets.zero,
+        trailing: shown.isEmpty
+            ? null
+            : Transform.translate(
+                offset: const Offset(AppSpacing.small, 0),
+                child: AppTextAction(
+                  label: 'Tümü',
+                  trailingIcon: Icons.chevron_right,
+                  onPressed: onOpenAll,
+                ),
+              ),
+      ),
+      if (shown.isEmpty)
+        const AppSectionEmpty('Henüz hareket yok.')
+      else
+        DebtRowsCard(
+          children: [
+            for (final activity in shown)
+              debtLedgerRow(
+                activity,
+                personName: page.name,
+                balanceAfter: runningBalances[activity.activityId],
+                onTap: onOpenMovement == null
+                    ? null
+                    : () => onOpenMovement!(activity),
+              ),
+          ],
+        ),
+    ];
+  }
+}
+
+/// Kişinin hareketi defter satırı olarak (H2). Taraf hareketin yönüdür;
+/// işaret kişinin size borcuna etkisidir (satış ve verilen borç artırır,
+/// tahsilat ve silme azaltır; borç tarafında tersi).
+Widget debtLedgerRow(
+  FinancialActivity activity, {
+  required String personName,
+  String? balanceAfter,
+  VoidCallback? onTap,
+}) {
+  final payable = activity.direction == ActivityDirection.payable;
+  final side = payable ? DebtSide.payable : DebtSide.receivable;
+  final grows = switch (activity.kind) {
+    ActivityKind.counterpartyCharge ||
+    ActivityKind.counterpartyLoan ||
+    ActivityKind.debtOpening => true,
+    _ => false,
+  };
+  final kind = personMovementTitle(activity);
+  final title = activity.title.isEmpty || activity.title == personName
+      ? kind
+      : activity.title;
+  final detail = activity.kind == ActivityKind.counterpartySettlement
+      ? (activity.sourceName ?? activity.destinationName ?? kind)
+      : kind;
+  final day = DateText.dayMonth(activity.activityDate);
+  final icon = switch (activity.kind) {
+    ActivityKind.counterpartyCharge =>
+      payable ? Icons.shopping_bag_outlined : Icons.sell_outlined,
+    ActivityKind.counterpartySettlement =>
+      payable ? Icons.north_east : Icons.south_west,
+    ActivityKind.counterpartyLoan =>
+      payable ? Icons.payments_outlined : Icons.volunteer_activism_outlined,
+    ActivityKind.counterpartyWriteOff => Icons.money_off_outlined,
+    _ => activityIcon(activity),
+  };
+  return DebtLedgerRow(
+    icon: icon,
+    side: side,
+    title: title,
+    subtitle: title == detail ? day : '$detail · $day',
+    amount: activity.amount,
+    increases: grows != payable,
+    balanceAfter: balanceAfter,
+    cancelled: activity.isCancelled,
+    onTap: onTap,
+  );
 }
 
 /// Kişi sayfasındaki hareketin kısa adı: kişi zaten başlıkta olduğu için
@@ -246,212 +336,12 @@ String personMovementTitle(FinancialActivity activity) {
     ActivityKind.counterpartyCharge =>
       payable ? 'Vadeli alım' : 'Veresiye satış',
     ActivityKind.counterpartySettlement => payable ? 'Ödeme' : 'Tahsilat',
+    ActivityKind.counterpartyLoan => payable ? 'Alınan borç' : 'Verilen borç',
+    ActivityKind.counterpartyWriteOff =>
+      payable ? 'Borç silindi' : 'Alacak silindi',
     _ => activity.kindLabel,
   };
 }
 
-/// Koyu özet kartı: kişinin türü, açık taraf(lar), gecikmiş ve sıradaki vade.
-class _PersonSummary extends StatelessWidget {
-  const _PersonSummary({required this.page, required this.scopeVisible});
-
-  final CounterpartyPageData page;
-  final bool scopeVisible;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final onInk = DebtInkCard.onInk(context);
-    final muted = DebtInkCard.onInkMuted(context);
-    final small = theme.textTheme.bodySmall?.copyWith(color: muted);
-    final kind = !scopeVisible || page.scope == null
-        ? null
-        : page.scope == TransactionScope.business
-        ? 'İşletme · cari hesap'
-        : 'Şahsi';
-    final sides = [
-      if (page.owesYou)
-        _Side(
-          label: 'Alacağınız',
-          amount: page.owedToYou,
-          overdue: page.overdueReceivable,
-          nextDate: page.nextReceivableDueDate,
-          nextAmount: page.nextReceivableDueAmount,
-        ),
-      if (page.youOwe)
-        _Side(
-          label: 'Borcunuz',
-          amount: page.owedByYou,
-          overdue: page.overduePayable,
-          nextDate: page.nextPayableDueDate,
-          nextAmount: page.nextPayableDueAmount,
-        ),
-    ];
-    final sentence = [
-      page.name,
-      ?kind,
-      for (final side in sides) side.sentence,
-      if (sides.isEmpty) 'Hesap kapalı',
-      if (page.records.isNotEmpty) 'Taksitli kayıtlar dahil',
-    ].join('. ');
-    return Semantics(
-      label: sentence,
-      excludeSemantics: true,
-      child: DebtInkCard(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (kind != null) ...[
-              Text(kind, style: small),
-              const SizedBox(height: AppSpacing.small),
-            ],
-            if (sides.isEmpty) ...[
-              Text(
-                'Hesap kapalı',
-                style: theme.textTheme.titleLarge?.copyWith(
-                  fontSize: AppTextSizes.metric,
-                  fontWeight: FontWeight.w700,
-                  color: onInk,
-                ),
-              ),
-              const SizedBox(height: AppSpacing.xSmall),
-              Text('Bakiye yok', style: small),
-            ] else if (sides.length == 1)
-              _SideBlock(side: sides.single, large: true)
-            else
-              IntrinsicHeight(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Expanded(child: _SideBlock(side: sides[0], large: false)),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.compact,
-                      ),
-                      child: VerticalDivider(
-                        width: 1,
-                        thickness: 1,
-                        color: onInk.withValues(alpha: 0.2),
-                      ),
-                    ),
-                    Expanded(child: _SideBlock(side: sides[1], large: false)),
-                  ],
-                ),
-              ),
-            if (page.records.isNotEmpty) ...[
-              const SizedBox(height: AppSpacing.small),
-              Text('Taksitli kayıtlar dahil', style: small),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _Side {
-  const _Side({
-    required this.label,
-    required this.amount,
-    required this.overdue,
-    required this.nextDate,
-    required this.nextAmount,
-  });
-
-  final String label;
-  final String amount;
-  final String overdue;
-  final String? nextDate;
-  final String nextAmount;
-
-  bool get hasOverdue => isPositiveAmount(overdue);
-
-  String get overdueText => '${MoneyText.format(overdue, 'TRY')} gecikmiş';
-
-  String? get nextText {
-    final date = nextDate;
-    if (date == null) return null;
-    final partial = isPositiveAmount(nextAmount) && nextAmount != amount;
-    return partial
-        ? 'Sıradaki vade ${DateText.dayMonth(date)} · '
-              '${MoneyText.format(nextAmount, 'TRY')}'
-        : 'Sıradaki vade ${DateText.dayMonth(date)}';
-  }
-
-  String get sentence => [
-    '$label ${MoneyText.format(amount, 'TRY')}',
-    if (hasOverdue) overdueText,
-    ?nextText,
-  ].join(', ');
-}
-
-class _SideBlock extends StatelessWidget {
-  const _SideBlock({required this.side, required this.large});
-
-  final _Side side;
-
-  /// Tek taraf açıksa tutar 28, iki taraf yan yanaysa 22.
-  final bool large;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final onInk = DebtInkCard.onInk(context);
-    final muted = DebtInkCard.onInkMuted(context);
-    final alert = DebtInkCard.alertOnInk(context);
-    final small = theme.textTheme.bodySmall?.copyWith(color: muted);
-    final next = side.nextText;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          side.label,
-          style: theme.textTheme.titleSmall?.copyWith(
-            fontSize: large ? AppTextSizes.compact : AppTextSizes.caption,
-            fontWeight: large ? FontWeight.w600 : FontWeight.w400,
-            color: large ? onInk : muted,
-          ),
-        ),
-        const SizedBox(height: AppSpacing.xSmall),
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: Alignment.centerLeft,
-          child: Text(
-            MoneyText.format(side.amount, 'TRY'),
-            maxLines: 1,
-            style: theme.textTheme.headlineSmall?.copyWith(
-              fontSize: large ? AppTextSizes.amount : AppTextSizes.metric,
-              fontWeight: FontWeight.w700,
-              fontFeatures: AppTypography.tabularFigures,
-              letterSpacing: 0,
-              color: onInk,
-            ),
-          ),
-        ),
-        if (side.hasOverdue) ...[
-          const SizedBox(height: AppSpacing.small),
-          Row(
-            children: [
-              Icon(Icons.schedule, size: AppTextSizes.body, color: alert),
-              const SizedBox(width: AppSpacing.xSmall),
-              Flexible(
-                child: Text(
-                  side.overdueText,
-                  style: small?.copyWith(
-                    color: alert,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ],
-        if (next != null) ...[
-          SizedBox(
-            height: side.hasOverdue ? AppSpacing.xSmall : AppSpacing.small,
-          ),
-          Text(next, style: small),
-        ],
-      ],
-    );
-  }
-}
+/// Kuruşlu tutar (gri bölümdeki iki yönlü kişinin tutarları).
+String debtMoney(String amount) => MoneyText.format(amount, 'TRY');

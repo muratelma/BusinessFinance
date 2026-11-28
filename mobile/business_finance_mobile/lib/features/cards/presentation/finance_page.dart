@@ -1948,7 +1948,9 @@ class _StatementSheetState extends State<_StatementSheet> {
             snapshot.connectionState == ConnectionState.done &&
             !snapshot.hasError;
         final value = ready ? snapshot.data : null;
+        // Düğme varsa alt boşluğu o taşır (`AppSheetInsets.actionsOf`).
         return SafeArea(
+          bottom: !(value != null && !value.isPaid),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -2015,7 +2017,7 @@ class _StatementSheetState extends State<_StatementSheet> {
               if (value != null && !value.isPaid) ...[
                 const Divider(height: 1),
                 Padding(
-                  padding: AppSheetInsets.actions,
+                  padding: AppSheetInsets.actionsOf(context),
                   child: SizedBox(
                     width: double.infinity,
                     child: FilledButton(

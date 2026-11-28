@@ -159,14 +159,14 @@ class _ConfirmPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final record = subject;
-    // Alt boşluk ortak kuraldır: sistem çubuğunun payı eklenmez (25 Kasım
-    // 2026); panel yazı düğmesiyle bittiği için `textActionBottom`.
+    // Alt boşluk ortak kuraldır (`AppSheetInsets.actionsBottom`); panel yazı
+    // düğmesiyle bittiği için 4 dp az.
     return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(
         AppSheetInsets.edge,
         AppSheetInsets.top(context),
         AppSheetInsets.edge,
-        AppSheetInsets.textActionBottom,
+        AppSheetInsets.textActionBottomOf(context),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,

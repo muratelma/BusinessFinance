@@ -86,6 +86,9 @@ public sealed record ApplyDebtDiscountRequest(
     Guid? ClientRequestId = null);
 
 /// <summary>Plan değişikliği: kalan yeni takvime bölünür.</summary>
+/// <summary>Kaydın adı; kişisiz kayıtta boş olamaz.</summary>
+public sealed record RenameDebtRequest(string? Description, string AsOfDate);
+
 public sealed record ChangeDebtPlanRequest(
     string PlanKind,
     string? FirstDueDate,

@@ -15,6 +15,8 @@ import '../data/activity_models.dart';
 import '../../finance_pages/data/finance_page_models.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/theme/app_radius.dart';
+import '../../debt_book/data/debt_book_models.dart'
+    show CounterpartyChargeStatus, isPositiveAmount;
 import 'activity_tile.dart' show activityIcon, moneyEffectOf;
 
 /// The detail behind a feed row: a shared header plus the fields that only make
@@ -31,7 +33,12 @@ class ActivityDetailSheet extends StatelessWidget {
     this.errorMessage,
     this.onShowDayClose,
     this.onDiscount,
+    this.chargeStatus,
   });
+
+  /// Satış ya da alımın ödeme durumu (vade, alınan, kalan; §6.28). Verilirse
+  /// satırlar üç kümede: `Kayıt` · `Ödeme durumu` · `Bu kayıttan sonra`.
+  final Future<CounterpartyChargeStatus>? chargeStatus;
 
   /// Alım ya da satışa indirim (kişinin hesabı); verilirse iptalin üstünde
   /// çerçeveli düğme.
@@ -65,12 +72,16 @@ class ActivityDetailSheet extends StatelessWidget {
       // Nötr hareketin adı türüdür: transfer, kart ödemesi, borç ödemesi.
       ActivityEffect.neutral => activity.kindLabel,
     };
+    // Kişinin satış ve alımında kategori başlığın altında yazar (`Kayıt`
+    // bölümü kısaldı; kullanıcı, 27 Kasım 2026).
+    final category = chargeStatus != null ? activity.categoryName : null;
     final subtitle = [
-      effectLabel,
+      category ?? effectLabel,
       if (activity.scope != null) activity.scope!.label,
     ].join(' · ');
 
     return SafeArea(
+      bottom: false,
       child: SingleChildScrollView(
         padding: AppSheetInsets.detail(context),
         child: Column(
@@ -156,30 +167,39 @@ class ActivityDetailSheet extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  FutureBuilder<List<ActivityPartData>>(
-                    future: parts,
-                    builder: (context, partSnapshot) => AppDetailBlock(
-                      rows: [
-                        ..._rows(context),
-                        ..._partRows(
-                          partSnapshot.data,
-                          failed: partSnapshot.hasError,
-                        ),
-                        ..._balanceRows(
-                          context,
-                          balances == null ? const [] : snapshot.data,
-                          failed: snapshot.hasError,
-                        ),
-                      ],
+                  if (chargeStatus != null)
+                    ..._chargeGroups(
+                      context,
+                      balances == null ? const [] : snapshot.data,
+                      failed: snapshot.hasError,
+                    )
+                  else
+                    FutureBuilder<List<ActivityPartData>>(
+                      future: parts,
+                      builder: (context, partSnapshot) => AppDetailBlock(
+                        rows: [
+                          ..._rows(context),
+                          ..._partRows(
+                            partSnapshot.data,
+                            failed: partSnapshot.hasError,
+                          ),
+                          ..._balanceRows(
+                            context,
+                            balances == null ? const [] : snapshot.data,
+                            failed: snapshot.hasError,
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
                   ?_flipNote(context, snapshot.data),
                 ],
               ),
             ),
             const SizedBox(height: AppSpacing.compact),
             if (errorMessage != null) AppFormError(message: errorMessage!),
-            if (onDiscount != null && !activity.isCancelled) ...[
+            if (onDiscount != null &&
+                !activity.isCancelled &&
+                onCancel == null) ...[
               OutlinedButton(
                 onPressed: onDiscount,
                 child: const Text('İndirim yap'),
@@ -188,6 +208,7 @@ class ActivityDetailSheet extends StatelessWidget {
             ],
             _Actions(
               activity: activity,
+              onDiscount: onDiscount,
               effectLabel: effectLabel,
               onCancel: onCancel,
               isCancelling: isCancelling,
@@ -480,6 +501,126 @@ class ActivityDetailSheet extends StatelessWidget {
     ],
   };
 
+  /// Satış ya da alımın üç kümesi (§6.28): kaydın kimliği, ödeme durumu
+  /// (sunucudan), kişinin bu kayıttan sonraki bakiyesi.
+  List<Widget> _chargeGroups(
+    BuildContext context,
+    List<ActivityBalance>? balanceData, {
+    required bool failed,
+  }) {
+    final theme = Theme.of(context);
+    final surfaces = AppSurfaces.of(context);
+    final colors = AppFinanceColors.of(context);
+    Widget caption(String text) => Padding(
+      padding: const EdgeInsets.only(
+        top: AppSpacing.small,
+        bottom: AppSpacing.xSmall,
+        left: AppSpacing.xxSmall,
+      ),
+      child: Text(
+        text,
+        style: theme.textTheme.labelMedium?.copyWith(
+          color: surfaces.inkMuted,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    );
+    final receivable = activity.direction != ActivityDirection.payable;
+    final source = activity.sourceName;
+    final balanceRows = _balanceRows(context, balanceData, failed: failed);
+    return [
+      caption('Kayıt'),
+      AppDetailBlock(
+        rows: [
+          AppDetailRow(
+            icon: Icons.event_outlined,
+            label: 'Tarih',
+            value: DateText.dayMonthYear(activity.activityDate),
+          ),
+          if (source != null)
+            AppDetailRow(
+              icon: Icons.group_outlined,
+              label: 'Karşı taraf',
+              value: source,
+            ),
+        ],
+      ),
+      caption('Ödeme durumu'),
+      FutureBuilder<CounterpartyChargeStatus>(
+        future: chargeStatus,
+        builder: (context, statusSnapshot) {
+          final status = statusSnapshot.data;
+          if (status == null) {
+            return AppDetailBlock(
+              rows: [
+                AppDetailRow(
+                  icon: Icons.hourglass_bottom,
+                  label: 'Kalan',
+                  value: statusSnapshot.hasError ? 'Okunamadı' : '…',
+                ),
+              ],
+            );
+          }
+          final due = status.dueDate == null
+              ? null
+              : DateTime.tryParse(status.dueDate!);
+          final today = DateTime.now();
+          final day = DateTime(today.year, today.month, today.day);
+          final late =
+              due != null && due.isBefore(day) && isPositiveAmount(status.open);
+          return AppDetailBlock(
+            rows: [
+              if (status.dueDate != null)
+                AppDetailRow(
+                  icon: Icons.event_available_outlined,
+                  label: 'Vade',
+                  trailing: Text.rich(
+                    TextSpan(
+                      children: [
+                        TextSpan(text: DateText.dayMonthYear(status.dueDate!)),
+                        if (late)
+                          TextSpan(
+                            text:
+                                ' · ${day.difference(due).inDays} gün gecikti',
+                            style: TextStyle(
+                              color: colors.expense,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                      ],
+                    ),
+                    textAlign: TextAlign.right,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ),
+              AppDetailRow(
+                icon: receivable ? Icons.south_west : Icons.north_east,
+                label: receivable ? 'Alınan' : 'Ödenen',
+                value: MoneyText.format(status.settled, activity.currency),
+              ),
+              AppDetailRow(
+                icon: Icons.hourglass_bottom,
+                label: 'Kalan',
+                trailing: Text(
+                  MoneyText.format(status.open, activity.currency),
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+      if (balanceRows.isNotEmpty) ...[
+        caption('Bu kayıttan sonra'),
+        AppDetailBlock(rows: balanceRows),
+      ],
+    ];
+  }
+
   List<AppDetailRow> _rows(BuildContext context) {
     AppDetailRow row(IconData icon, String label, String value) =>
         AppDetailRow(icon: icon, label: label, value: value);
@@ -723,9 +864,14 @@ class _Actions extends StatelessWidget {
     required this.onCancel,
     required this.isCancelling,
     this.onShowDayClose,
+    this.onDiscount,
   });
 
   final VoidCallback? onShowDayClose;
+
+  /// Verilirse iptalin yanında `İndirim yap` (iki düğme yan yana; 27 Kasım
+  /// 2026, panel kısaldı).
+  final VoidCallback? onDiscount;
   final FinancialActivity activity;
   final String effectLabel;
   final Future<void> Function({bool withPaidNow})? onCancel;
@@ -825,23 +971,43 @@ class _Actions extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           ?neutralNote,
-          OutlinedButton.icon(
-            onPressed: isCancelling ? null : () => _confirm(context),
-            style: OutlinedButton.styleFrom(
-              minimumSize: const Size.fromHeight(AppSizes.button),
-            ),
-            icon: isCancelling
-                ? const SizedBox.square(
-                    dimension: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.block),
-            label: const Text('Hareketi iptal et'),
-          ),
+          if (onDiscount != null)
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: onDiscount,
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size.fromHeight(AppSizes.button),
+                    ),
+                    child: const Text('İndirim yap'),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.small),
+                Expanded(child: _cancelButton(context, 'İptal et')),
+              ],
+            )
+          else
+            _cancelButton(context, 'Hareketi iptal et'),
         ],
       ),
     );
   }
+
+  Widget _cancelButton(BuildContext context, String label) =>
+      OutlinedButton.icon(
+        onPressed: isCancelling ? null : () => _confirm(context),
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size.fromHeight(AppSizes.button),
+        ),
+        icon: isCancelling
+            ? const SizedBox.square(
+                dimension: 18,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : const Icon(Icons.block),
+        label: Text(label),
+      );
 
   Future<void> _confirm(BuildContext context) async {
     final subject = AppConfirmSubject(

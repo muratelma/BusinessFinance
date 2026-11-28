@@ -382,6 +382,27 @@ void main() {
 
 /// Yeni kayıt formunun okuduğu ve yazdığı uçlar; diğerleri çağrılmaz.
 class _FakeDebtBook implements DebtBookRepositoryContract {
+  @override
+  Future<void> createWriteOff(
+    String counterpartyId,
+    Map<String, Object?> body,
+  ) async {}
+
+  @override
+  Future<Map<String, String>> loadRunningBalances(
+    String counterpartyId,
+  ) async => const {};
+
+  @override
+  Future<CounterpartyChargeStatus> loadChargeStatus(
+    String chargeId, {
+    required String asOfDate,
+  }) async => const CounterpartyChargeStatus(
+    amount: '0.0000',
+    settled: '0.0000',
+    open: '0.0000',
+  );
+
   final debts = <Map<String, Object?>>[];
 
   @override

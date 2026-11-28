@@ -54,4 +54,17 @@ abstract final class AppSizes {
   /// kutular eşit kalır (kullanıcı kararı, 26 Kasım 2026).
   static const double catalogLogo = 32;
   static const double catalogTile = 60;
+
+  /// Satırın simgesindeki taraf rozeti ve oku (borç-alacak: yeşil ↙ alacak
+  /// tarafı, kırmızı ↗ borç tarafı; kişi sayfası, 27 Kasım 2026).
+  static const double sideBadge = 18;
+  static const double sideBadgeIcon = 10;
+
+  /// Özet kartının gri bölümündeki küçük simge kapsülü (kişi ve kayıt
+  /// sayfası; pano 25'te seçilen −2 dp ölçü).
+  static const double infoCapsule = 24;
+
+  /// Kısa işlem kutusu (kişi sayfasındaki `Tahsilat`, `Satış`…): simge, ad
+  /// ve tek satır alt yazı.
+  static const double quickTile = 52;
 }

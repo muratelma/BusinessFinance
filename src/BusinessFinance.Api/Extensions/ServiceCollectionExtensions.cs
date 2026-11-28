@@ -104,6 +104,8 @@ public static class ServiceCollectionExtensions
         services.AddTransient<CancelCounterpartyLoanUseCase>();
         services.AddTransient<CreateCounterpartyWriteOffUseCase>();
         services.AddTransient<GetCounterpartyPageUseCase>();
+        services.AddTransient<GetCounterpartyRunningBalancesUseCase>();
+        services.AddTransient<GetCounterpartyChargeStatusUseCase>();
         services.AddTransient<CancelCounterpartyWriteOffUseCase>();
         services.AddTransient<CreateCreditCardUseCase>();
         services.AddTransient<GetCreditCardUseCase>();
@@ -157,6 +159,7 @@ public static class ServiceCollectionExtensions
         services.AddTransient<ReverseDebtPaymentUseCase>();
         services.AddTransient<ApplyDebtDiscountUseCase>();
         services.AddTransient<ChangeDebtPlanUseCase>();
+        services.AddTransient<RenameDebtUseCase>();
         services.AddTransient<CancelDebtUseCase>();
         services.AddTransient<GetDebtBookUseCase>();
         services.AddTransient<ListClosedDebtsUseCase>();

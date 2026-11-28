@@ -225,7 +225,8 @@ Panel başlığı `titleLarge` 22/700'dür.
 
 **Köşe yarıçapı ve düğme boyu sayıyla yazılmaz** (10 Kasım 2026): `AppRadius`
 (`card` 20, `field` 16, `inner` 12, `small` 8, `sheet` 28, `chip`) ve
-`AppSizes` (`button` 48, `menuButton` 40, `rowButton` 36; Özet'teki bütçe halkası `ring` 52 ve çizgisi `ringStroke` 5). Tek haneli yarıçap
+`AppSizes` (`button` 48, `menuButton` 40, `rowButton` 36; Özet'teki bütçe halkası `ring` 52 ve çizgisi `ringStroke` 5; borç-alacağın
+`sideBadge` 18, `sideBadgeIcon` 10, `infoCapsule` 24, `quickTile` 52). Tek haneli yarıçap
 grafik işaretidir ve ada bağlanmaz. Onay (`AppConfirmDialog`) 27 Kasım
 2026'dan beri alttan açılan paneldir ve panel kenarlarını kullanır.
 
@@ -2295,6 +2296,48 @@ Kararlar `stages/06.3-borc-alacak/05-EKRAN-TASARIMI.md` §6.10–§6.21 (panolar
 - Aşağıdaki 23 Kasım bölümünün özet sütunu (`DebtTotalColumn`) ve gri şeridi
   (`DebtScopeStrip`) kalktı.
 
+## Kişi sayfası, kayıt sayfası ve paneller · 27 Kasım 2026 (akşam)
+
+Kararlar `stages/06.3-borc-alacak/05-EKRAN-TASARIMI.md` §6.25–§6.40 (panolar
+19–37). Ortak parçalar `debt_person_parts.dart`; aşağıdaki 23 Kasım
+bölümünün koyu bakiye kartı ve `⋮` menüsü kalktı.
+
+- **Renk kuralı (§6.31):** yeşil ↙ alacak tarafı (satış, verilen borç,
+  tahsilat), kırmızı ↗ borç tarafı (alım, alınan borç, ödeme). Tutarlar
+  renksiz ve işaretli; bu sayfalarda mavi yoktur.
+- **`DebtSideMark`**: baş harf ya da simge + sağ altta taraf rozeti
+  (`AppSizes.sideBadge` 18, ok `sideBadgeIcon` 10). Kişinin ve kaydın her
+  satırında.
+- **`DebtSummaryCard`** + **`DebtInfoCell`**: üstte işaret, tür, kalan;
+  altta kartın devamı gri bölüm, iki hücre, simge `AppSizes.infoCapsule`
+  (24) kapsülde. Kişide tek yönlüyse `Gecikmiş` / `Sıradaki vade`, iki
+  yönlüyse yalnız `Alacağınız` / `Borcunuz` (kartta net). Kayıtta türe göre:
+  taksitlide `Ödenen` / `Sıradaki taksit`, kredide `Kalan anapara` /
+  `Sıradaki taksit`, tek ödemelide `Vade` / `Gecikmiş` ya da `Kalan gün`.
+- **`DebtPersonActions`** + **`DebtQuickTile`** (`AppSizes.quickTile` 52):
+  2×2 kısa kutu (`Tahsilat · Para aldım`, `Ödeme · Para verdim`, `Satış ·
+  Veresiye`, `Alım · Vadeli`), sol sütun yeşil sağ sütun kırmızı, sağda iki
+  satır boyu `Diğer`. Kayıt sayfasında tarafın rengiyle `Tahsilat` / `Ödeme`
+  + `İndirim`; kredide tek ortalı `Taksit öde`.
+- **`DebtActionSheet`** (`Diğer işlemler` ve genel `Ne oldu?`; 27 Kasım
+  gecesinden beri görünen başlık yok, ad yalnız ekran okuyucuda): iki sütun,
+  başlıkları `↙ Alacak tarafı` / `↗ Borç tarafı`; `Ne oldu?`da en altta tam
+  satır `Kredi çektim`.
+- **`DebtOpenLineRow`**, **`DebtLedgerRow`** (veresiye defteri satırı:
+  kişinin hesabına etkisiyle `+₺1.200` / `−₺500`, altında `Kalan ₺…`),
+  **`DebtRowsCard`** (satırlar kutu içinde), **`DebtMoreRow`** (kartın son
+  satırı gizli kalanları söyler: `2 taksit daha · son taksit 15 Mart 2027 ›`),
+  **`DebtTodayLabel`** (bölüm başlığının sağında soluk `Bugün 27 Kasım`).
+- **Ödeme panelinde kısayollar kutudur** (`AppPayAmountBlock`, §6.37): eşit
+  genişlikte, üstte ad, altta kuruşsuz tutar, seçili koyu ve tikli. Tek
+  kısayolda kutu yoktur: tutar dolu, altında soluk `Vadenin tutarı ₺…`,
+  değişince `Geri al`. **Ortak bileşendir**, Tekrarlayanlar'ın ödeme paneli
+  de aynı görünür.
+- `Kişiyi düzenle` ve `Kaydı düzenle` Tekrarlayanlar'ın düzenleme sayfası
+  kalıbındadır: yönetim satırları (`Kişiyi pasife al`, `Kişiyi sil`, `Kaydı
+  iptal et`) kaydet düğmesinin üstünde; ödeme planı satırları (`Ödeme şekli`,
+  `Taksit sayısı`, `İlk taksit`) Tekrarlayanlar'ın panellerini açar.
+
 ## Borç ve alacak · 23 Kasım 2026
 
 Tarif ve denetim `stages/06.3-borc-alacak/05-EKRAN-TASARIMI.md`; ortak
@@ -2470,7 +2513,7 @@ Kullanıcının emülatör incelemesinden; panolar ve kareler
   ve Borç ve alacak'ın Tahsilat/Ödeme paneli aynı parçalarla kurulur.
 - **`AppAccountField.asRow`**: kapalı alan grubun satırıdır (simge, etiket,
   ad, alt yazı, bakiye, ok); menü aynıdır. Seçilmemişte `Seçin` yazar.
-- **Eylem satırının altı 20 dp** (`AppSheetInsets.actions`; kullanıcı kararı):
+- **Eylem satırının altı 20 dp** (25 Kasım; 27 Kasım'da yerini sistem payı kuralına bıraktı, aşağıda) (`AppSheetInsets.actions`; kullanıcı kararı):
   16'da düğme hareket çizgisine yapışıyordu, sistem payının tamamı (32)
   çizgi kaybolunca altta boşluk bırakıyordu. Tam genişlik düğmenin üstüne
   ayrıca pay eklenmez (gövdenin 16'sı yeter).
@@ -2512,3 +2555,66 @@ Kullanıcının emülatör incelemesinden; panolar ve kareler
   (`toplam N ödeme`); ön değer yok. Düzenlemede yalnız vadeler (`Son vade`).
 - **`AppChoiceTile`** (`app_pay_parts.dart`): ödeme günü, ilk vade ve son vade
   kutucuğu; seçili beyaz zemin ve koyu çerçeve.
+
+## Panelin alt boşluğu, ortak seçim parçaları, borç-alacak kaydı · 27 Kasım 2026 (gece)
+
+- **Panelin en altındaki düğmenin altı sistem payıdır** (kullanıcı kararı,
+  telefon testine kadar; `AppSheetInsets.actionsBottom` / `actionsOf`).
+  Hareket çizgisi payın ortasında durduğundan düğme–çizgi boşluğu çizgi–ekran
+  kenarı boşluğuna eşit olur (Pixel 8'de pay 24 dp). Payı olmayan yüzeyde 20
+  dp, üç düğmeli gezinmede (pay > 32) pay + 12. Böyle bir panel altını
+  `SafeArea` ile ayrıca korumaz (`SafeArea(bottom: false)`); `SafeArea` + 24
+  düğmeyi 48 dp yukarıda tutuyordu. `AppFormSheet`, onay paneli
+  (`textActionBottomOf`, 4 dp az), ayrıntı gövdesi (`AppSheetInsets.detail`),
+  kart ekstresi ve taksit ayrıntısı bu kuralı okur. Sayfaların (panel değil)
+  altı `AppSheetInsets.actions` ve `SafeArea` ile kaldı.
+- **Seçim panellerinin parçaları ortaktır** (`core/widgets/app_choice_parts.dart`):
+  `AppSheetTitle` (22/700 + soru 14 soluk), `AppChoiceSummary` (gri, 14/600,
+  12 köşe), `AppChoiceLabel` (14/600), `AppChoiceNote`, `AppRadioCard` (16
+  köşe, ad 15/600, alt yazı 12), `AppMonthDayGrid`; kutular `AppChoiceTile`.
+  Tekrarlayanlar'ın Vade / Bitiş / Tekrar panelleri ve borç-alacağın `Kaydı
+  düzenle` panelleri bunlarla kurulur (borç-alacak kendi büyük ve kalın
+  kopyalarını kurmuştu; kutuda 16/700). `Başka` kutusu kalem simgeli `Başka
+  sayı`; elle yazılınca `Elle yazıldı · 12 taksit`.
+- **Kartın son satırı** (`DebtMoreRow`, `DebtSectionCard.footer`): üstünde
+  boydan boya çizgi, ortalı siyah yazı (`2 taksit daha` kalın, `· son taksit
+  15 Mart 2027` soluk) ve yazının hemen yanında ok.
+- **`Taksitler` sayfası** (`DebtSchedulePage`): ilerleme kartı (`1 / 6 taksit
+  alındı`, kalan, taksit başına parça: kapanan yeşil, geciken kırmızı, kalan
+  gri; altta yalnız geciken sayısı), yıllara bölünmüş tarih yapraklı satırlar,
+  ilk gelecek taksidin önünde `Bugün · 27 Kasım` çizgisi. Kapanan taksit
+  soluk; durumu yeşil tik + kapandığı gün + hesap. Tutar üst satırda.
+- **İndirim paneli** (`DebtDiscountSheet`) ödeme panelinin dilinde: kayıt
+  başlığı ve işareti, `İndirim · kalan ₺…` (satış/alımda `bedel`), gri tutar
+  bloğu, gün, taksitli kayıtta `Önce düşeceği taksit`, `Satışın geliri ·
+  Satış gününde azalır`, tek satır not, `İndirimi kaydet`. Kişi hapı yok.
+- **Filtre paneli** (`AppFilterSheet`) de alt boşluk kuralını okur
+  (`SafeArea(bottom: false)` + `actionsOf`; önceden `SafeArea` + 16 dp ≈ 40
+  dp); başlığın üstü ve altı `AppSheetInsets.header`, gövde 8 dp'den başlar
+  (form panelleriyle aynı aralık).
+- **Sonuç yok, bölüm içinde** (`AppNoResultsView(inSection: true)`): bölüm
+  başlığının (süzgeç düğmesiyle) altında ve altında başka satır olabilen
+  yerde üstte ve altta eşit 48 dp. Borç-alacağın beş listesi (ana sayfa,
+  Kişiler, Aktif olmayan kişiler, kapananlar, kişinin hareketleri) süzgeç
+  boş kalınca bunu çizer: `Bu filtreye uyan … yok`, seçili süzgeçler
+  cümlede, `Filtreyi temizle` hepsini sıfırlar (kapsam dahil).
+- **Boş liste kalan alanı doldurur** (`core/widgets/app_fill_list.dart`,
+  27 Kasım 2026): `AppFillList` listenin altına `SliverFillRemaining` koyar;
+  `AppEmptyFill` boş süzgeç bloğunu ve alt satırı yerleştirir. Alt satır
+  (`Kapanan alacaklar`, `Aktif olmayan kişiler`) kalan alanın dibinde,
+  ekranın alt kenarından 40 dp yukarıda; kısa ekranda alan kendi boyu kadar
+  uzar ve sayfa kayar, satır görünmez kalmaz. Blok üstü dolu sayfada
+  (borç-alacak ana sayfası) başlıktan sabit aralıkla (30 dp + bölüm içi 48),
+  üstü kısa sayfada (Kişiler, Aktif olmayan kişiler, kapananlar, kişinin
+  hareketleri) kalan alanda göze göre ortalı (üstte 1, altta 2 pay); kapananlar ve Aktif olmayan kişiler'de açıklama satırı dipte durur. Kişi oluştururken de not yazılır.
+- **Özet kartının gri bölümü tek bilgide tek satırdır** (`DebtSummaryCard`;
+  pano 41 G2): solda simge ve ad, sağda değer; iki bilgide iki hücre.
+- **Kişinin satış/alım ayrıntısı** (`ActivityDetailSheet`, `chargeStatus`
+  olduğunda): başlığın altında kategori ve kapsam (`Satış geliri · İşletme`),
+  `Kayıt` bölümünde tarih ve karşı taraf; `İndirim yap` ve `İptal et` yan
+  yana. İşlemler'deki öbür ayrıntılar değişmedi (ortak panel İşlemler turunda
+  ele alınacak).
+- **Kişi oluştur** (`CounterpartyEditPage.create`): Kişiler başlığındaki
+  simgeyle açılır; ad, kapsam, uygulamadan önceki bakiye, `Kişiyi oluştur`.
+  Not ve kişi yönetimi yalnız düzenlemededir; not alanı tek satırdır.
+

@@ -37,7 +37,14 @@ class AppNoResultsView extends StatelessWidget {
     this.message,
     this.actionLabel,
     this.onAction,
+    this.inSection = false,
   });
+
+  /// Bir bölüm başlığının altında, altında başka içerik olabilen yerde
+  /// (borç-alacak listeleri; 27 Kasım 2026): üstte ve altta eşit 48 dp
+  /// (alttaki 24 dp bir sonraki bölümün aralığıyla tamamlanır). Sayfanın
+  /// tek içeriği olduğunda varsayılan 120 dp kullanılır.
+  final bool inSection;
 
   final AppNoResultsReason reason;
   final String title;
@@ -77,9 +84,13 @@ class AppNoResultsView extends StatelessWidget {
       child: Padding(
         padding: EdgeInsets.fromLTRB(
           AppSpacing.xLarge,
-          short ? _shortTopGap : _topGap,
+          inSection
+              ? AppGaps.section * 2
+              : short
+              ? _shortTopGap
+              : _topGap,
           AppSpacing.xLarge,
-          AppSpacing.xLarge,
+          inSection ? AppGaps.section : AppSpacing.xLarge,
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,

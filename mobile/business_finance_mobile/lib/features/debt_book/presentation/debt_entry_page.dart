@@ -30,6 +30,8 @@ class DebtEntryPage extends StatefulWidget {
     super.key,
     this.person,
     this.prefill,
+    this.installments = false,
+    this.advanceSide,
     this.onSaved,
     this.changes,
   });
@@ -39,6 +41,12 @@ class DebtEntryPage extends StatefulWidget {
 
   /// Kişi sayfasından açıldıysa kişi; form onu değiştirmez.
   final DebtPersonChoice? person;
+
+  /// Taksitli seçili açılır (`Taksitli satış`, `Kredi çektim`).
+  final bool installments;
+
+  /// Avansın yönü hazır gelir (`Avans verdim` / `Avans aldım`).
+  final DebtSide? advanceSide;
 
   /// Belgeden gelen öneriler; kişi önerisi kilitlenmez.
   final DebtEntryPrefill? prefill;
@@ -152,6 +160,8 @@ class _DebtEntryPageState extends State<DebtEntryPage> {
             return DebtEntryFormView(
               kind: widget.kind,
               today: DateTime.now(),
+              initialInstallments: widget.installments,
+              initialAdvanceSide: widget.advanceSide ?? DebtSide.payable,
               initialPerson: widget.person ?? prefill?.person,
               initialAmount: prefill?.amount,
               initialDate: prefill?.date,
@@ -242,6 +252,7 @@ class _DebtPersonPickerSheetState extends State<DebtPersonPickerSheet> {
       (person) => person.name.toLowerCase() == lower,
     );
     return SafeArea(
+      bottom: false,
       child: Padding(
         padding: AppSheetInsets.detail(
           context,

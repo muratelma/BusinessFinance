@@ -8,64 +8,134 @@ import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_surfaces.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/widgets/app_date_leaf.dart';
-import '../../../core/widgets/app_icon_capsule.dart';
 import '../../../core/widgets/app_page_header.dart';
 import '../../../core/widgets/app_section_empty.dart';
 import '../../../core/widgets/app_section_header.dart';
 import '../data/debt_book_models.dart';
 import 'debt_book_parts.dart';
+import 'debt_person_parts.dart';
 
-/// Taksitli ya da kişisiz kaydın sayfası (`05-EKRAN-TASARIMI.md` §3.5).
-/// Veriyi okumaz; borcun cevabını ([record]) çizer.
+/// Taksitli ya da kişisiz kaydın sayfası (`05-EKRAN-TASARIMI.md`
+/// §6.32–§6.35, panolar 28–30): kart (işaret, tür ve kişi bağlantısı, kalan;
+/// gri bölüm), kutular (tarafın renginde tahsilat/ödeme ve indirim; kredide
+/// yalnız `Taksit öde`), taksitler (bugün başlıkta, gizli kalanlar kartın
+/// son satırında) ve tahsilatlar/ödemeler. Düzenle sağ üstte. Veriyi okumaz.
 class DebtRecordView extends StatelessWidget {
   const DebtRecordView({
     required this.record,
     super.key,
+    this.today,
     this.scopeVisible = false,
     this.onBack,
-    this.onMore,
+    this.onEdit,
     this.onPay,
+    this.onDiscount,
     this.onOpenPerson,
     this.onShowSchedule,
     this.onOpenClosing,
     this.notice,
     this.onRefresh,
-    this.moreMenu,
   });
 
-  /// Başlıktaki `⋮` yerine çizilen menü (canlı sayfa); verilmezse [onMore].
-  final Widget? moreMenu;
+  /// Kayıt sayfasında görünen açık taksit sayısı; fazlası takvim sayfasında.
+  static const int scheduleLimit = 3;
+
+  final DebtRecordData record;
+  final DateTime? today;
+  final bool scopeVisible;
+  final VoidCallback? onBack;
+  final VoidCallback? onEdit;
+  final VoidCallback? onPay;
+  final VoidCallback? onDiscount;
+  final VoidCallback? onOpenPerson;
+  final VoidCallback? onShowSchedule;
+  final ValueChanged<DebtRecordClosing>? onOpenClosing;
 
   /// Özetin üstündeki not (`Sayfa güncellenemedi.`).
   final Widget? notice;
   final Future<void> Function()? onRefresh;
 
-  /// Takvimde görünen açık taksit sayısı (K18).
-  static const int scheduleLimit = 3;
-
-  final DebtRecordData record;
-  final bool scopeVisible;
-  final VoidCallback? onBack;
-  final VoidCallback? onMore;
-  final VoidCallback? onPay;
-  final VoidCallback? onOpenPerson;
-  final VoidCallback? onShowSchedule;
-  final ValueChanged<DebtRecordClosing>? onOpenClosing;
-
-  String get _actionLabel => record.isInterestBearing
-      ? 'Taksit öde'
-      : record.side == DebtSide.receivable
-      ? 'Tahsilat kaydet'
-      : 'Ödeme kaydet';
+  bool get _receivable => record.side == DebtSide.receivable;
 
   @override
   Widget build(BuildContext context) {
+    final day = today ?? DateTime.now();
     final open = record.openInstallments;
     final closings = [
       for (final closing in record.closings)
         if (!closing.isCancelled) closing,
     ];
-    final closed = !isPositiveAmount(record.remaining);
+    final closed = record.isClosed;
+    final list = ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: AppPageInsets.aboveBar(context, AppPageInsets.list),
+      children: [
+        if (notice != null) ...[
+          notice!,
+          const SizedBox(height: AppGaps.notice),
+        ],
+        _summary(context, day),
+        if (!closed) ...[
+          const SizedBox(height: AppSpacing.compact),
+          _actions(context),
+        ],
+        if (record.isInstallment && open.isNotEmpty) ...[
+          const SizedBox(height: AppGaps.section),
+          AppSectionHeader(title: 'Taksitler', trailing: DebtTodayLabel(day)),
+          DebtSectionCard(
+            footer: open.length > scheduleLimit
+                ? DebtMoreRow(
+                    label: '${open.length - scheduleLimit} taksit daha',
+                    detail: open.last.dueDate == null
+                        ? null
+                        : 'son taksit ${DateText.dayMonthYear(open.last.dueDate!)}',
+                    onTap: onShowSchedule,
+                  )
+                : null,
+            children: [
+              for (final item in open.take(scheduleLimit))
+                _InstallmentRow(
+                  item: item,
+                  today: day,
+                  showInterest: record.isInterestBearing,
+                ),
+            ],
+          ),
+        ],
+        const SizedBox(height: AppGaps.section),
+        AppSectionHeader(title: _receivable ? 'Tahsilatlar' : 'Ödemeler'),
+        if (closings.isEmpty)
+          AppSectionEmpty(
+            _receivable ? 'Henüz tahsilat yok.' : 'Henüz ödeme yok.',
+          )
+        else
+          DebtRowsCard(
+            children: [
+              for (final closing in closings.reversed)
+                DebtLedgerRow(
+                  icon: closing.isDiscount
+                      ? Icons.percent
+                      : (_receivable ? Icons.south_west : Icons.north_east),
+                  side: record.side,
+                  title: closing.isDiscount
+                      ? 'İndirim'
+                      : (_receivable ? 'Tahsilat' : 'Ödeme'),
+                  subtitle: [
+                    if (!closing.isDiscount && closing.sourceName != null)
+                      closing.sourceName!,
+                    DateText.dayMonth(closing.date),
+                  ].join(' · '),
+                  amount: closing.amount,
+                  increases: !_receivable,
+                  onTap: onOpenClosing == null
+                      ? null
+                      : () => onOpenClosing!(closing),
+                ),
+            ],
+          ),
+      ],
+    );
+    final refresh = onRefresh;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -73,411 +143,233 @@ class DebtRecordView extends StatelessWidget {
           title: record.title,
           onBack: onBack,
           actions: [
-            moreMenu ??
-                IconButton(
-                  tooltip: 'Diğer seçenekler',
-                  icon: const Icon(Icons.more_vert),
-                  onPressed: onMore,
-                ),
+            IconButton(
+              tooltip: 'Düzenle',
+              icon: const Icon(Icons.edit_outlined),
+              onPressed: onEdit,
+            ),
           ],
         ),
         Expanded(
-          child: _refreshable(
-            ListView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: AppPageInsets.aboveBar(context, AppPageInsets.list),
-              children: [
-                if (notice != null) ...[
-                  notice!,
-                  const SizedBox(height: AppGaps.notice),
-                ],
-                _RecordSummary(
-                  record: record,
-                  scopeVisible: scopeVisible,
-                  onOpenPerson: onOpenPerson,
-                ),
-                if (!closed) ...[
-                  const SizedBox(height: AppGaps.block),
-                  FilledButton(onPressed: onPay, child: Text(_actionLabel)),
-                ],
-                if (record.isInstallment && open.isNotEmpty) ...[
-                  const SizedBox(height: AppGaps.section),
-                  const AppSectionHeader(title: 'Takvim'),
-                  DebtSectionCard(
-                    indent: AppIconCapsule.rowInset,
-                    children: [
-                      for (final item in open.take(scheduleLimit))
-                        _InstallmentRow(item: item),
-                      if (record.installments.length > scheduleLimit)
-                        _ShowAllRow(
-                          count: record.installments.length,
-                          onTap: onShowSchedule,
-                        ),
-                    ],
-                  ),
-                ],
-                const SizedBox(height: AppGaps.section),
-                AppSectionHeader(
-                  title: record.side == DebtSide.receivable
-                      ? 'Tahsilatlar'
-                      : 'Ödemeler',
-                ),
-                if (closings.isEmpty)
-                  AppSectionEmpty(
-                    record.side == DebtSide.receivable
-                        ? 'Henüz tahsilat yok.'
-                        : 'Henüz ödeme yok.',
-                  )
-                else
-                  DebtSectionCard(
-                    indent: AppIconCapsule.rowInset,
-                    children: [
-                      for (final closing in closings.reversed)
-                        _ClosingRow(
-                          closing: closing,
-                          paymentLabel: record.side == DebtSide.receivable
-                              ? 'Tahsilat'
-                              : 'Ödeme',
-                          onTap: () => onOpenClosing?.call(closing),
-                        ),
-                    ],
-                  ),
-              ],
-            ),
-          ),
+          child: refresh == null
+              ? list
+              : RefreshIndicator(onRefresh: refresh, child: list),
         ),
       ],
     );
   }
 
-  Widget _refreshable(Widget list) {
-    final refresh = onRefresh;
-    return refresh == null
-        ? list
-        : RefreshIndicator(onRefresh: refresh, child: list);
+  /// `2 taksit daha · son taksit 15 Mart 2027` (Y1).
+
+  IconData get _icon => record.isInstallment
+      ? (record.isInterestBearing
+            ? Icons.account_balance_outlined
+            : Icons.event_repeat)
+      : Icons.receipt_long_outlined;
+
+  String get _kind {
+    if (record.isInstallment) {
+      return _receivable ? 'Taksitli satış' : 'Taksitli borç';
+    }
+    final kind = _receivable ? 'Veresiye satış' : 'Vadeli alım';
+    return record.counterpartyName == null ? '$kind · kişisiz' : kind;
   }
-}
 
-/// Koyu özet kartı: kişi ve kapsam, kalan, taksit ilerlemesi, sıradaki ya da
-/// geciken taksit; faizlide kalan anapara.
-class _RecordSummary extends StatelessWidget {
-  const _RecordSummary({
-    required this.record,
-    required this.scopeVisible,
-    required this.onOpenPerson,
-  });
-
-  final DebtRecordData record;
-  final bool scopeVisible;
-  final VoidCallback? onOpenPerson;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final onInk = DebtInkCard.onInk(context);
-    final muted = DebtInkCard.onInkMuted(context);
-    final alert = DebtInkCard.alertOnInk(context);
-    final small = theme.textTheme.bodySmall?.copyWith(color: muted);
+  /// Kart; gri bölüm kaydın türüne göre (§6.32): taksitli alacakta Ödenen /
+  /// Sıradaki taksit, kredide Kalan anapara / Sıradaki taksit, tek ödemelide
+  /// Vade / Gecikmiş (ya da kalan gün).
+  Widget _summary(BuildContext context, DateTime day) {
     final open = record.openInstallments;
     final next = open.firstOrNull;
-    final total = record.installments.length;
-    final paid = record.paidCount;
+    final date = DateTime(day.year, day.month, day.day);
+    final cells = <DebtInfoCell>[];
+    if (record.isClosed) {
+      cells.add(
+        DebtInfoCell(icon: Icons.task_alt, label: 'Durum', value: 'Kapandı'),
+      );
+    } else if (record.isInstallment) {
+      if (record.isInterestBearing && record.remainingPrincipal != null) {
+        cells.add(
+          DebtInfoCell(
+            icon: Icons.account_balance_wallet_outlined,
+            label: 'Kalan anapara',
+            value: debtWholeAmount(record.remainingPrincipal!),
+          ),
+        );
+      } else {
+        cells.add(
+          DebtInfoCell(
+            icon: Icons.task_alt,
+            label: 'Ödenen',
+            value: '${record.paidCount}/${record.installments.length} taksit',
+          ),
+        );
+      }
+      if (next?.dueDate != null) {
+        cells.add(
+          DebtInfoCell(
+            icon: next!.isOverdue ? Icons.schedule : Icons.event_outlined,
+            label: next.isOverdue ? 'Gecikmiş taksit' : 'Sıradaki taksit',
+            value:
+                '${DateText.dayMonth(next.dueDate!)} · '
+                '${debtWholeAmount(next.openAmount)}',
+            alert: next.isOverdue,
+          ),
+        );
+      }
+    } else {
+      final due = next?.dueDate;
+      final dueDay = due == null ? null : DateTime.tryParse(due);
+      cells.add(
+        DebtInfoCell(
+          icon: Icons.event_outlined,
+          label: 'Vade',
+          value: due == null ? 'Vadesiz' : DateText.dayMonth(due),
+        ),
+      );
+      if (dueDay != null) {
+        final late = dueDay.isBefore(date);
+        cells.add(
+          DebtInfoCell(
+            icon: Icons.schedule,
+            label: late ? 'Gecikmiş' : 'Kalan gün',
+            value: late
+                ? '${date.difference(dueDay).inDays} gün'
+                : '${dueDay.difference(date).inDays} gün',
+            alert: late,
+          ),
+        );
+      }
+    }
     final scope = scopeVisible ? record.scope?.label : null;
     final person = record.counterpartyName;
-    final closed = !isPositiveAmount(record.remaining);
+    return DebtSummaryCard(
+      leading: DebtSideMark(
+        icon: _icon,
+        side: record.side,
+        paid: record.isInstallment ? record.paidCount : 0,
+        count: record.isInstallment ? record.installments.length : 0,
+      ),
+      kind: [_kind, ?scope].join(' · '),
+      link: person,
+      onLink: person == null ? null : onOpenPerson,
+      amount: record.remaining,
+      cells: cells,
+    );
+  }
 
-    final String? dueLine;
-    if (closed) {
-      dueLine = null;
-    } else if (next?.dueDate == null) {
-      dueLine = record.isInstallment ? null : 'Vadesiz';
-    } else if (record.isInstallment) {
-      dueLine = next!.isOverdue
-          ? '${next.sequence}. taksit gecikti · '
-                '${DateText.dayMonth(next.dueDate!)}'
-          : 'Sıradaki ${DateText.dayMonth(next.dueDate!)} · '
-                '${MoneyText.format(next.openAmount, 'TRY')}';
-    } else {
-      dueLine = next!.isOverdue
-          ? 'Vadesi geçti · ${DateText.dayMonth(next.dueDate!)}'
-          : 'Vade ${DateText.dayMonth(next.dueDate!)}';
+  /// Kutular: tarafın renginde tahsilat/ödeme ve indirim; kredide (faizli)
+  /// yalnız `Taksit öde`, ortalı tam satır.
+  Widget _actions(BuildContext context) {
+    final color = debtSideColor(context, record.side);
+    final arrow = _receivable ? Icons.south_west : Icons.north_east;
+    if (record.isInterestBearing) {
+      return DebtQuickTile(
+        icon: arrow,
+        iconColor: color,
+        label: 'Taksit öde',
+        hint: '',
+        centered: true,
+        onTap: onPay,
+      );
     }
-    final overdueLine = next?.isOverdue ?? false;
-
-    return Semantics(
-      container: true,
-      label: [
-        record.title,
-        ?person,
-        ?scope,
-        if (closed)
-          'Kapandı'
-        else
-          'Kalan ${MoneyText.format(record.remaining, 'TRY')}',
-        if (record.isInstallment) '$total taksitin $paid tanesi ödendi',
-        ?dueLine,
-      ].join('. '),
-      child: ExcludeSemantics(
-        child: DebtInkCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (person != null || scope != null) ...[
-                Row(
-                  children: [
-                    if (person != null)
-                      Expanded(
-                        child: Align(
-                          alignment: Alignment.centerLeft,
-                          child: InkWell(
-                            onTap: onOpenPerson,
-                            borderRadius: BorderRadius.circular(
-                              AppRadius.small,
-                            ),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                vertical: AppSpacing.xSmall,
-                              ),
-                              child: Text(
-                                '$person ›',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: small?.copyWith(
-                                  color: onInk,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      )
-                    else if (scope != null)
-                      // Kişisiz kayıtta kapsam satırın başındadır (kişi
-                      // sayfasındaki `İşletme · cari hesap` satırı gibi).
-                      Expanded(child: Text(scope, style: small)),
-                    if (person != null && scope != null)
-                      Text(scope, style: small),
-                  ],
-                ),
-                const SizedBox(height: AppSpacing.small),
-              ],
-              Text(
-                closed ? 'Kapandı' : 'Kalan',
-                style: theme.textTheme.titleSmall?.copyWith(
-                  fontSize: AppTextSizes.compact,
-                  color: onInk,
-                ),
-              ),
-              const SizedBox(height: AppSpacing.xSmall),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  MoneyText.format(record.remaining, 'TRY'),
-                  maxLines: 1,
-                  style: theme.textTheme.headlineSmall?.copyWith(
-                    fontSize: AppTextSizes.amount,
-                    fontWeight: FontWeight.w700,
-                    fontFeatures: AppTypography.tabularFigures,
-                    letterSpacing: 0,
-                    color: onInk,
-                  ),
-                ),
-              ),
-              if (record.isInterestBearing &&
-                  record.remainingPrincipal != null) ...[
-                const SizedBox(height: AppSpacing.xSmall),
-                Text(
-                  'Kalan anapara '
-                  '${MoneyText.format(record.remainingPrincipal!, 'TRY')}',
-                  style: small,
-                ),
-              ],
-              if (record.isInstallment && total > 0) ...[
-                const SizedBox(height: AppSpacing.compact),
-                _InkProgress(value: paid / total),
-                const SizedBox(height: AppSpacing.small),
-                Text('$paid/$total taksit ödendi', style: small),
-              ],
-              if (dueLine != null) ...[
-                const SizedBox(height: AppSpacing.xSmall),
-                Text(
-                  dueLine,
-                  style: overdueLine
-                      ? small?.copyWith(
-                          color: alert,
-                          fontWeight: FontWeight.w600,
-                        )
-                      : small,
-                ),
-              ],
-            ],
+    final pay = DebtQuickTile(
+      icon: arrow,
+      iconColor: color,
+      label: _receivable ? 'Tahsilat' : 'Ödeme',
+      hint: record.isInstallment
+          ? (_receivable ? 'Taksit aldım' : 'Taksit ödedim')
+          : (_receivable ? 'Para aldım' : 'Para verdim'),
+      onTap: onPay,
+    );
+    if (!record.canDiscount) return pay;
+    return Row(
+      children: [
+        Expanded(child: pay),
+        const SizedBox(width: AppSpacing.small),
+        Expanded(
+          child: DebtQuickTile(
+            icon: Icons.percent,
+            label: 'İndirim',
+            hint: 'Tutarı düşür',
+            onTap: onDiscount,
           ),
         ),
-      ),
+      ],
     );
   }
 }
 
-/// Koyu karttaki 6 dp ilerleme çizgisi. Oran yalnız çizimdir; sayı olarak
-/// altında `3/12 taksit ödendi` yazar.
-class _InkProgress extends StatelessWidget {
-  const _InkProgress({required this.value});
-
-  final double value;
-
-  @override
-  Widget build(BuildContext context) {
-    final onInk = DebtInkCard.onInk(context);
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(AppRadius.chip),
-      child: SizedBox(
-        height: AppSpacing.step6,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            ColoredBox(color: onInk.withValues(alpha: 0.2)),
-            FractionallySizedBox(
-              alignment: Alignment.centerLeft,
-              widthFactor: value.clamp(0, 1),
-              heightFactor: 1,
-              child: ColoredBox(color: onInk),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Takvim yaprağının genişliği (`AppDateLeaf`, 44×48); vadesiz satır aynı
-/// hizada başlar.
-const double _leafWidth = 44;
-
-/// Takvimin satırı: gün ve taksit sırası, tutar; gecikmede gider rengi,
-
-/// kısmen ödenmişte ödenen kısım.
+/// Açık taksit: gün yaprağı, `2. taksit` ve durum (gecikme ya da kalan gün);
+/// sağda kalan, faizlide altında faiz payı.
 class _InstallmentRow extends StatelessWidget {
-  const _InstallmentRow({required this.item});
+  const _InstallmentRow({
+    required this.item,
+    required this.today,
+    required this.showInterest,
+  });
 
   final DebtRecordInstallment item;
-
-  @override
-  Widget build(BuildContext context) {
-    final due = item.dueDate;
-    final date = due == null ? 'Vadesiz' : DateText.dayMonth(due);
-    final paidPart = item.isPartlyPaid
-        ? '${MoneyText.format(item.paidAmount, 'TRY')} ödendi'
-        : null;
-    return DebtRowFrame(
-      leading: due == null
-          ? const SizedBox(width: _leafWidth)
-          : AppDateLeaf.fromDate(DateTime.parse(due), urgent: item.isOverdue),
-      title: '${item.sequence}. taksit',
-      trailing: DebtRowAmount(item.openAmount),
-      subtitle: item.isOverdue || paidPart != null
-          ? DebtRowSubtitle(
-              alert: item.isOverdue ? 'Gecikti' : null,
-              parts: [?paidPart],
-            )
-          : null,
-      semanticLabel: [
-        date,
-        '${item.sequence}. taksit',
-        MoneyText.format(item.openAmount, 'TRY'),
-        if (item.isOverdue) 'Gecikti',
-        ?paidPart,
-      ].join('. '),
-    );
-  }
-}
-
-class _ShowAllRow extends StatelessWidget {
-  const _ShowAllRow({required this.count, required this.onTap});
-
-  final int count;
-  final VoidCallback? onTap;
+  final DateTime today;
+  final bool showInterest;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final surfaces = AppSurfaces.of(context);
-    return Semantics(
-      button: true,
-      label: 'Bütün takvimi göster, $count taksit',
-      excludeSemantics: true,
-      child: InkWell(
-        onTap: onTap,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: AppSizes.button),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.medium),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    'Tümünü göster',
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-                Text(
-                  '$count taksit',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: surfaces.inkMuted,
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.xSmall),
-                Icon(Icons.chevron_right, color: surfaces.inkMuted),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Ödeme ya da indirim satırı; dokununca ayrıntı ve geri alma.
-class _ClosingRow extends StatelessWidget {
-  const _ClosingRow({
-    required this.closing,
-    required this.paymentLabel,
-    required this.onTap,
-  });
-
-  final DebtRecordClosing closing;
-
-  /// `Tahsilat` ya da `Ödeme`.
-  final String paymentLabel;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
     final colors = AppFinanceColors.of(context);
-    final source = closing.isDiscount ? null : closing.sourceName;
-    final title = closing.isDiscount ? 'İndirim' : paymentLabel;
+    final small = theme.textTheme.bodySmall?.copyWith(color: surfaces.inkMuted);
+    final due = item.dueDate == null ? null : DateTime.tryParse(item.dueDate!);
+    final day = DateTime(today.year, today.month, today.day);
+    final String? state;
+    if (due == null) {
+      state = null;
+    } else if (due.isBefore(day)) {
+      state = '${day.difference(due).inDays} gün gecikti';
+    } else if (due == day) {
+      state = 'Bugün';
+    } else {
+      state = '${due.difference(day).inDays} gün sonra';
+    }
+    final late = due != null && due.isBefore(day);
+    final paidPart = item.isPartlyPaid
+        ? '${debtWholeAmount(item.paidAmount)} ödendi'
+        : null;
+    final interest = item.interest;
+    final showFee =
+        showInterest && interest != null && isPositiveAmount(interest);
     return DebtRowFrame(
-      leading: AppDateLeaf.fromDate(DateTime.parse(closing.date)),
-      title: title,
-      trailing: closing.isDiscount
+      leading: due == null
+          ? const SizedBox(width: AppSizes.menuButton)
+          : AppDateLeaf.fromDate(due, urgent: late),
+      title: '${item.sequence}. taksit',
+      trailing: DebtRowAmount(item.openAmount),
+      subtitle: Text(
+        [?state, ?paidPart].join(' · '),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: late
+            ? small?.copyWith(
+                color: colors.expense,
+                fontWeight: FontWeight.w600,
+              )
+            : small,
+      ),
+      subtitleTrailing: showFee
           ? Text(
-              MoneyText.format(closing.amount, 'TRY'),
-              style: TextStyle(
-                color: colors.neutral,
-                fontWeight: FontWeight.w700,
+              'faiz ${MoneyText.format(interest, 'TRY')}',
+              style: small?.copyWith(
                 fontFeatures: AppTypography.tabularFigures,
               ),
             )
-          : DebtRowAmount(closing.amount),
-      subtitle: source == null ? null : DebtRowSubtitle(parts: [source]),
-      onTap: onTap,
+          : null,
       semanticLabel: [
-        DateText.dayMonthYear(closing.date),
-        title,
-        ?source,
-        MoneyText.format(closing.amount, 'TRY'),
+        if (item.dueDate != null) DateText.dayMonth(item.dueDate!),
+        '${item.sequence}. taksit',
+        MoneyText.format(item.openAmount, 'TRY'),
+        ?state,
+        ?paidPart,
+        if (showFee) 'faiz ${MoneyText.format(interest, 'TRY')}',
       ].join('. '),
     );
   }

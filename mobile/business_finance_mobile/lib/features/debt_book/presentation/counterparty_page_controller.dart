@@ -40,6 +40,13 @@ class CounterpartyPageController extends LoadableViewModel {
   PersonMovementFilter filter = const PersonMovementFilter();
   DebtSettleSources? sources;
 
+  /// Her hareketten sonra kalan (veresiye defteri; sunucudan). Okunamazsa
+  /// boş kalır ve satır kalanı yazmaz; sayfanın geri kalanı etkilenmez.
+  Map<String, String> runningBalances = const {};
+
+  /// Süzgeçle uyan hareketlerin sayısı (sunucudan).
+  int get movementCount => _totalCount;
+
   bool get unauthorized => error?.isUnauthorized ?? false;
   String? get errorMessage => error?.message;
   bool get isStale => page != null && error != null && !unauthorized;
@@ -76,9 +83,13 @@ class CounterpartyPageController extends LoadableViewModel {
           today: _now(),
           pageSize: pageSize,
         ),
+        _repository
+            .loadRunningBalances(counterpartyId)
+            .catchError((Object _) => const <String, String>{}),
       ]);
       if (generation != _generation) return;
       page = results[0] as CounterpartyPageData;
+      runningBalances = results[2] as Map<String, String>;
       final first = results[1] as ActivityPage;
       movements = first.items;
       _totalCount = first.pagination.totalCount;
@@ -152,6 +163,24 @@ class CounterpartyPageController extends LoadableViewModel {
     await load();
     return null;
   }
+
+  /// Vazgeçme (`Alacağı sildim` / `Borç silindi`): kalanın silinen kısmı
+  /// gider ya da gelir yazar. Yazıldıysa `null`, reddedildiyse cümle.
+  Future<String?> writeOff(Map<String, Object?> body) async {
+    try {
+      await _repository.createWriteOff(counterpartyId, body);
+    } on ApiException catch (error) {
+      return error.message;
+    }
+    // Silinen tutar gider ya da gelir yazar: bütçe ve rapor da yenilenir.
+    _changes?.counterpartyLedgerChanged();
+    _changes?.transactionsChanged();
+    await load();
+    return null;
+  }
+
+  /// Silme formunun kategorileri: alacakta gider, borçta gelir.
+  Future<DebtEntryOptions> loadEntryOptions() => _repository.loadEntryOptions();
 
   /// Satış ya da alıma indirim. Yazıldıysa `null`, reddedildiyse cümle.
   /// Gelir ya da gider değişir: bütçe ve rapor da yenilenir.

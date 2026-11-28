@@ -159,10 +159,19 @@ public sealed class DebtClosingEndpointTests
         Assert.Equal("8500.0000", replanned.RemainingAmount);
         Assert.Equal(("debt-opening", "9000.0000", "1000.0000"), await InvoiceRowAsync(owner, created.Id));
 
+        // Ad değişir; para, plan ve ödemeler olduğu gibi kalır.
+        var renamed = await SendAsync(owner, HttpMethod.Put, $"/api/v1/debts/{created.Id}/name",
+            new RenameDebtRequest("  Raf ve dolap  ", Today));
+        Assert.Equal(("Raf ve dolap", "8500.0000"), (renamed.Description, renamed.RemainingAmount));
+        Assert.Equal(["4250.0000", "4250.0000"], renamed.Installments.Select(item => item.Amount));
+
         // İptal bir bütündür: açılış ve kalan ödemeler birlikte.
         var cancelled = await SendAsync(owner, HttpMethod.Delete, $"/api/v1/debts/{created.Id}?asOfDate={Today}", null);
         Assert.True(cancelled.IsCancelled);
         Assert.All(cancelled.Closings, item => Assert.True(item.IsCancelled));
+        using var renameCancelled = await owner.PutAsJsonAsync($"/api/v1/debts/{created.Id}/name",
+            new RenameDebtRequest("Başka", Today));
+        Assert.Equal(HttpStatusCode.Conflict, renameCancelled.StatusCode);
         Assert.Equal("10000.0000", await BalanceAsync(owner, bank));
         october = await owner.GetFromJsonAsync<MonthlyReportResponse>("/api/v1/reports/monthly?year=2026&month=10");
         Assert.Equal("0.0000", october!.TotalExpense);

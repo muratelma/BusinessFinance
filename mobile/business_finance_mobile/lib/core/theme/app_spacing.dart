@@ -128,13 +128,15 @@ abstract final class AppSheetInsets {
       EdgeInsets.fromLTRB(edge, top(context), edge, AppSpacing.small);
 
   /// Eylem satırı sabit olmayan panelin (ayrıntı, menü, süzgeç) kaydırılan
-  /// gövdesi. [keyboard] klavyenin kapladığı paydır.
+  /// gövdesi. [keyboard] klavyenin kapladığı paydır. Altı [actionsBottom]:
+  /// panel çoğunlukla bir düğmeyle biter ve sistem payını bu taşır; panel
+  /// `SafeArea(bottom: false)` ile sarılır (27 Kasım 2026).
   static EdgeInsets detail(BuildContext context, {double keyboard = 0}) =>
       EdgeInsets.fromLTRB(
         edge,
         top(context),
         edge,
-        AppSpacing.large + keyboard,
+        actionsBottom(context) + keyboard,
       );
 
   /// Kaydırılan gövde; klavye payı ayrıca eklenir.
@@ -153,22 +155,40 @@ abstract final class AppSheetInsets {
     AppSpacing.small,
   );
 
-  /// Alttaki eylem satırı. Altı 20 dp (kullanıcı kararı, 25 Kasım 2026):
-  /// 16 dp'de düğme telefonun hareket çizgisine yapışıyordu; sistem payının
-  /// tamamı eklenince (32 dp) çizgi kaybolduğunda altta büyük boşluk
-  /// kalıyordu.
+  /// Panelin en altındaki düğmenin altı (kullanıcı kararı, 27 Kasım 2026;
+  /// telefon testine kadar): **sistem payının kendisi**. Hareket çizgisi
+  /// payın ortasında durur; düğme payın üstüne oturunca düğme–çizgi boşluğu
+  /// çizgi–ekran kenarı boşluğuna eşit olur (Pixel 8'de pay 24 dp). Payın
+  /// üstüne ayrıca boşluk eklenmez: panel `SafeArea` ile sarılıp bir de
+  /// 24 dp eklenince düğme yukarıda kalıyordu. Payı olmayan yüzeyde (geniş
+  /// ekranın kutusu) 20 dp; üç düğmeli gezinme çubuğunda (pay > 32 dp)
+  /// çubuğa yapışmasın diye 12 dp daha. Panel bunu kullanıyorsa altını
+  /// `SafeArea` ile ayrıca korumaz.
+  static double actionsBottom(BuildContext context) {
+    final inset = MediaQuery.viewPaddingOf(context).bottom;
+    if (inset <= 0) return AppSpacing.step20;
+    if (inset > 32) return inset + AppSpacing.compact;
+    return inset;
+  }
+
+  /// Panelin alttaki eylem satırı ([actionsBottom]).
+  static EdgeInsets actionsOf(BuildContext context) =>
+      EdgeInsets.fromLTRB(edge, AppSpacing.small, edge, actionsBottom(context));
+
+  /// Yazı düğmesiyle (`Vazgeç`) biten panelin altı: yazı düğmesi 48 dp'lik
+  /// dokunma alanının ortasında durur ve altında görünmeyen pay taşır; 4 dp
+  /// az (kullanıcı, 27 Kasım 2026). Onay paneli kullanır.
+  static double textActionBottomOf(BuildContext context) =>
+      actionsBottom(context) - AppSpacing.xSmall;
+
+  /// Sayfanın (panel değil) altındaki eylem satırı; sayfa altını `SafeArea`
+  /// ile korur, bu yalnız düğmenin kendi boşluğudur.
   static const EdgeInsets actions = EdgeInsets.fromLTRB(
     edge,
     AppSpacing.small,
     edge,
     AppSpacing.step20,
   );
-
-  /// Yazı düğmesiyle (`Vazgeç`) biten panelin altı. Yazı düğmesi 48 dp'lik
-  /// dokunma alanının ortasında durur ve altında görünmeyen pay taşır; 20 dp
-  /// eklenince dolgulu düğmeli panellerden daha yukarıda görünüyordu
-  /// (kullanıcı, 27 Kasım 2026: 4 dp aşağı). Onay paneli kullanır.
-  static const double textActionBottom = AppSpacing.medium;
 }
 
 /// Sayfa içindeki dikey aralıklar. Sayfalar `SizedBox(height: …)` için sayı

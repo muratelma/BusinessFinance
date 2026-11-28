@@ -75,6 +75,30 @@ public sealed record CounterpartyPaidNow(decimal Amount, Guid AccountId);
 /// </summary>
 public sealed record CounterpartyOpenItem(Guid Id, bool IsCharge, DateOnly Date, decimal Amount);
 
+/// <summary>
+/// Kişinin hesabında kapanmamış kısmı kalan kalem (kişi sayfasının açık
+/// kalemleri): ödemeler ve vazgeçmeler en eskiden düşülmüştür (ADR 0021 T8).
+/// <see cref="Amount"/> indirimler düşülmüş bedel, <see cref="Open"/> kalanı.
+/// </summary>
+/// <summary>
+/// Kişinin bir hareketinden sonra kalan (veresiye defteri): artı kişinin size
+/// borcu, eksi sizin borcunuz. Kimlik akıştaki hareketin kimliğidir.
+/// </summary>
+public sealed record CounterpartyRunningBalance(Guid Id, decimal BalanceAfter);
+
+/// <summary>Satış ya da alımın ödeme durumu (ayrıntı panelinin `Vade · Alınan · Kalan`).</summary>
+public sealed record CounterpartyChargeStatus(DateOnly? DueDate, decimal Amount, decimal Settled, decimal Open);
+
+public sealed record CounterpartyOpenLine(
+    Guid Id,
+    DebtDirection Direction,
+    bool IsLoan,
+    DateOnly Date,
+    DateOnly? DueDate,
+    decimal Amount,
+    decimal Open,
+    string? Description);
+
 /// <summary>Borç para: para taşır, gelir/gider yazmaz (ADR 0022 İ3).</summary>
 public sealed record CreateCounterpartyLoanCommand(
     Guid CounterpartyId,

@@ -55,6 +55,7 @@ class QuickAddLauncher extends StatelessWidget {
     final more = _more(context.watch<ScopeController?>()?.isVisible ?? false);
 
     return SafeArea(
+      bottom: false,
       // Büyük yazı ölçeğinde panel taşabilir; kaydırma meşrudur, kırpılma
       // değildir.
       child: SingleChildScrollView(

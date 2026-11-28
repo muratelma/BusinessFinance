@@ -537,6 +537,12 @@ class _PlannedActivityPageViewState extends State<PlannedActivityPageView> {
                 : DebtSide.payable,
             choices: _choices,
             changes: widget.changes,
+            // Tutar vadeninkiyle dolu; sağda kişiye giden hap (§6.8, §6.37).
+            dueAmount: activity.amount,
+            onPerson: () => context.push(
+              '$debtBookLocation/people/$target',
+              extra: activity.title,
+            ),
           )
         : await openDebtRecordPay(
             context,

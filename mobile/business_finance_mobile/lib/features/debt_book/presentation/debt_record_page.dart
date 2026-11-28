@@ -5,11 +5,8 @@ import '../../../core/formatters/date_text.dart';
 import '../../../core/formatters/money_text.dart';
 import '../../../core/presentation/financial_data_changes.dart';
 import '../../../core/presentation/scope_controller.dart';
-import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/app_icon_capsule.dart';
 import '../../../core/widgets/app_confirm_dialog.dart';
-import '../../../core/widgets/app_date_field.dart';
-import '../../../core/widgets/app_filter_sheet.dart';
 import '../../../core/widgets/app_form_sheet.dart';
 import '../../../core/widgets/app_inline_notice.dart';
 import '../../../core/widgets/app_page_header.dart';
@@ -18,9 +15,12 @@ import '../../accounts/presentation/account_directory.dart';
 import '../data/debt_book_models.dart';
 import '../data/debt_book_repository.dart';
 import 'debt_book_parts.dart';
+import 'debt_person_parts.dart';
 import 'debt_discount_sheet.dart';
 import 'debt_record_controller.dart';
+import 'debt_record_edit.dart';
 import 'debt_record_view.dart';
+import 'debt_schedule_page.dart';
 import 'debt_settle_sheet.dart';
 
 /// Taksitli ya da kişisiz kaydın sayfası (Faz 7, `05-EKRAN-TASARIMI.md`
@@ -50,7 +50,7 @@ class DebtRecordPage extends StatefulWidget {
   State<DebtRecordPage> createState() => _DebtRecordPageState();
 }
 
-enum _RecordAction { plan, discount, cancel }
+enum _RecordAction { discount, cancel }
 
 class _DebtRecordPageState extends State<DebtRecordPage> {
   late final DebtRecordController _controller = DebtRecordController(
@@ -96,6 +96,12 @@ class _DebtRecordPageState extends State<DebtRecordPage> {
     controller: _controller,
     record: record,
     choices: _choices,
+    onPerson: record.counterpartyId == null
+        ? null
+        : () {
+            Navigator.of(context).pop();
+            _openPerson(record);
+          },
   );
 
   Future<void> _reverse(DebtRecordClosing closing) async {
@@ -137,55 +143,91 @@ class _DebtRecordPageState extends State<DebtRecordPage> {
 
   Future<void> _menu(DebtRecordData record, _RecordAction action) async {
     switch (action) {
-      case _RecordAction.plan:
-        await AppFormSheet.show<bool>(
-          context: context,
-          builder: (_) => _PlanSheet(
-            record: record,
-            today: _controller.today,
-            onSubmit: _controller.changePlan,
-          ),
-        );
       case _RecordAction.discount:
         await AppFormSheet.show<bool>(
           context: context,
-          builder: (_) => DebtDiscountSheet(
-            title: record.title,
-            amount: record.remaining,
-            isSale: record.side == DebtSide.receivable,
-            today: _controller.today,
-            onSubmit: _controller.discount,
-          ),
+          builder: (_) {
+            final first = record.openInstallments.firstOrNull;
+            return DebtDiscountSheet(
+              title: record.title,
+              amount: record.remaining,
+              isSale: record.side == DebtSide.receivable,
+              today: _controller.today,
+              onSubmit: _controller.discount,
+              mark: DebtSideMark(
+                icon: record.isInstallment
+                    ? Icons.event_repeat
+                    : Icons.receipt_long_outlined,
+                side: record.side,
+                paid: record.isInstallment ? record.paidCount : 0,
+                count: record.isInstallment ? record.installments.length : 0,
+              ),
+              firstInstallment:
+                  record.isInstallment && first != null && first.dueDate != null
+                  ? '${first.sequence}. taksit · '
+                        '${DateText.dayMonth(first.dueDate!)}'
+                  : null,
+            );
+          },
         );
       case _RecordAction.cancel:
-        final person = record.counterpartyName;
-        final confirmed = await AppConfirmDialog.show(
-          context: context,
-          subject: AppConfirmSubject(
-            title: record.title,
-            detail: [
-              ?person,
-              'kalan ${MoneyText.format(record.remaining, 'TRY')}',
-            ].join(' · '),
-            mark: person == null
-                ? const AppIconCapsule(icon: Icons.receipt_long_outlined)
-                : PersonInitials(name: person),
-          ),
-          title: 'Kayıt iptal edilsin mi?',
-          lines: const [
-            AppConfirmLine.removed(
-              'Kayıt, ödemeleri ve indirimleriyle birlikte iptal edilir',
-            ),
-            AppConfirmLine.restored('Ödemelerin para hareketleri geri alınır'),
-          ],
-          confirmLabel: 'Kaydı iptal et',
-          destructive: true,
-        );
-        if (!confirmed) return;
+        if (!await _confirmCancel(record, context)) return;
         final error = await _controller.cancel();
         if (error != null && mounted) _say(error);
     }
   }
+
+  /// İptal onayı [over] sayfasının üstünde açılır: `Kaydı düzenle`den
+  /// basılınca düzenle sayfası onay gelene kadar yerinde kalır (önceden
+  /// önce kapanıyor, panel kayıt sayfasında açılıyordu; 27 Kasım 2026).
+  Future<bool> _confirmCancel(DebtRecordData record, BuildContext over) {
+    final person = record.counterpartyName;
+    return AppConfirmDialog.show(
+      context: over,
+      subject: AppConfirmSubject(
+        title: record.title,
+        detail: [
+          ?person,
+          'kalan ${MoneyText.format(record.remaining, 'TRY')}',
+        ].join(' · '),
+        mark: person == null
+            ? const AppIconCapsule(icon: Icons.receipt_long_outlined)
+            : PersonInitials(name: person),
+      ),
+      title: 'Kayıt iptal edilsin mi?',
+      lines: const [
+        AppConfirmLine.removed(
+          'Kayıt, ödemeleri ve indirimleriyle birlikte iptal edilir',
+        ),
+        AppConfirmLine.restored('Ödemelerin para hareketleri geri alınır'),
+      ],
+      confirmLabel: 'Kaydı iptal et',
+      destructive: true,
+    );
+  }
+
+  /// Kalem: `Kaydı düzenle` (§6.32–§6.35).
+  Future<void> _edit(DebtRecordData record) => Navigator.of(context).push(
+    MaterialPageRoute<bool>(
+      builder: (editContext) => DebtRecordEditPage(
+        record: record,
+        today: _controller.today,
+        preview: (count, first) => widget.repository.previewSchedule({
+          'firstDueDate': first,
+          'installmentCount': count,
+          'amount': record.remaining,
+        }),
+        onSave: _controller.changePlan,
+        onRename: _controller.rename,
+        onCancelRecord: () async {
+          if (!await _confirmCancel(record, editContext)) return;
+          if (editContext.mounted) Navigator.of(editContext).pop();
+          final error = await _controller.cancel();
+          if (error != null && mounted) _say(error);
+        },
+      ),
+    ),
+  );
 
   Future<void> _openPerson(DebtRecordData record) async {
     final builder = widget.personPage;
@@ -224,41 +266,23 @@ class _DebtRecordPageState extends State<DebtRecordPage> {
                     : const AppLoadingView(message: 'Kayıt yükleniyor'),
               );
             }
-            final actions = [
-              if (record.canChangePlan) (_RecordAction.plan, 'Planı değiştir'),
-              if (record.canDiscount) (_RecordAction.discount, 'İndirim'),
-              (_RecordAction.cancel, 'Kaydı iptal et'),
-            ];
             return DebtRecordView(
               record: record,
+              today: _controller.today,
               scopeVisible: _scopeVisible,
               onBack: back,
-              moreMenu: PopupMenuButton<_RecordAction>(
-                tooltip: 'Diğer seçenekler',
-                icon: const Icon(Icons.more_vert),
-                onSelected: (action) => _menu(record, action),
-                itemBuilder: (_) => [
-                  for (final (action, label) in actions)
-                    PopupMenuItem(
-                      value: action,
-                      child: Text(
-                        label,
-                        style: action == _RecordAction.cancel
-                            ? TextStyle(
-                                color: Theme.of(context).colorScheme.error,
-                              )
-                            : null,
-                      ),
-                    ),
-                ],
-              ),
+              onEdit: () => _edit(record),
+              onDiscount: () => _menu(record, _RecordAction.discount),
               onPay: () => _pay(record),
               onOpenPerson: record.counterpartyId == null
                   ? null
                   : () => _openPerson(record),
               onShowSchedule: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(
-                  builder: (_) => _SchedulePage(record: record),
+                  builder: (_) => DebtSchedulePage(
+                    record: record,
+                    today: _controller.today,
+                  ),
                 ),
               ),
               onOpenClosing: _reverse,
@@ -287,164 +311,6 @@ class _DebtRecordPageState extends State<DebtRecordPage> {
   );
 }
 
-/// Planı değiştirme: kalan tutar yeni takvime bölünür (sunucuda); eski
-/// kalemler kalır ama kalana girmez. Faizli kaydın planı değişmez.
-class _PlanSheet extends StatefulWidget {
-  const _PlanSheet({
-    required this.record,
-    required this.today,
-    required this.onSubmit,
-  });
-
-  final DebtRecordData record;
-  final DateTime today;
-  final Future<String?> Function({
-    required String planKind,
-    required String? firstDueDate,
-    required int installmentCount,
-  })
-  onSubmit;
-
-  @override
-  State<_PlanSheet> createState() => _PlanSheetState();
-}
-
-class _PlanSheetState extends State<_PlanSheet> {
-  late bool _installments = widget.record.isInstallment;
-  late final TextEditingController _count = TextEditingController(
-    text: widget.record.isInstallment
-        ? '${widget.record.openInstallments.length}'
-        : null,
-  );
-  late String? _firstDue = widget.record.openInstallments.firstOrNull?.dueDate;
-  String? _error;
-
-  @override
-  void dispose() {
-    _count.dispose();
-    super.dispose();
-  }
-
-  Future<bool?> _submit() async {
-    final count = _installments ? int.tryParse(_count.text.trim()) : 1;
-    if (count == null || count < 1) {
-      setState(() => _error = 'Taksit sayısını yazın.');
-      return null;
-    }
-    if (_firstDue == null) {
-      setState(() => _error = 'İlk vadeyi seçin.');
-      return null;
-    }
-    final error = await widget.onSubmit(
-      planKind: _installments ? 'installments' : 'single',
-      firstDueDate: _firstDue,
-      installmentCount: count,
-    );
-    if (error != null) {
-      setState(() => _error = error);
-      return null;
-    }
-    return true;
-  }
-
-  @override
-  Widget build(BuildContext context) => AppFormSheet<bool>(
-    title: 'Planı değiştir',
-    description:
-        'Kalan ${MoneyText.format(widget.record.remaining, 'TRY')} yeni '
-        'takvime bölünür.',
-    submitLabel: 'Kaydet',
-    onSubmit: _submit,
-    errorMessage: _error,
-    children: [
-      AppFormField(
-        child: AppFilterSegments<bool>(
-          values: const [true, false],
-          selected: _installments,
-          label: (value) => value ? 'Taksitli' : 'Tek ödeme',
-          onChanged: (value) => setState(() => _installments = value),
-          semanticLabel: 'Plan',
-        ),
-      ),
-      if (_installments)
-        AppFormField(
-          child: TextFormField(
-            controller: _count,
-            keyboardType: TextInputType.number,
-            decoration: const InputDecoration(labelText: 'Taksit sayısı'),
-          ),
-        ),
-      AppFormField(
-        child: AppDateField(
-          label: _installments ? 'İlk taksit günü' : 'Vade',
-          value: _firstDue,
-          onChanged: (value) => setState(() => _firstDue = value),
-        ),
-      ),
-      const DebtFieldNote('Ödenmiş taksitler ve ödemeler değişmez.'),
-    ],
-  );
-}
-
-/// Bütün takvim: ödenenler dahil, sırayla.
-class _SchedulePage extends StatelessWidget {
-  const _SchedulePage({required this.record});
-
-  final DebtRecordData record;
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    body: SafeArea(
-      bottom: false,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          AppPageHeader(
-            title: 'Takvim',
-            onBack: () => Navigator.maybePop(context),
-          ),
-          Expanded(
-            child: ListView(
-              padding: AppPageInsets.list,
-              children: [
-                DebtSectionCard(
-                  children: [
-                    for (final item in record.installments)
-                      DebtRowFrame(
-                        leading: Text(
-                          '${item.sequence}.',
-                          style: Theme.of(context).textTheme.titleSmall,
-                        ),
-                        title: item.dueDate == null
-                            ? 'Vadesiz'
-                            : DateText.dayMonthYear(item.dueDate!),
-                        trailing: DebtRowAmount(item.amount),
-                        subtitle: DebtRowSubtitle(
-                          alert: item.isOverdue ? 'Gecikti' : null,
-                          parts: [
-                            if (item.isPaid) 'Ödendi',
-                            if (item.isPartlyPaid)
-                              '${MoneyText.format(item.paidAmount, 'TRY')} '
-                                  'ödendi',
-                          ],
-                        ),
-                        semanticLabel:
-                            '${item.sequence}. taksit, '
-                            '${item.dueDate == null ? 'vadesiz' : DateText.dayMonthYear(item.dueDate!)}, '
-                            '${MoneyText.format(item.amount, 'TRY')}'
-                            '${item.isPaid ? ', ödendi' : ''}',
-                      ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    ),
-  );
-}
-
 /// Taksitli ya da kişisiz kaydın ödeme / tahsilat paneli. Kaydın sayfası ve
 /// Planlananlar'ın taksit satırı aynı paneli açar (24 Kasım 2026).
 Future<bool?> showDebtRecordPaySheet(
@@ -452,6 +318,7 @@ Future<bool?> showDebtRecordPaySheet(
   required DebtRecordController controller,
   required DebtRecordData record,
   required AccountChoices choices,
+  VoidCallback? onPerson,
 }) async {
   final DebtSettleSources sources;
   try {
@@ -481,21 +348,38 @@ Future<bool?> showDebtRecordPaySheet(
         choices.card(card.id, card.name).withId('card:${card.id}'),
   ];
   final next = record.openInstallments.firstOrNull;
+  // Durum (§6.38): taksitte `2. taksit · 12 gün gecikti` (gecikme kırmızı),
+  // tek ödemelide `Kalan ₺X`.
+  final today = controller.today;
+  final day = DateTime(today.year, today.month, today.day);
+  final due = next?.dueDate == null ? null : DateTime.tryParse(next!.dueDate!);
+  final late = due != null && due.isBefore(day)
+      ? '${day.difference(due).inDays} gün gecikti'
+      : null;
+  final String subtitle;
+  if (record.isInstallment && next != null) {
+    subtitle = due == null || late != null
+        ? '${next.sequence}. taksit'
+        : '${next.sequence}. taksit · ${DateText.dayMonth(next.dueDate!)}';
+  } else {
+    subtitle = 'Kalan ${debtWholeAmount(record.remaining)}';
+  }
   return AppFormSheet.show<bool>(
     context: context,
     builder: (_) => DebtSettleSheet(
       side: record.side,
+      title: record.title,
       personName: record.counterpartyName ?? record.title,
-      subtitle:
-          '${record.title} · kalan '
-          '${MoneyText.format(record.remaining, 'TRY')}',
+      subtitle: subtitle,
+      subtitleAlert: late,
+      onPerson: onPerson,
       shortcuts: DebtShortcuts(full: record.remaining, overdue: '0.0000'),
       chips: [
         if (record.isInstallment &&
             next != null &&
             next.openAmount != record.remaining)
-          ('Sıradaki taksit', next.openAmount),
-        ('Tamamı', record.remaining),
+          ('${next.sequence}. taksit', next.openAmount),
+        ('Kalanın tamamı', record.remaining),
       ],
       fixedAmount: record.fixedPaymentAmount,
       overLimitNote: 'Kalandan fazla yazılamaz.',

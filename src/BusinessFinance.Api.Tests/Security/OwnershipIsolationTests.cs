@@ -352,6 +352,10 @@ public sealed class OwnershipIsolationTests
             "api/v1/counterparties/{counterpartyId:guid}", null, f.CounterpartyId);
         yield return Json("kişi sayfası", HttpMethod.Get,
             "api/v1/counterparties/{counterpartyId:guid}/page", null, f.CounterpartyId);
+        yield return Json("kişinin yürüyen bakiyesi", HttpMethod.Get,
+            "api/v1/counterparties/{counterpartyId:guid}/running-balances", null, f.CounterpartyId);
+        yield return Json("satışın ödeme durumu", HttpMethod.Get,
+            "api/v1/counterparty-charges/{chargeId:guid}/status", null, f.CounterpartyChargeId);
         yield return Json("cari güncelleme", HttpMethod.Put,
             "api/v1/counterparties/{counterpartyId:guid}",
             new UpdateCounterpartyRequest("Ele geçirilen", true), f.CounterpartyId);
@@ -444,6 +448,9 @@ public sealed class OwnershipIsolationTests
         yield return Json("borca indirim", HttpMethod.Post,
             "api/v1/debts/{debtId:guid}/discounts",
             new ApplyDebtDiscountRequest("1.0000", Today, Today), f.DebtId);
+        yield return Json("borcun adı", HttpMethod.Put,
+            "api/v1/debts/{debtId:guid}/name",
+            new RenameDebtRequest("Ele geçirilen", Today), f.DebtId);
         yield return Json("borcun planı", HttpMethod.Put,
             "api/v1/debts/{debtId:guid}/plan",
             new ChangeDebtPlanRequest("installments", "2026-12-15", 2, Today), f.DebtId);

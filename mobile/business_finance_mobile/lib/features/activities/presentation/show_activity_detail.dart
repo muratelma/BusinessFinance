@@ -1,4 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../../../core/network/api_client.dart';
+import '../../debt_book/data/debt_book_models.dart';
+import '../../debt_book/data/debt_book_repository.dart';
 import '../../../core/presentation/financial_data_changes.dart';
 import '../../../core/widgets/app_adaptive_sheet.dart';
 import '../../day_close/data/day_close_repository.dart';
@@ -51,6 +56,12 @@ Future<bool> showActivityDetail(
       ? null
       : controller.balancesAfter(activity);
   final parts = pageRepository?.parts(activity);
+  // Satış ya da alımın vadesi, alınan ve kalanı (§6.28); bağlantı yoksa
+  // (testler) okunmaz ve panel eski düzeninde kalır.
+  final chargeStatus =
+      activity.kind == ActivityKind.counterpartyCharge && !activity.isCancelled
+      ? _chargeStatus(context, activity.activityId)
+      : null;
   var changed = false;
   await AppAdaptiveSheet.show<void>(
     context: context,
@@ -60,6 +71,7 @@ Future<bool> showActivityDetail(
         activity: activity,
         balances: balances,
         parts: parts,
+        chargeStatus: chargeStatus,
         errorMessage: controller.errorMessage,
         isCancelling: controller.isCancelling,
         onShowDayClose: activity.belongsToDayClose && dayCloseRepository != null
@@ -116,4 +128,23 @@ Future<bool> showActivityDetail(
   }
   controller.clearMessages();
   return changed;
+}
+
+Future<CounterpartyChargeStatus>? _chargeStatus(
+  BuildContext context,
+  String chargeId,
+) {
+  final ApiClient? client;
+  try {
+    client = context.read<ApiClient?>();
+  } on ProviderNotFoundException {
+    return null;
+  }
+  if (client == null) return null;
+  final today = DateTime.now();
+  final iso =
+      '${today.year.toString().padLeft(4, '0')}-'
+      '${today.month.toString().padLeft(2, '0')}-'
+      '${today.day.toString().padLeft(2, '0')}';
+  return DebtBookRepository(client).loadChargeStatus(chargeId, asOfDate: iso);
 }

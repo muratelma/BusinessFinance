@@ -150,6 +150,32 @@ public sealed class DebtBookEndpointTests
         Assert.Equal(("debt", "Overlok makinesi", "4500.0000"), (record.Kind, record.Title, record.Remaining));
         Assert.Equal((3, 3), (record.InstallmentCount, record.OpenInstallmentCount));
 
+        // Açık kalemler: gecikenler önce, sonra vadeliler; kalan ödemeler en
+        // eskiden düşülerek (§6.26 K1).
+        Assert.Equal(
+            [("2026-10-01", "2000.0000", "2000.0000"), ("2026-11-30", "1500.0000", "1500.0000")],
+            page.OpenLines!.Select(line => (line.DueDate, line.Amount, line.Open)));
+        Assert.All(page.OpenLines!, line => Assert.Equal(("receivable", "charge"), (line.Direction, line.Kind)));
+
+        // Toptancı: 1.000 ödeme önce vadesiz eski alımı kapatır; açık kalan 500.
+        var supplierPage = (await owner.GetFromJsonAsync<CounterpartyPageResponse>(
+            $"/api/v1/counterparties/{toptanci}/page?asOfDate={Today}"))!;
+        var openPurchase = Assert.Single(supplierPage.OpenLines!);
+        Assert.Equal(("2026-10-10", "500.0000"), (openPurchase.DueDate, openPurchase.Open));
+        var status = (await owner.GetFromJsonAsync<CounterpartyChargeStatusResponse>(
+            $"/api/v1/counterparty-charges/{openPurchase.Id}/status?asOfDate={Today}"))!;
+        Assert.Equal(("2026-10-10", "500.0000", "0.0000", "500.0000"),
+            (status.DueDate, status.Amount, status.Settled, status.Open));
+
+        // Yürüyen bakiye (veresiye defteri): her hareketten sonra kalan; son
+        // satır kişinin bugünkü toplamıdır (alacak artı, borç eksi).
+        var running = (await owner.GetFromJsonAsync<CounterpartyRunningBalanceResponse[]>(
+            $"/api/v1/counterparties/{ayse}/running-balances"))!;
+        Assert.Equal(["2000.0000", "6500.0000", "8000.0000"], running.Select(row => row.BalanceAfter));
+        var supplierRunning = (await owner.GetFromJsonAsync<CounterpartyRunningBalanceResponse[]>(
+            $"/api/v1/counterparties/{toptanci}/running-balances"))!;
+        Assert.Equal("-500.0000", supplierRunning[^1].BalanceAfter);
+
         // Kişinin hareketleri akıştan, yön süzgeciyle (K15).
         var receivableMoves = await owner.GetFromJsonAsync<JsonNode>(
             $"/api/v1/financial-activities?counterpartyId={ayse}&direction=receivable&pageSize=50");

@@ -801,6 +801,7 @@ class _CashCountSheetState extends State<CashCountSheet> {
         controller.selectedAccount?.name ?? today?.accountName ?? 'Kasa';
 
     return SafeArea(
+      bottom: false,
       child: SingleChildScrollView(
         padding: AppSheetInsets.detail(context, keyboard: keyboard),
         child: Column(

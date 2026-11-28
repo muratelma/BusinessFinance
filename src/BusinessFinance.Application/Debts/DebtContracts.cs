@@ -63,6 +63,8 @@ public sealed record ApplyDebtDiscountCommand(
     DateOnly DiscountDate);
 
 /// <summary>Planı değiştirir; o anki kalan yeni takvime bölünür.</summary>
+public sealed record RenameDebtCommand(Guid DebtId, string? Description);
+
 public sealed record ChangeDebtPlanCommand(
     Guid DebtId,
     DebtPlanKind PlanKind,

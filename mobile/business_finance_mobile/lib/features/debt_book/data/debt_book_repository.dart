@@ -34,6 +34,16 @@ abstract interface class DebtBookRepositoryContract {
   /// Tahsilat ve ödeme panelinin yerleri: hesaplar, POS'lar, kredi kartları.
   Future<DebtSettleSources> loadSettleSources();
 
+  /// Kişinin her hareketinden sonra kalan (hareket kimliği → tutar; artı
+  /// kişinin size borcu, eksi sizin borcunuz).
+  Future<Map<String, String>> loadRunningBalances(String counterpartyId);
+
+  /// Satış ya da alımın vadesi, alınan ve kalanı.
+  Future<CounterpartyChargeStatus> loadChargeStatus(
+    String chargeId, {
+    required String asOfDate,
+  });
+
   /// `POST /api/v1/counterparties/{id}/payments`.
   Future<void> settle(String counterpartyId, Map<String, Object?> body);
 
@@ -53,16 +63,25 @@ abstract interface class DebtBookRepositoryContract {
   });
   Future<void> discountRecord(String debtId, Map<String, Object?> body);
   Future<void> changeRecordPlan(String debtId, Map<String, Object?> body);
+  Future<void> renameRecord(String debtId, Map<String, Object?> body);
   Future<void> cancelRecord(String debtId, {required String asOfDate});
 
   /// Yeni kayıt formu: kategoriler, hesaplar, kartlar ve POS'lar.
   Future<DebtEntryOptions> loadEntryOptions();
 
   /// Yeni kişi; kimliğini döner.
-  Future<String> createCounterparty(String name, {TransactionScope? scope});
+  Future<String> createCounterparty(
+    String name, {
+    TransactionScope? scope,
+    String? note,
+  });
 
   Future<void> createCharge(String counterpartyId, Map<String, Object?> body);
   Future<void> createLoan(String counterpartyId, Map<String, Object?> body);
+
+  /// Vazgeçme (`Alacağı sildim` / `Borç silindi`): kalanı gider ya da gelir
+  /// yazar (`POST /api/v1/counterparties/{id}/write-offs`).
+  Future<void> createWriteOff(String counterpartyId, Map<String, Object?> body);
   Future<void> recordPayment(String counterpartyId, Map<String, Object?> body);
 
   /// `PUT /api/v1/counterparties/{id}/opening-balance`.
@@ -156,6 +175,33 @@ class DebtBookRepository implements DebtBookRepositoryContract {
   }
 
   @override
+  Future<Map<String, String>> loadRunningBalances(String counterpartyId) async {
+    final response = await _client.get(
+      '/api/v1/counterparties/$counterpartyId/running-balances',
+    );
+    final rows = response.data;
+    if (rows is! List) {
+      throw const FormatException('Running balances must be a JSON array.');
+    }
+    return {
+      for (final item in rows)
+        JsonReaders.string(JsonReaders.object(item, 'row'), 'id'):
+            JsonReaders.string(JsonReaders.object(item, 'row'), 'balanceAfter'),
+    };
+  }
+
+  @override
+  Future<CounterpartyChargeStatus> loadChargeStatus(
+    String chargeId, {
+    required String asOfDate,
+  }) async {
+    final response = await _client.get(
+      '/api/v1/counterparty-charges/$chargeId/status?asOfDate=$asOfDate',
+    );
+    return CounterpartyChargeStatus.fromJson(response.requireObject());
+  }
+
+  @override
   Future<DebtSettleSources> loadSettleSources() async {
     final responses = await Future.wait([
       _client.get('/api/v1/accounts?pageNumber=1&pageSize=100&isActive=true'),
@@ -241,6 +287,10 @@ class DebtBookRepository implements DebtBookRepositoryContract {
   ) async => _client.put('/api/v1/debts/$debtId/plan', body: body);
 
   @override
+  Future<void> renameRecord(String debtId, Map<String, Object?> body) async =>
+      _client.put('/api/v1/debts/$debtId/name', body: body);
+
+  @override
   Future<void> cancelRecord(String debtId, {required String asOfDate}) async =>
       _client.delete('/api/v1/debts/$debtId?asOfDate=$asOfDate');
 
@@ -280,10 +330,11 @@ class DebtBookRepository implements DebtBookRepositoryContract {
   Future<String> createCounterparty(
     String name, {
     TransactionScope? scope,
+    String? note,
   }) async {
     final response = await _client.post(
       '/api/v1/counterparties',
-      body: {'name': name, 'scope': ?scope?.apiValue},
+      body: {'name': name, 'scope': ?scope?.apiValue, 'note': ?note},
     );
     return response.requireObject()['id'] as String;
   }
@@ -303,6 +354,15 @@ class DebtBookRepository implements DebtBookRepositoryContract {
     Map<String, Object?> body,
   ) async =>
       _client.post('/api/v1/counterparties/$counterpartyId/loans', body: body);
+
+  @override
+  Future<void> createWriteOff(
+    String counterpartyId,
+    Map<String, Object?> body,
+  ) async => _client.post(
+    '/api/v1/counterparties/$counterpartyId/write-offs',
+    body: body,
+  );
 
   @override
   Future<void> recordPayment(

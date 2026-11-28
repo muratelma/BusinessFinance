@@ -12,9 +12,9 @@ import '../../../core/widgets/app_filter_sheet.dart';
 import '../../../core/widgets/app_icon_capsule.dart';
 import '../../../core/widgets/app_money_text.dart';
 import '../../../core/widgets/app_search_field.dart';
+import '../../../core/widgets/app_fill_list.dart';
 import '../../../core/widgets/app_no_results_view.dart';
 import '../../../core/widgets/app_page_header.dart';
-import '../../../core/widgets/app_section_empty.dart';
 import '../../../core/widgets/app_state_views.dart';
 import '../data/debt_book_models.dart';
 import '../data/debt_book_repository.dart';
@@ -168,6 +168,29 @@ class _DebtClosedPageState extends State<DebtClosedPage> {
           .putIfAbsent(DateText.monthYear(day.year, day.month), () => [])
           .add(item);
     }
+    // Boş süzgeç: blok kalan alanda göze göre ortalı (27 Kasım 2026).
+    final Widget? fill = rows.isEmpty && query.isEmpty
+        ? AppEmptyFill(
+            footer: const DebtFootnote(
+              icon: Icons.task_alt,
+              text: 'Ödemesi biten taksitli ve kişisiz kayıtlar.',
+            ),
+            child: AppNoResultsView(
+              reason: AppNoResultsReason.filter,
+              inSection: true,
+              title: 'Bu filtreye uyan kayıt yok',
+              message: AppNoResultsView.filterSentence([
+                if (_scope != null) _scope!.label,
+                if (_type != DebtClosedType.all) _type.label,
+              ]),
+              actionLabel: 'Filtreyi temizle',
+              onAction: () => setState(() {
+                _type = DebtClosedType.all;
+                _scope = null;
+              }),
+            ),
+          )
+        : null;
     return RefreshIndicator(
       onRefresh: _controller.load,
       child: DebtPersonTones(
@@ -176,9 +199,10 @@ class _DebtClosedPageState extends State<DebtClosedPage> {
             if (item.counterpartyName != null && !item.isInstallment)
               item.counterpartyName!,
         ],
-        child: ListView(
+        child: AppFillList(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: AppPageInsets.aboveBar(context, AppPageInsets.list),
+          fill: fill,
           children: [
             AppSearchField(
               controller: _query,
@@ -195,10 +219,8 @@ class _DebtClosedPageState extends State<DebtClosedPage> {
                   actionLabel: 'Aramayı temizle',
                   onAction: () => setState(_query.clear),
                 )
-              else ...[
+              else
                 DebtSectionTitle(title: 'Kayıtlar', trailing: control),
-                const AppSectionEmpty('Bu süzgece uyan kayıt yok.'),
-              ],
             ],
             for (final (index, entry) in months.entries.indexed) ...[
               SizedBox(height: index == 0 ? AppGaps.block : AppGaps.section),
@@ -217,11 +239,15 @@ class _DebtClosedPageState extends State<DebtClosedPage> {
                 ],
               ),
             ],
-            const SizedBox(height: AppGaps.block),
-            const DebtFootnote(
-              icon: Icons.task_alt,
-              text: 'Ödemesi biten taksitli ve kişisiz kayıtlar.',
-            ),
+            // Boş süzgeçte açıklama sayfanın dibine iner (kullanıcı, 27
+            // Kasım 2026).
+            if (fill == null) ...[
+              const SizedBox(height: AppGaps.block),
+              const DebtFootnote(
+                icon: Icons.task_alt,
+                text: 'Ödemesi biten taksitli ve kişisiz kayıtlar.',
+              ),
+            ],
           ],
         ),
       ),

@@ -1,3 +1,4 @@
+using BusinessFinance.Application.Counterparties;
 using Microsoft.EntityFrameworkCore;
 using BusinessFinance.Domain;
 using BusinessFinance.Infrastructure.Persistence;
@@ -29,8 +30,12 @@ internal static class CounterpartyAging
 
     private sealed record ChargeRow(
         Guid CounterpartyId, DebtDirection Direction, DateOnly Date, DateTimeOffset? EntryAt,
-        Guid Id, decimal Amount, DateOnly? DueDate, bool IsLoan);
+        Guid Id, decimal Amount, DateOnly? DueDate, bool IsLoan, string? Description = null);
 
+    /// <param name="items">
+    /// Verilirse kapanmamış kısmı kalan her kalem (satış/alım ya da borç para)
+    /// buraya eklenir: aynı sıra, aynı düşüm (kişi sayfasının açık kalemleri).
+    /// </param>
     public static async Task<Dictionary<(Guid CounterpartyId, DebtDirection Direction), Aging>> ComputeAsync(
         BusinessFinanceDbContext dbContext,
         Guid userId,
@@ -38,7 +43,8 @@ internal static class CounterpartyAging
         IReadOnlyDictionary<(Guid CounterpartyId, DebtDirection Direction), decimal> payments,
         IReadOnlyDictionary<(Guid CounterpartyId, DebtDirection Direction), decimal> openings,
         DateOnly asOfDate,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        List<CounterpartyOpenLine>? items = null)
     {
         if (counterpartyIds.Count == 0)
         {
@@ -68,7 +74,8 @@ internal static class CounterpartyAging
                                            !discount.IsCancelled)
                         .Sum(discount => (decimal?)discount.Amount) ?? 0m),
                 charge.DueDate,
-                IsLoan = false
+                IsLoan = false,
+                charge.Description
             })
             .Concat(dbContext.CounterpartyLoans.AsNoTracking()
                 .Where(loan => loan.UserId == userId &&
@@ -83,11 +90,13 @@ internal static class CounterpartyAging
                     loan.Id,
                     Amount = loan.Amount.Amount,
                     loan.DueDate,
-                    IsLoan = true
+                    IsLoan = true,
+                    loan.Description
                 }))
             .ToArrayAsync(cancellationToken);
         var charges = rows.Select(row => new ChargeRow(
-            row.CounterpartyId, row.Direction, row.Date, row.EntryAt, row.Id, row.Amount, row.DueDate, row.IsLoan));
+            row.CounterpartyId, row.Direction, row.Date, row.EntryAt, row.Id, row.Amount, row.DueDate, row.IsLoan,
+            row.Description));
 
         var result = new Dictionary<(Guid, DebtDirection), Aging>();
         foreach (var group in charges.GroupBy(charge => (charge.CounterpartyId, charge.Direction)))
@@ -112,6 +121,9 @@ internal static class CounterpartyAging
                 {
                     if (charge.IsLoan) openLoans++;
                     else openCharges++;
+                    items?.Add(new CounterpartyOpenLine(
+                        charge.Id, charge.Direction, charge.IsLoan, charge.Date, charge.DueDate,
+                        charge.Amount, open, charge.Description));
                 }
 
                 if (open <= 0m || charge.DueDate is not DateOnly due)

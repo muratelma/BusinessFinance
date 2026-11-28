@@ -89,6 +89,13 @@ alım ya da satışta (`expense` / `income`) ve devredilmemiş, faizsiz borçta
 (`debt.discount_unavailable`). Bedel düşer: gider ya da gelir **borcun açıldığı
 günde** azalır, para hareketi yoktur.
 
+### `PUT /api/v1/debts/{id}/name` — kaydın adı (27 Kasım 2026)
+
+`{ description, asOfDate }`. Yalnız ad değişir; para, plan ve ödemeler
+olduğu gibi kalır. Boş ad kişili kayıtta adı siler (başlık kişinin adına
+döner); kişisiz kayıtta `400 debt.validation`. İptal edilmiş kayıt `409
+debt.conflict`; başkasının kaydı `404`. Cevap kaydın güncel hâli.
+
 ### `PUT /api/v1/debts/{id}/plan` — plan değişikliği
 
 `{ "planKind", "firstDueDate", "installmentCount", "asOfDate" }`. O anki kalan
@@ -173,6 +180,29 @@ Hareketler akıştan okunur: `GET /api/v1/financial-activities?counterpartyId=&d
 (`direction` yeni: `receivable` · `payable`; ay seçici için gün aralığı, tür
 süzgeci için `counterparty-charge` / `counterparty-settlement`). Başkasının
 kişisi `404`.
+
+`openLines` (27 Kasım 2026): kişinin hesabında kapanmamış kısmı kalan
+kalemler — `id`, `direction`, `kind` (`charge` satış/alım · `loan` borç para),
+`date`, `dueDate`, `amount` (indirimler düşülmüş bedel), `open` (kalan),
+`description`. Ödemeler ve vazgeçmeler en eski kalemden düşülür (ADR 0021 T8);
+sıra: gecikenler (en eski vade), vadeliler (yakın vade), vadesizler (en eski
+satış). Kişi sayfasının `Açık kalemler` bölümü bunu okur.
+
+### `GET /api/v1/counterparties/{id}/running-balances` — yürüyen bakiye
+
+Kişinin iptal edilmemiş hareketleri (satış/alım, tahsilat/ödeme, borç para,
+vazgeçme, kişili kaydın açılışı ve ödemeleri) gün ve giriş sırasıyla; her biri
+için `{ id, balanceAfter }`. `id` akıştaki hareketin kimliğidir; `balanceAfter`
+o hareketten sonra kalan, artı kişinin size borcu, eksi sizin borcunuz;
+başlangıç uygulamadan önceki bakiyedir. Kalıcı değildir; istemci toplama
+yapmaz. Başkasının kişisi `404`.
+
+### `GET /api/v1/counterparty-charges/{id}/status?asOfDate=` — satışın durumu
+
+`{ dueDate, amount, settled, open }`: satış ya da alımın vadesi, indirimler
+düşülmüş bedeli, kapanan ve kalan kısmı (ödemeler en eskiden düşülür).
+İşlemler'in ayrıntı panelindeki `Vade · Alınan · Kalan` satırları bunu okur.
+İptal edilmiş ya da başkasının kaydı `404`.
 
 ### `GET /api/v1/debt-book/closed` — kapananlar
 
