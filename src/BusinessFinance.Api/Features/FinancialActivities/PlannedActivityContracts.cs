@@ -62,7 +62,10 @@ public sealed record PlannedActivityResponse(
     // (`continue` / `cancel`) ve hatırlatma günü. Diğer türlerde boş.
     string? ServiceKey = null,
     string? TrialIntent = null,
-    int? TrialReminderDays = null);
+    int? TrialReminderDays = null,
+
+    // Borç taksidi bir banka kredisinin (`Kredi taksidi`; 30 Kasım 2026).
+    bool IsCredit = false);
 
 /// <summary>
 /// No single total is reported: adding planned income, expenses, statements and neutral

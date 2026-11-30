@@ -261,7 +261,42 @@ public sealed record FinancialActivityRow(
     /// tutar (iptal edilmemiş, satışa bağlı tahsilat ya da ödeme). Yoksa
     /// <c>null</c>. Satış iptali onu varsayılan olarak bırakır.
     /// </summary>
-    decimal? PaidNowAmount = null);
+    decimal? PaidNowAmount = null,
+
+    /// <summary>
+    /// Satırın ilgili olduğu kişinin adı: kişinin hesabındaki hareketlerde
+    /// karşı taraf, borç satırlarında kaydın kişisi. Kişisiz kayıtta ve
+    /// diğer türlerde <c>null</c>. Başlık kaydın adı olduğunda kişi satırda
+    /// buradan yazılır.
+    /// </summary>
+    string? CounterpartyName = null,
+
+    /// <summary>Taksitli kaydın taksit sayısı (açılış ve taksit ödemesi satırında).</summary>
+    int? InstallmentCount = null,
+
+    /// <summary>
+    /// Taksit ödemesinin kapattığı taksidin sırası: ödeme tam olarak tek bir
+    /// taksidi kapattıysa doludur; yarım ya da birden çok taksitte <c>null</c>.
+    /// </summary>
+    int? InstallmentNumber = null,
+
+    /// <summary>
+    /// Bu ödemeyle birlikte kapanmış taksit sayısı; sonraki ödemeler satırı
+    /// değiştirmez. Taksit ödemesi satırında doludur.
+    /// </summary>
+    int? InstallmentsClosed = null,
+
+    /// <summary>
+    /// Tekrarlayan abonelik planından gelen kayıtta hizmetin anahtarı
+    /// (logosu); diğer kayıtlarda <c>null</c>.
+    /// </summary>
+    string? ServiceKey = null,
+
+    /// <summary>Avans olarak yazılmış tahsilat ya da ödeme.</summary>
+    bool IsAdvance = false,
+
+    /// <summary>Banka kredisinin açılışı ya da taksidi.</summary>
+    bool IsCredit = false);
 
 /// <summary>
 /// Bakiyesi gösterilen yer: bir hesap, bir kredi kartı, bir karşı tarafın

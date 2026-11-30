@@ -83,7 +83,28 @@ public sealed record FinancialActivityResponse(
     /// Kişinin hesabındaki satış ya da alımla birlikte yazılmış peşin tutar;
     /// iptalde `?withPaidNow=true` onu da iptal eder. Yoksa <c>null</c>.
     /// </summary>
-    string? PaidNowAmount = null);
+    string? PaidNowAmount = null,
+
+    /// <summary>Satırın kişisi; kişisiz kayıtta ve diğer türlerde <c>null</c>.</summary>
+    string? CounterpartyName = null,
+
+    /// <summary>Taksitli kaydın taksit sayısı.</summary>
+    int? InstallmentCount = null,
+
+    /// <summary>Ödeme tek taksidi kapattıysa o taksidin sırası.</summary>
+    int? InstallmentNumber = null,
+
+    /// <summary>Bu ödemeyle birlikte kapanmış taksit sayısı.</summary>
+    int? InstallmentsClosed = null,
+
+    /// <summary>Abonelik planından gelen kayıtta hizmetin anahtarı.</summary>
+    string? ServiceKey = null,
+
+    /// <summary>Avans olarak yazılmış tahsilat ya da ödeme.</summary>
+    bool IsAdvance = false,
+
+    /// <summary>Banka kredisinin açılışı ya da taksidi.</summary>
+    bool IsCredit = false);
 
 /// <summary>
 /// Bir hareketten hemen sonra hesabın bakiyesi ya da kartın borcu.

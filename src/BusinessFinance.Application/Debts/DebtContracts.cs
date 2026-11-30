@@ -37,7 +37,13 @@ public sealed record CreateDebtCommand(
     Guid? CounterpartyId = null,
     bool IsCarriedOver = false,
     DebtUpfrontPayment? UpfrontPayment = null,
-    Guid? ClientRequestId = null);
+    Guid? ClientRequestId = null,
+
+    // Banka kredisi (28 Kasım 2026): `Kredi çektim` işaretler; açılış masrafı
+    // varsa gider kategorisiyle birlikte gelir.
+    bool IsCredit = false,
+    decimal? OpeningFee = null,
+    Guid? OpeningFeeCategoryId = null);
 
 /// <summary>Borç açılırken peşin ödenen ya da tahsil edilen tutar.</summary>
 public sealed record DebtUpfrontPayment(decimal Amount, Guid? AccountId, Guid? CreditCardId);
@@ -134,7 +140,10 @@ public sealed record DebtDto(
     bool IsCarriedOver = false,
     bool IsCancelled = false,
     IReadOnlyList<DebtClosingDto>? Closings = null,
-    decimal RemainingPrincipal = 0m);
+    decimal RemainingPrincipal = 0m,
+    bool IsCredit = false,
+    decimal? OpeningFee = null,
+    Guid? OpeningFeeCategoryId = null);
 
 public interface IDebtRepository
 {

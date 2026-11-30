@@ -2,9 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/routing/app_locations.dart';
-import '../../../core/widgets/app_adaptive_sheet.dart';
-import '../../debt_book/presentation/debt_entry_prefill.dart';
-import '../../debt_book/presentation/debt_entry_sheet.dart';
 import 'quick_add_launcher.dart';
 import 'quick_add_models.dart';
 
@@ -21,15 +18,11 @@ Future<void> openQuickAdd(BuildContext context) async {
     // önce gelir. Ayrı bir kayıt yolu değil, aynı yolun girişi.
     case QuickAddOption.receipt:
       context.push('/transactions/new/receipt');
-    // `Borç ve alacak` sayfasındaki `+` ile aynı yol: önce `Ne oldu?`, sonra
-    // form. Kaydın kişinin hesabına mı ayrı kayda mı gideceğini form seçer.
+    // `Borç ve alacak` sayfasındaki `+` ile aynı yol ve aynı `Ne oldu?`
+    // paneli (30 Kasım 2026): sayfa açılır ve paneli kendisi açar; panel
+    // seçimsiz kapanırsa sayfa da kapanır.
     case QuickAddOption.debt:
-      final kind = await AppAdaptiveSheet.show<DebtEntryKind>(
-        context: context,
-        builder: (_) => const DebtEntrySheet(),
-      );
-      if (kind == null || !context.mounted) return;
-      context.push(debtEntryLocation, extra: DebtEntryRequest(kind));
+      context.push('$debtBookLocation?add=1');
     case QuickAddOption.income:
       context.push('/transactions/new/income');
     // POS tahsilatının kendi formu `Kasa` ekranındadır ve orada kalır: tahsilat

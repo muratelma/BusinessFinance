@@ -542,6 +542,9 @@ namespace BusinessFinance.Infrastructure.Persistence.Migrations
                     b.Property<byte>("Direction")
                         .HasColumnType("tinyint");
 
+                    b.Property<bool?>("IsAdvance")
+                        .HasColumnType("bit");
+
                     b.Property<bool>("IsCancelled")
                         .HasColumnType("bit");
 
@@ -957,7 +960,17 @@ namespace BusinessFinance.Infrastructure.Persistence.Migrations
                     b.Property<bool>("IsCarriedOver")
                         .HasColumnType("bit");
 
+                    b.Property<bool?>("IsCredit")
+                        .HasColumnType("bit");
+
                     b.Property<Guid?>("OpeningAccountId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal?>("OpeningFee")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("decimal(19,4)");
+
+                    b.Property<Guid?>("OpeningFeeCategoryId")
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<byte>("PlanKind")
@@ -986,6 +999,8 @@ namespace BusinessFinance.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("UserId", "OpeningAccountId");
 
+                    b.HasIndex("UserId", "OpeningFeeCategoryId");
+
                     b.HasIndex("UserId", "CategoryId", "StartDate")
                         .HasDatabaseName("IX_Debts_UserId_CategoryId_StartDate");
 
@@ -997,6 +1012,8 @@ namespace BusinessFinance.Infrastructure.Persistence.Migrations
 
                     b.ToTable("Debts", null, t =>
                         {
+                            t.HasCheckConstraint("CK_Debts_Credit", "[IsCredit] IS NULL OR ([IsCredit] = 1 AND [Direction] = 1 AND [SourceType] = 1)");
+
                             t.HasCheckConstraint("CK_Debts_Currency", "[Currency] = 'TRY' AND [TotalCurrency] = [Currency]");
 
                             t.HasCheckConstraint("CK_Debts_DateRange", "[FirstDueDate] IS NULL OR [FirstDueDate] >= [StartDate]");
@@ -1008,6 +1025,8 @@ namespace BusinessFinance.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("CK_Debts_InstallmentCount", "[InstallmentCount] BETWEEN 1 AND 360");
 
                             t.HasCheckConstraint("CK_Debts_InterestRate", "[AnnualInterestRate] >= 0 AND [AnnualInterestRate] <= 1000");
+
+                            t.HasCheckConstraint("CK_Debts_OpeningFee", "([OpeningFee] IS NULL AND [OpeningFeeCategoryId] IS NULL) OR ([OpeningFee] > 0 AND [OpeningFee] < [Principal] AND [OpeningFeeCategoryId] IS NOT NULL AND [IsCredit] = 1 AND [IsCarriedOver] = 0)");
 
                             t.HasCheckConstraint("CK_Debts_PlanDueDate", "[PlanKind] = 3 OR [FirstDueDate] IS NOT NULL");
 
@@ -3086,6 +3105,12 @@ namespace BusinessFinance.Infrastructure.Persistence.Migrations
                     b.HasOne("BusinessFinance.Domain.Account", null)
                         .WithMany()
                         .HasForeignKey("UserId", "OpeningAccountId")
+                        .HasPrincipalKey("UserId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("BusinessFinance.Domain.Category", null)
+                        .WithMany()
+                        .HasForeignKey("UserId", "OpeningFeeCategoryId")
                         .HasPrincipalKey("UserId", "Id")
                         .OnDelete(DeleteBehavior.Restrict);
 

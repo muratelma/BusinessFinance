@@ -1,7 +1,9 @@
 # Backup Restore Runbook
 
-Bu runbook yalnız sentetik yerel veridir. Yazılan şema **v16**; okunabilen
-şemalar **v11, v12, v13, v14, v15 ve v16**. v16 planın iki şeritteki yıldızını taşır
+Bu runbook yalnız sentetik yerel veridir. Yazılan şema **v17**; okunabilen
+şemalar **v11, v12, v13, v14, v15, v16 ve v17**. v17 borcun kredi işaretini ve
+açılış masrafını, kişiye ödemenin avans işaretini taşır (aşağıda "Yedek v17");
+v16 planın iki şeritteki yıldızını taşır
 (aşağıda "Yedek v16"); v15 aboneliği ve planın silinme anını
 taşır (aşağıda "Yedek v15"); v14 kişinin türünü ve kişiye verilen ya da
 kişiden alınan borç parayı (`counterpartyLoans`) taşır (aşağıda "Yedek v14").
@@ -629,6 +631,27 @@ tablosunu kurar. `Down`, vazgeçme ya da ödemeye bağlı indirim varsa durur
 test: `AddCounterpartyWriteOffsAndRemainderDiscounts_AddsAnEmptyTableAndANullableLink`.
 Hesap silme indirimleri artık ödemelerden önce siler (indirim ödemeye bağlı).
 `BusinessFinanceApiSqlTests` hedefi 17 Kasım'da dört migration'la yükseltildi.
+
+## Yedek v17 — 28 Kasım 2026 (Aşama 06.3, kredi ve avans işareti)
+
+**Yazılan sürüm v17; v11–v16 okunmaya devam eder.** Üç alan eklendi:
+
+- `debtRecords[].isCredit` — kayıt banka kredisidir (`Kredi çektim`). Yalnız
+  alınan nakit borçta doludur.
+- `debtRecords[].openingFee`, `openingFeeCategoryId` — kredinin açılışında
+  bankanın kestiği masraf ve gider kategorisi. Hesaba çekilen eksi masraf
+  geçer; masraf açılış günü gider olarak tanınır (`RecognizedItems`,
+  `AccountMovements`). İkisi birlikte gelir; devredilmiş kredide yoktur.
+- `counterpartyPayments[].isAdvance` — tahsilat ya da ödeme avans olarak
+  yazılmıştır (`Avans verdim / aldım`). Satışla birlikte yazılan peşin tutar
+  avans değildir.
+
+v16 ve öncesinde alanlar yoktur ve **boş** geri gelir: eski kaydın kredi ya da
+avans olduğu bilinmiyordu ve uydurulmaz.
+
+`AddCreditAndAdvanceMarks` migration'ı **veri kaybettirmez**: dört kolon
+nullable eklenir, mevcut satırlar boş kalır (geçmişi bilinmeyen bilgi). Geri
+dönüş işaretli ya da masraflı kayıt varsa `THROW 50028` ile durur.
 
 ## Yedek v16 — 26 Kasım 2026 (Aşama 06.3, özet şeridinin yıldızı)
 

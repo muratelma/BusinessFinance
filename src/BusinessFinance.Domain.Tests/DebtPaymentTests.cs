@@ -82,6 +82,46 @@ public sealed class DebtPaymentTests
             () => debt.ChangePlan(DebtPlanKind.Single, Today, 1));
     }
 
+    /// <summary>
+    /// Kredi işareti yalnız alınan nakit borçta; açılış masrafı çekilen
+    /// tutardan küçük, kullanıcının etkin gider kategorisiyle ve kaydın
+    /// tarafında; kategori masrafsız gelmez; iptal edilmiş kayıt işaretlenmez.
+    /// </summary>
+    [Fact]
+    public void MarkAsCredit_AcceptsOnlyBorrowedCash_AndBoundsTheFee()
+    {
+        var userId = Guid.NewGuid();
+        var account = Account(userId);
+        Debt Borrowed() => Debt.CreateInstallments(
+            Guid.NewGuid(), userId, Person(userId), DebtDirection.Payable, TransactionScope.Business,
+            Try(6_000m), Try(6_600m), DebtSourceType.Cash, account, null,
+            new DateOnly(2026, 8, 1), new DateOnly(2026, 9, 1), 6);
+        var fees = new Category(Guid.NewGuid(), userId, "Banka masrafları", CategoryType.Expense);
+
+        var lent = Debt.CreateInstallments(
+            Guid.NewGuid(), userId, Person(userId), DebtDirection.Receivable, TransactionScope.Business,
+            Try(1_000m), Try(1_000m), DebtSourceType.Cash, account, null,
+            new DateOnly(2026, 8, 1), new DateOnly(2026, 9, 1), 2);
+        Assert.Throws<InvalidOperationException>(() => lent.MarkAsCredit(null, null));
+        var (purchase, _) = Invoice(500m);
+        Assert.Throws<InvalidOperationException>(() => purchase.MarkAsCredit(null, null));
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => Borrowed().MarkAsCredit(6_000m, fees));
+        Assert.Throws<ArgumentOutOfRangeException>(() => Borrowed().MarkAsCredit(0m, fees));
+        Assert.Throws<ArgumentNullException>(() => Borrowed().MarkAsCredit(200m, null));
+        Assert.Throws<ArgumentException>(() => Borrowed().MarkAsCredit(null, fees));
+        var income = new Category(Guid.NewGuid(), userId, "Satış", CategoryType.Income);
+        Assert.Throws<ArgumentException>(() => Borrowed().MarkAsCredit(200m, income));
+        var foreign = new Category(Guid.NewGuid(), Guid.NewGuid(), "Başkasının", CategoryType.Expense);
+        Assert.Throws<ArgumentException>(() => Borrowed().MarkAsCredit(200m, foreign));
+
+        var credit = Borrowed();
+        credit.MarkAsCredit(200m, fees);
+        Assert.True(credit.IsCredit);
+        Assert.Equal(200m, credit.OpeningFee);
+        Assert.Equal(fees.Id, credit.OpeningFeeCategoryId);
+    }
+
     [Fact]
     public void CardPayment_MovesNoAccount_AndOnlyPaysADebt()
     {

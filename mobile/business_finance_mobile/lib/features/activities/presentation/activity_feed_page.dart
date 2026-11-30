@@ -335,6 +335,11 @@ class _ActivityFeedPageState extends State<ActivityFeedPage> {
                   child: _DayBlock(
                     activities: group.items,
                     onOpen: _openDetail,
+                    // Kapsam süzülmemişken kaydın tarafı satırda simgeyle
+                    // yazılır; süzülmüşken başlık zaten söylüyor.
+                    showScope:
+                        (widget.scopeController?.isVisible ?? false) &&
+                        _controller.scope == null,
                   ),
                 ),
               ],
@@ -608,10 +613,15 @@ class _DayHeader extends StatelessWidget {
 /// Bir günün kayıtları: tam genişlik beyaz blok, üst ve alt kenar çizgisi,
 /// satırlar arası ayırıcı yazının başladığı yerden (72 dp).
 class _DayBlock extends StatelessWidget {
-  const _DayBlock({required this.activities, required this.onOpen});
+  const _DayBlock({
+    required this.activities,
+    required this.onOpen,
+    this.showScope = false,
+  });
 
   final List<FinancialActivity> activities;
   final ValueChanged<FinancialActivity> onOpen;
+  final bool showScope;
 
   @override
   Widget build(BuildContext context) {
@@ -641,6 +651,7 @@ class _DayBlock extends StatelessWidget {
                 key: ValueKey(activities[i].listKey),
                 activity: activities[i],
                 showDate: false,
+                showScope: showScope,
                 onTap: () => onOpen(activities[i]),
               ),
             ],

@@ -1,3 +1,5 @@
+import 'package:flutter/material.dart';
+
 import '../../../core/models/json_readers.dart';
 import '../../../core/models/transaction_scope.dart';
 
@@ -73,6 +75,8 @@ class DebtBookItem {
     this.openLoans = 0,
     this.openingOpen = false,
     this.lastDueDate,
+    this.isCredit = false,
+    this.sourceType,
   });
 
   factory DebtBookItem.fromJson(Map<String, dynamic> json) => DebtBookItem(
@@ -100,6 +104,8 @@ class DebtBookItem {
     openLoans: JsonReaders.nullableInt(json, 'openLoans') ?? 0,
     openingOpen: (json['openingOpen'] as bool?) ?? false,
     lastDueDate: JsonReaders.nullableString(json, 'lastDueDate'),
+    isCredit: json['isCredit'] as bool? ?? false,
+    sourceType: JsonReaders.nullableString(json, 'sourceType'),
   );
 
   final bool isLedger;
@@ -138,6 +144,24 @@ class DebtBookItem {
 
   /// Taksitli ya da kişisiz kayıtta son açık kalemin vadesi (bitiş).
   final String? lastDueDate;
+
+  /// Banka kredisi (`Kredi çektim`).
+  final bool isCredit;
+
+  /// Ayrı kaydın kaynağı: `income` satış, `expense` alım, `cash` borç para.
+  final String? sourceType;
+
+  /// Ayrı kaydın türü `Ne oldu?` seçeneğinin adıyla (§6.45).
+  String get recordKind => debtRecordKind(
+    isCredit: isCredit,
+    sourceType: sourceType,
+    side: side,
+    isInstallment: isInstallment,
+  );
+
+  /// Ayrı kaydın işaret simgesi (halkanın içi).
+  IconData get recordIcon =>
+      debtRecordIcon(isCredit: isCredit, sourceType: sourceType);
 
   bool get hasOverdue => _positive(overdue);
 
@@ -180,13 +204,12 @@ class DebtBookItem {
           const DebtKindCount(1, 'Önceki bakiye', 'önceki bakiye'),
       ], fallback: receivable ? 'Alacak' : 'Borç');
     }
-    // Başlık zaten kişinin adıysa (açıklama yok) ikinci satır türü söyler.
+    // Satır kuralı (§6.45): `Tür • kişi`; başlık kişinin adıysa yalnız tür.
     final person = counterpartyName;
-    if (person != null && person.isNotEmpty && person != title) return person;
-    if (isInstallment) {
-      return side == DebtSide.payable ? 'Taksitli borç' : 'Taksitli alacak';
+    if (person != null && person.isNotEmpty && person != title) {
+      return '$recordKind • $person';
     }
-    return side == DebtSide.payable ? 'Vadeli alım' : 'Veresiye satış';
+    return recordKind;
   }
 }
 
@@ -704,6 +727,7 @@ class DebtRecordData {
     this.isCarriedOver = false,
     this.sourceType,
     this.description,
+    this.isCredit = false,
   });
 
   factory DebtRecordData.fromJson(Map<String, dynamic> json) {
@@ -729,6 +753,7 @@ class DebtRecordData {
       isCarriedOver: (json['isCarriedOver'] as bool?) ?? false,
       sourceType: JsonReaders.nullableString(json, 'sourceType'),
       description: description?.trim().isNotEmpty == true ? description : null,
+      isCredit: (json['isCredit'] as bool?) ?? false,
       installments: [
         for (final item in JsonReaders.list(json, 'installments'))
           DebtRecordInstallment.fromJson(
@@ -765,6 +790,9 @@ class DebtRecordData {
 
   /// `cash` (borç para) · `expense` / `income` (kayıtlı alım ya da satış).
   final String? sourceType;
+
+  /// Banka kredisi (`Kredi çektim`).
+  final bool isCredit;
   final List<DebtRecordInstallment> installments;
   final List<DebtRecordClosing> closings;
 
@@ -914,11 +942,15 @@ class DebtSchedulePreview {
   const DebtSchedulePreview({
     required this.totalRepayment,
     required this.items,
+    this.netToAccount,
+    this.interestAndFees,
   });
 
   factory DebtSchedulePreview.fromJson(Map<String, dynamic> json) =>
       DebtSchedulePreview(
         totalRepayment: JsonReaders.string(json, 'totalRepayment'),
+        netToAccount: JsonReaders.nullableString(json, 'netToAccount'),
+        interestAndFees: JsonReaders.nullableString(json, 'interestAndFees'),
         items: [
           for (final item in JsonReaders.list(json, 'installments'))
             (
@@ -940,6 +972,11 @@ class DebtSchedulePreview {
 
   final String totalRepayment;
   final List<({int sequence, String dueDate, String amount})> items;
+
+  /// Kredi önizlemesi (`principal` gönderilince): hesaba geçen ve faiz ve
+  /// masraflar; sunucudan, istemci çıkarma yapmaz.
+  final String? netToAccount;
+  final String? interestAndFees;
 }
 
 /// Yeni kayıt formunun seçenekleri: kategoriler ve paranın yerleri.
@@ -1010,3 +1047,34 @@ class DebtClosedItem {
     return side == DebtSide.payable ? 'Vadeli alım' : 'Veresiye satış';
   }
 }
+
+/// Ayrı kaydın türü `Ne oldu?` seçeneğinin adıyla (§6.45): liste satırı ve
+/// kayıt sayfası aynı adı yazar.
+String debtRecordKind({
+  required bool isCredit,
+  required String? sourceType,
+  required DebtSide side,
+  required bool isInstallment,
+}) {
+  if (isCredit) return 'Kredi';
+  final receivable = side == DebtSide.receivable;
+  return switch ((sourceType, isInstallment)) {
+    ('income', true) => 'Taksitli satış',
+    ('expense', true) => 'Taksitli alım',
+    ('cash', _) => receivable ? 'Borç verdim' : 'Borç aldım',
+    (_, true) => receivable ? 'Taksitli alacak' : 'Taksitli borç',
+    _ => receivable ? 'Veresiye satış' : 'Vadeli alım',
+  };
+}
+
+/// Ayrı kaydın işaret simgesi (halkanın içi).
+IconData debtRecordIcon({
+  required bool isCredit,
+  required String? sourceType,
+}) => isCredit
+    ? Icons.account_balance_outlined
+    : switch (sourceType) {
+        'income' => Icons.sell_outlined,
+        'expense' => Icons.shopping_bag_outlined,
+        _ => Icons.receipt_long_outlined,
+      };

@@ -733,7 +733,8 @@ internal sealed class EfPlannedActivityRepository(BusinessFinanceDbContext dbCon
                     debt.Description,
                     Amount = installment.OpenAmount,
                     Currency = installment.Currency,
-                    DueDate = installment.DueDate!.Value
+                    DueDate = installment.DueDate!.Value,
+                    IsCredit = debt.IsCredit == true
                 })
             .ToArrayAsync(cancellationToken);
 
@@ -761,7 +762,8 @@ internal sealed class EfPlannedActivityRepository(BusinessFinanceDbContext dbCon
             null,
             IsProjected: false,
             ActionTargetId: row.DebtId,
-            ActionSequence: row.Sequence)).ToArray();
+            ActionSequence: row.Sequence,
+            IsCredit: row.IsCredit)).ToArray();
     }
 
     /// <summary>

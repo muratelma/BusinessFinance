@@ -365,6 +365,9 @@ abstract final class ApiErrorMessages {
     'debt.repayment_conflict':
         'Girilen toplam geri ödeme ile faiz oranı birbirini tutmuyor. '
         'Birini düzeltin.',
+    'debt.repayment_below_principal':
+        'Taksitlerin toplamı aldığınız tutardan az olamaz. Bankanın '
+        'söylediği taksit tutarını yazın; faiz bu tutarın içindedir.',
     'debt.invalid_contract':
         'Borç/alacak koşulları tutarlı değil. Tutar, taksit ve tarihleri '
         'kontrol edin.',

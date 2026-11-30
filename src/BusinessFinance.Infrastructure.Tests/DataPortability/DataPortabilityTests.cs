@@ -58,7 +58,7 @@ public sealed class DataPortabilityTests
         var service = new EfDataPortabilityRepository(context);
 
         var backup = await service.CreateBackupAsync(source, default);
-        Assert.Equal(16, (await service.ValidateBackupAsync(backup.Content, default)).SchemaVersion);
+        Assert.Equal(17, (await service.ValidateBackupAsync(backup.Content, default)).SchemaVersion);
         await service.RestoreBackupAsync(target, backup.Content, DateTimeOffset.UtcNow, default);
 
         var person = await context.Counterparties.SingleAsync(x => x.UserId == target);
@@ -157,7 +157,7 @@ public sealed class DataPortabilityTests
         var service = new EfDataPortabilityRepository(context);
 
         var backup = await service.CreateBackupAsync(source, default);
-        Assert.Equal(16, (await service.ValidateBackupAsync(backup.Content, default)).SchemaVersion);
+        Assert.Equal(17, (await service.ValidateBackupAsync(backup.Content, default)).SchemaVersion);
         await service.RestoreBackupAsync(target, backup.Content, DateTimeOffset.UtcNow, default);
 
         var plans = await context.RecurringTransactions.IgnoreQueryFilters()
@@ -320,7 +320,7 @@ public sealed class DataPortabilityTests
         var conflict = await Assert.ThrowsAsync<DataPortabilityException>(() =>
             service.RestoreBackupAsync(targetUserId, backup.Content, DateTimeOffset.UtcNow, default));
 
-        Assert.Equal(16, validation.SchemaVersion);
+        Assert.Equal(17, validation.SchemaVersion);
         Assert.Equal(validation.EntityCount, restored.RestoredEntityCount);
         Assert.Equal("restore.destination_not_empty", conflict.Code);
         Assert.Equal("Geri yükleme için hesapta finansal veri bulunmamalıdır.", conflict.Message);
@@ -933,7 +933,7 @@ public sealed class DataPortabilityTests
         var validation = await service.ValidateBackupAsync(backup.Content, default);
         await service.RestoreBackupAsync(targetUserId, backup.Content, DateTimeOffset.UtcNow, default);
 
-        Assert.Equal(16, validation.SchemaVersion);
+        Assert.Equal(17, validation.SchemaVersion);
         var restoredPlans = await context.RecurringTransactions
             .AsNoTracking().Where(item => item.UserId == targetUserId).ToArrayAsync();
         var cardPlan = Assert.Single(
@@ -1080,7 +1080,7 @@ public sealed class DataPortabilityTests
         var validation = await service.ValidateBackupAsync(backup.Content, default);
         await service.RestoreBackupAsync(targetUserId, backup.Content, DateTimeOffset.UtcNow, default);
 
-        Assert.Equal(16, validation.SchemaVersion);
+        Assert.Equal(17, validation.SchemaVersion);
 
         var restoredObligations = await context.Debts.AsNoTracking()
             .Include(x => x.Items).Include(x => x.Payments).ThenInclude(p => p.Allocations)
@@ -1191,7 +1191,7 @@ public sealed class DataPortabilityTests
         var validation = await service.ValidateBackupAsync(backup.Content, default);
         await service.RestoreBackupAsync(targetUserId, backup.Content, DateTimeOffset.UtcNow, default);
 
-        Assert.Equal(16, validation.SchemaVersion);
+        Assert.Equal(17, validation.SchemaVersion);
 
         var counts = await context.CashCounts.AsNoTracking()
             .Where(item => item.UserId == targetUserId)
@@ -1714,7 +1714,7 @@ public sealed class DataPortabilityTests
         var validation = await service.ValidateBackupAsync(backup.Content, default);
         await service.RestoreBackupAsync(targetUserId, backup.Content, DateTimeOffset.UtcNow, default);
 
-        Assert.Equal(16, validation.SchemaVersion);
+        Assert.Equal(17, validation.SchemaVersion);
         var envelope = JsonNode.Parse(backup.Content)!.AsObject();
         var payload = Encoding.UTF8.GetString(
             Convert.FromBase64String(envelope["payload"]!.GetValue<string>()));

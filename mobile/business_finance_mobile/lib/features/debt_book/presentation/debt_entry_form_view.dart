@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/formatters/date_text.dart';
 import '../../../core/formatters/money_math.dart';
 import '../../../core/formatters/money_text.dart';
+import '../../../core/theme/app_breakpoints.dart';
 import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_surfaces.dart';
@@ -56,6 +57,9 @@ class DebtEntryDraft {
     this.firstDueDate,
     this.installmentAmount,
     this.carriedOver = false,
+    this.isCredit = false,
+    this.openingFee,
+    this.openingFeeCategoryId,
   });
 
   final DebtEntryKind kind;
@@ -78,6 +82,14 @@ class DebtEntryDraft {
   final String? firstDueDate;
   final String? installmentAmount;
   final bool carriedOver;
+
+  /// Banka kredisi (`Kredi çektim`).
+  final bool isCredit;
+
+  /// Kredinin açılış masrafı ve gider kategorisi: hesaba çekilen eksi
+  /// masraf geçer, masraf o gün gider yazılır.
+  final String? openingFee;
+  final String? openingFeeCategoryId;
   final String clientRequestId;
 
   bool get isInstallments => installmentCount != null;
@@ -109,6 +121,7 @@ class DebtEntryFormView extends StatefulWidget {
     this.initialInstallmentCount,
     this.initialCarriedOver = false,
     this.initialAdvanceSide = DebtSide.payable,
+    this.credit = false,
     this.preview = const [],
     this.previewTotalCount,
     this.previewLastDate,
@@ -153,6 +166,9 @@ class DebtEntryFormView extends StatefulWidget {
   final bool initialUpfront;
   final String? initialUpfrontAmount;
   final bool initialInstallments;
+
+  /// `Kredi çektim`: taslak kredi olarak işaretlenir.
+  final bool credit;
   final int? initialInstallmentCount;
   final bool initialCarriedOver;
 
@@ -285,6 +301,17 @@ class _DebtEntryFormViewState extends State<DebtEntryFormView> {
       final count = int.tryParse(_count.text.trim());
       if (count == null || count < 1) return 'Taksit sayısını yazın.';
       if (_firstDue == null) return 'İlk taksit gününü seçin.';
+      // Taksit tutarıyla yazılan kayıtta toplam geri ödeme alınan paradan az
+      // olamaz (`debt.repayment_below_principal`); istek gitmeden söylenir.
+      final per = MoneyText.normalizeInput(_installmentAmount.text);
+      if (!_isTrade && per != null && isPositiveAmount(per)) {
+        final total = (double.parse(per) * count * 10000).round();
+        if (total < (double.parse(amount) * 10000).round()) {
+          return 'Taksitlerin toplamı aldığınız tutardan az olamaz. '
+              'Bankanın söylediği taksit tutarını yazın; faiz bu tutarın '
+              'içindedir.';
+        }
+      }
     }
     if (_upfront && _isTrade && !_carriedOver) {
       final upfront = MoneyText.normalizeInput(_upfrontAmount.text);
@@ -332,6 +359,7 @@ class _DebtEntryFormViewState extends State<DebtEntryFormView> {
           ? MoneyText.normalizeInput(_installmentAmount.text)
           : null,
       carriedOver: _carriedOver,
+      isCredit: widget.credit && _installments,
       clientRequestId: _requestId,
     );
     setState(() {
@@ -395,7 +423,7 @@ class _DebtEntryFormViewState extends State<DebtEntryFormView> {
           ),
         ),
       AppFormField(
-        child: _PersonField(
+        child: DebtPersonField(
           name: _person?.name,
           locked: widget.personLocked,
           onTap: widget.onPickPerson == null ? null : _pickPerson,
@@ -479,7 +507,10 @@ class _DebtEntryFormViewState extends State<DebtEntryFormView> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        AppPageHeader(title: _kind.formTitle, onBack: widget.onBack),
+        AppPageHeader(
+          title: widget.credit ? 'Kredi çektim' : _kind.formTitle,
+          onBack: widget.onBack,
+        ),
         Expanded(
           child: ListView(padding: AppPageInsets.form, children: fields),
         ),
@@ -496,7 +527,7 @@ class _DebtEntryFormViewState extends State<DebtEntryFormView> {
   List<Widget> _optionBlocks(BuildContext context) {
     final blocks = <Widget>[
       if (_isTrade && !_carriedOver)
-        _OptionBlock(
+        DebtOptionBlock(
           title: _kind == DebtEntryKind.sale
               ? 'Peşin / avans alındı'
               : 'Peşin ödendi',
@@ -538,7 +569,7 @@ class _DebtEntryFormViewState extends State<DebtEntryFormView> {
             ],
           ],
         ),
-      _OptionBlock(
+      DebtOptionBlock(
         title: 'Taksitli',
         hint: 'Kendi takvimiyle takip edilir',
         value: _installments,
@@ -590,7 +621,7 @@ class _DebtEntryFormViewState extends State<DebtEntryFormView> {
           ],
         ],
       ),
-      _OptionBlock(
+      DebtOptionBlock(
         title: 'Uygulamadan önce oluştu',
         hint: 'Yalnız kalan tutar yazılır',
         value: _carriedOver,
@@ -614,19 +645,29 @@ class _DebtEntryFormViewState extends State<DebtEntryFormView> {
   }
 }
 
-/// Kişi alanı: baş harf dairesi ve ad; kişi sayfasından açılınca kilitli.
-/// Seçici (arama, `"…" kişisini ekle`, yeni kişinin türü) Faz 7'de bağlanır.
-class _PersonField extends StatelessWidget {
-  const _PersonField({
+/// Kişi alanı: küçük baş harf ve ad; kişi sayfasından açılınca kilitli.
+/// Öbür alanlarla aynı boydadır (`AppSizes.fieldHeight`). Kredi formunda
+/// etiketi `Banka`.
+class DebtPersonField extends StatelessWidget {
+  const DebtPersonField({
     required this.name,
     required this.locked,
+    super.key,
     this.onTap,
     this.optional = false,
+    this.label = 'Kişi',
+    this.placeholder = 'Kişi seçin ya da ekleyin',
+    this.detail,
   });
+
+  /// Adın altındaki soluk satır (kapsam); hesap alanındaki tür satırı gibi.
 
   final String? name;
   final bool locked;
   final VoidCallback? onTap;
+  final String label;
+  final String placeholder;
+  final String? detail;
 
   /// Kişisiz kayıt olabilir (taksitli ya da fatura).
   final bool optional;
@@ -638,7 +679,7 @@ class _PersonField extends StatelessWidget {
     final value = name;
     return Semantics(
       button: !locked,
-      label: value == null ? 'Kişi, seçilmedi' : 'Kişi, $value',
+      label: value == null ? '$label, seçilmedi' : '$label, $value',
       excludeSemantics: true,
       child: InkWell(
         onTap: locked ? null : onTap,
@@ -646,35 +687,70 @@ class _PersonField extends StatelessWidget {
         child: InputDecorator(
           isEmpty: value == null,
           decoration: InputDecoration(
-            labelText: optional ? 'Kişi (isteğe bağlı)' : 'Kişi',
+            labelText: optional ? '$label (isteğe bağlı)' : label,
             enabled: !locked,
             floatingLabelBehavior: FloatingLabelBehavior.always,
+            // Dolu alan hesap alanının ölçüsünde: 8 + 40 + 8 (56 dp).
+            contentPadding: value == null
+                ? null
+                : const EdgeInsets.fromLTRB(
+                    AppSpacing.compact,
+                    AppSpacing.small,
+                    AppSpacing.step6,
+                    AppSpacing.small,
+                  ),
             suffixIcon: locked
                 ? null
                 : Icon(Icons.chevron_right, color: surfaces.inkMuted),
           ),
           child: value == null
               ? Text(
-                  'Kişi seçin ya da ekleyin',
+                  placeholder,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.bodyLarge?.copyWith(
                     color: surfaces.inkFaint,
                   ),
                 )
-              : Row(
-                  children: [
-                    PersonInitials(name: value),
-                    const SizedBox(width: AppSpacing.compact),
-                    Expanded(
-                      child: Text(
-                        value,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodyLarge?.copyWith(
-                          color: surfaces.ink,
+              : SizedBox(
+                  height: context.usesLargeText ? null : AppSizes.menuButton,
+                  child: Row(
+                    children: [
+                      PersonInitials.field(name: value),
+                      const SizedBox(width: AppSpacing.compact),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              value,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.titleSmall?.copyWith(
+                                fontSize: AppTextSizes.compact,
+                                height: 20 / 15,
+                                fontWeight: FontWeight.w600,
+                                color: surfaces.ink,
+                              ),
+                            ),
+                            if (detail != null)
+                              Text(
+                                detail!,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  fontSize: AppTextSizes.caption,
+                                  height: 16 / 13,
+                                  color: surfaces.inkMuted,
+                                ),
+                              ),
+                          ],
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
         ),
       ),
@@ -684,8 +760,9 @@ class _PersonField extends StatelessWidget {
 
 /// Kapalı satır: başlık, soluk ipucu, anahtar; açılınca altındaki alanlar
 /// kartın içinde görünür.
-class _OptionBlock extends StatelessWidget {
-  const _OptionBlock({
+class DebtOptionBlock extends StatelessWidget {
+  const DebtOptionBlock({
+    super.key,
     required this.title,
     required this.hint,
     required this.value,

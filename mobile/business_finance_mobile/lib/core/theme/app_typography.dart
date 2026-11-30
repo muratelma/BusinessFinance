@@ -48,6 +48,10 @@ abstract final class AppTextSizes {
   /// Sayfanın ana sayısı (Özet'in neti, Kasa bakiyesi, toplam bakiye).
   /// 10 Kasım 2026'da 36'dan 32'ye indi ve Hesaplar'ın 32'siyle birleşti.
   static const double hero = 32;
+
+  /// İşaretin içindeki harfin (₺'li para) işaretin çapına oranı: harf
+  /// işaretle birlikte büyür (`AppRecordMark`, `Ne oldu?` simgeleri).
+  static const double glyphRatio = 0.66;
 }
 
 /// Tipografi ölçeği ve para stilleri.

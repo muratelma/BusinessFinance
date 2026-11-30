@@ -127,7 +127,10 @@ public sealed partial class SqlServerPersistenceIntegrationTests
         Assert.Equal(account.Inflow, account.Items.Where(i => i.Amount > 0m).Sum(i => i.Amount));
         Assert.Equal(account.Outflow, account.Items.Where(i => i.Amount < 0m).Sum(i => -i.Amount));
         Assert.Equal(account.Inflow - account.Outflow, account.Net);
-        Assert.InRange(count.ReaderCommandCount - beforeAccount, 1, 15);
+        // Sayfa ve özetler + sayfanın satırlarına eklenen kişi, taksit,
+        // abonelik ve avans bilgisi (sabit sayıda okuma; satır sayısından ve
+        // geçmişten bağımsız, 28 Kasım 2026).
+        Assert.InRange(count.ReaderCommandCount - beforeAccount, 1, 25);
         var transit = await reader.TransitAsync(owner.Id, seed.BankId, 0, default);
         Assert.Equal(transit!.Total, transit.Items.Sum(i => i.Amount));
         Assert.Null(await reader.CategoryAsync(stranger.Id, seed.GoodsId, new(2026, 8, TransactionType.Expense), default));
@@ -237,14 +240,15 @@ public sealed partial class SqlServerPersistenceIntegrationTests
         await using var provider = CreateServiceProvider(database.ConnectionString);
         await using var scope = provider.CreateAsyncScope();
         var reader = scope.ServiceProvider.GetRequiredService<IFinancePageReader>();
-        // Hesaba giren: satış 1000 + krediler 3000 + net yatış 975.
+        // Hesaba giren: satış 1000 + krediler 3000 (iş kredisinin açılış masrafı
+        // 50 düşülmüş, tek hareket) + net yatış 975.
         // Çıkan: gider 200 + taksitler 1750 + transfer 300 + kart 150 + cari 100 + borç 120
         // + arkadaşa borç para 400.
         var page = await reader.AccountAsync(owner.Id, seed.BankId, new(2026, 8), default);
-        Assert.Equal(4975m, page!.Inflow);
+        Assert.Equal(4925m, page!.Inflow);
         Assert.Equal(3020m, page.Outflow);
-        Assert.Equal(1955m, page.Net);
-        Assert.Equal(11955m, page.Balance);
+        Assert.Equal(1905m, page.Net);
+        Assert.Equal(11905m, page.Balance);
         Assert.Equal(294m, page.Transit.Total);
         Assert.Equal(2, page.Transit.Count);
         Assert.Equal(98m, page.Transit.Nearest!.Amount); // En erken beklenen kartla tahsil.
@@ -254,7 +258,7 @@ public sealed partial class SqlServerPersistenceIntegrationTests
             Assert.Equal(page.Balance, filtered!.Balance);
             Assert.Equal(page.Inflow, filtered.Inflow);
             Assert.Equal(page.Outflow, filtered.Outflow);
-            Assert.Equal(direction == "in" ? 4975m : 3020m, filtered.SelectionTotal);
+            Assert.Equal(direction == "in" ? 4925m : 3020m, filtered.SelectionTotal);
             Assert.All(filtered.Items, item => Assert.True(direction == "in" ? item.Amount > 0m : item.Amount < 0m));
             // Menü sırası sabit: grup sırası, grubun içinde ad.
             var groups = new[] { "category", "collection", "payment", "transfer" };
@@ -271,13 +275,13 @@ public sealed partial class SqlServerPersistenceIntegrationTests
         }
         var emptyMonth = await reader.AccountAsync(owner.Id, seed.BankId, new(2026, 9), default);
         Assert.Empty(emptyMonth!.Items);
-        Assert.Equal(11955m, emptyMonth.Balance);
+        Assert.Equal(11905m, emptyMonth.Balance);
         Assert.Equal(0m, emptyMonth.Inflow);
         Assert.Equal(0m, emptyMonth.Outflow);
         var months = await reader.AccountMonthsAsync(owner.Id, seed.BankId, 2026, default);
         Assert.Equal(10000m, months!.Months.Single(m => m.Month == 7).Amount);
-        Assert.Equal(11955m, months.Months.Single(m => m.Month == 8).Amount);
-        Assert.Equal(11955m, months.Months.Single(m => m.Month == 9).Amount);
+        Assert.Equal(11905m, months.Months.Single(m => m.Month == 8).Amount);
+        Assert.Equal(11905m, months.Months.Single(m => m.Month == 9).Amount);
         // İlk kayıt Ağustos'ta: öncesi seçilebilir ama çubuk çizmez.
         Assert.All(months.Months.Where(m => m.Month < 8), m =>
         {

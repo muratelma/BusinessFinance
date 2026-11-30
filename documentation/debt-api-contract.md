@@ -30,14 +30,18 @@ alanların hepsi isteğe bağlıdır:
 | `isCarriedOver` | Uygulamadan önceki borç (ADR 0021 İ5): hesap ve kategori boştur, para hareketi ve gelir/gider yazılmaz; `principal` "itibarıyla" kalandır |
 | `upfrontPayment` | `{ amount, accountId? , creditCardId? }` — açılışta peşin ödenen kısım; yeri tam olarak biridir |
 | `clientRequestId` | Aynı kimlikle tekrarlanan istek ikinci borç yazmaz |
-| `installmentAmount` | K17 (23 Kasım 2026): bankanın taksit tutarı; toplam geri ödeme `installmentAmount × installmentCount` olarak sunucuda kurulur (oran ondan türetilir). `totalRepayment` ya da `annualInterestRate` ile birlikte gönderilmez (`debt.invalid_contract`) |
+| `installmentAmount` | K17 (23 Kasım 2026): bankanın taksit tutarı; toplam geri ödeme `installmentAmount × installmentCount` olarak sunucuda kurulur (oran ondan türetilir). `totalRepayment` ya da `annualInterestRate` ile birlikte gönderilmez (`debt.invalid_contract`). Toplam geri ödeme (verilen ya da taksitten kurulan) anaparadan az olamaz: `400 debt.repayment_below_principal` (30 Kasım 2026; önceden genel `debt.validation` dönüyordu) |
 
 ### `POST /api/v1/debts/schedule-preview` — takvim önizlemesi
 
-`{ "firstDueDate", "installmentCount", "amount"? , "installmentAmount"? }` —
-tutar ya toplam (`amount`) ya taksit tutarıdır, tam olarak biri. Kaydetmeden
-açılacak planın taksitlerini döner: `{ "totalRepayment", "installments": [
-{ "sequence", "dueDate", "amount" } ] }`. Plan borç açılışıyla **aynı
+`{ "firstDueDate", "installmentCount", "amount"? , "installmentAmount"?,
+"principal"?, "openingFee"? }` — tutar ya toplam (`amount`) ya taksit
+tutarıdır, tam olarak biri. Kaydetmeden açılacak planın taksitlerini döner:
+`{ "totalRepayment", "installments": [ { "sequence", "dueDate", "amount" } ],
+"netToAccount"?, "interestAndFees"? }`. Kredi formu çekilen tutarı
+(`principal`) ve masrafı gönderirse cevap hesaba geçeni (çekilen − masraf) ve
+faiz ve masrafları (geri ödenecek − çekilen + masraf) da taşır
+(`Debt.OpeningSummary`; 30 Kasım 2026); oran türetilmez. Plan borç açılışıyla **aynı
 kuraldan** kurulur (`Debt.PlanAmounts`: toplam eşit bölünür, yuvarlama farkı
 son taksitte, aylık). Taksit sayısı 1–360. Yeni kayıt formunun `Taksitli`
 bloğu okur.
@@ -427,3 +431,51 @@ için bugün tetiklenmez. İstemci türü Faz 5–7'de tanır.
 Yedek v13 borcu durumuyla taşır (`debtRecords`); v14 kişinin türünü ve borç
 parayı (`counterpartyLoans`) ekler. Sürüm ve okunan sürümler
 `restore-runbook.md` içindedir.
+
+## Kredi, açılış masrafı ve avans · 28 Kasım 2026
+
+Kararlar `stages/06.3-borc-alacak/05-EKRAN-TASARIMI.md` §6.46. Migration
+`AddCreditAndAdvanceMarks`; yedek v17 (`documentation/restore-runbook.md`).
+
+### `POST /api/v1/debts` — yeni alanlar
+
+| Alan | Tür | Kural |
+|---|---|---|
+| `isCredit` | bool | Banka kredisi (`Kredi çektim`). Yalnız alınan nakit borçta (`direction: payable`, `sourceType: cash`); başka kayıtta 400 `debt.validation`. |
+| `openingFee` | string? (dört ondalık) | Bankanın açılışta kestiği masraf. Yalnız kredide, sıfırdan büyük ve `principal`'dan küçük; devredilmiş kredide (`isCarriedOver`) yoktur. |
+| `openingFeeCategoryId` | Guid? | Masrafın gider kategorisi; masrafla birlikte zorunlu, kullanıcının etkin gider kategorisi olmalı ve tarafı kaydın tarafıyla çelişmemeli. |
+
+Etkisi: hesaba `principal − openingFee` girer (`AccountMovements`, parça
+`fee`); masraf açılış günü kaydın kapsamında gider olarak tanınır
+(`RecognizedItems`, parça `fee`, üst kayıt `debt-opening`); kategori
+sayfasının parça ayrıntısı onu tanır (`EfFinancePageReader.PartsAsync`).
+Kredi iptal edilince ikisi de düşer. Kategori kullanımı denetimi
+(`EfCategoryUsageReader`) masraf kategorisini de sayar. Kredi isteği eski
+"legacy" taksitli yoldan geçmez.
+
+Cevap (`DebtResponse`): `isCredit`, `openingFee`, `openingFeeCategoryId`.
+
+### `GET /api/v1/debt-book` — kayıt satırında iki alan
+
+- `isCredit` — kayıt banka kredisi.
+- `sourceType` — ayrı kaydın kaynağı: `income` (satış), `expense` (alım),
+  `cash` (borç para); kişinin hesabı satırında `null`. İstemci türün adını
+  (`Taksitli satış`, `Taksitli alım`, `Borç aldım`, `Kredi`) ve halkanın
+  içindeki simgeyi bundan kurar; ikinci satır `Tür • kişi`.
+
+### `POST /api/v1/counterparties/{id}/payments` — `isAdvance`
+
+`isAdvance: true` ödemeyi ya da tahsilatı avans olarak işaretler (`Avans
+verdim / aldım` formu gönderir; kullanıcı ayrıca işaretlemez). Avans ayrı
+kayıt değildir; bakiyeye ve akışa etkisi aynıdır. Satışla birlikte yazılan
+peşin tutar avans değildir (Domain reddeder). Akışta `isAdvance`.
+
+### Veritabanı
+
+`Debts.IsCredit bit NULL`, `Debts.OpeningFee decimal(19,4) NULL`,
+`Debts.OpeningFeeCategoryId uniqueidentifier NULL` (FK `(UserId,
+OpeningFeeCategoryId)` → `Categories`), `CounterpartyPayments.IsAdvance bit
+NULL`. Kısıtlar `CK_Debts_Credit` (kredi yalnız alınan nakit borç) ve
+`CK_Debts_OpeningFee` (masraf kategorisiyle, `0 < masraf < anapara`, kredide,
+devirsiz). Eski satırlar boş kalır; yalnız `true` yazılır. Geri dönüş işaretli
+ya da masraflı kayıt varken `THROW 50028` ile durur.

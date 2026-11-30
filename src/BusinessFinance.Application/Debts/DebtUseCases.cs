@@ -47,6 +47,14 @@ public static class DebtErrors
         "The total repayment and the annual interest rate do not agree.",
         ApplicationErrorType.Validation);
     /// <summary>
+    /// Toplam geri ödeme (ya da taksit tutarı × sayı) alınan paradan az: borç
+    /// alınandan az ödenerek kapanmaz.
+    /// </summary>
+    public static readonly ApplicationError RepaymentBelowPrincipal = new(
+        "debt.repayment_below_principal",
+        "The total repayment cannot be below the principal.",
+        ApplicationErrorType.Validation);
+    /// <summary>
     /// Borcun başladığı gün ya da taksidin ödendiği gün ileride. Vade ileride
     /// olabilir; olmuş olan olamaz.
     /// </summary>
@@ -164,7 +172,7 @@ public sealed class CreateDebtUseCase(
         if (command.StartDate > LocalDay.LatestAllowed(timeProvider.GetUtcNow()))
             return ApplicationResult<DebtDto>.Failure(DebtErrors.DateInFuture);
 
-        var legacy = command.PlanKind == DebtPlanKind.Installments && !command.IsCarriedOver &&
+        var legacy = command.PlanKind == DebtPlanKind.Installments && !command.IsCarriedOver && !command.IsCredit &&
                      command.UpfrontPayment is null && command.ClientRequestId is null &&
                      command.CounterpartyId is null && !string.IsNullOrWhiteSpace(command.CounterpartyName);
         if (!legacy)
@@ -373,6 +381,15 @@ public sealed class CreateDebtUseCase(
                     command.SourceType, openingAccount, category, command.StartDate,
                     command.PlanKind, command.FirstDueDate, count, command.Description, now);
 
+            if (command.IsCredit)
+            {
+                Category? feeCategory = command.OpeningFeeCategoryId is Guid feeCategoryId
+                    ? await categoryRepository.FindOwnedByIdAsync(feeCategoryId, userId, cancellationToken)
+                      ?? throw new ArgumentException("The fee category was not found.")
+                    : null;
+                debt.MarkAsCredit(command.OpeningFee, feeCategory);
+            }
+
             DebtPayment? closing = null;
             if (command.UpfrontPayment is DebtUpfrontPayment paid)
             {
@@ -438,7 +455,9 @@ public sealed class CreateDebtUseCase(
 
             if (command.TotalRepayment is decimal onlyTotal)
             {
-                return (onlyTotal, null);
+                return onlyTotal < command.Principal
+                    ? (0m, DebtErrors.RepaymentBelowPrincipal)
+                    : (onlyTotal, null);
             }
 
             if (command.AnnualInterestRate is decimal onlyRate)
@@ -502,7 +521,10 @@ public sealed class CreateDebtUseCase(
                                     : interest * allocation.Amount / items[allocation.ScheduleItemId].Amount.Amount
                                 : 0m),
                     closing.IsCancelled, closing.CancelledAtUtc))],
-            debt.RemainingPrincipal);
+            debt.RemainingPrincipal,
+            debt.IsCredit == true,
+            debt.OpeningFee,
+            debt.OpeningFeeCategoryId);
     }
 }
 
@@ -554,8 +576,11 @@ public sealed class RecordDebtOpeningUseCase(
         {
             debt.RecordOpening(command.SourceType, openingAccount, category);
             await repository.SaveOpeningAsync(debt, cancellationToken);
+            // Kişisiz kayıt (ADR 0022 İ1) meşrudur; adı boş döner.
+            if (debt.CounterpartyId is not Guid counterpartyId)
+                return ApplicationResult<DebtDto>.Success(CreateDebtUseCase.ToDto(debt, string.Empty, asOfDate));
             var name = await counterpartyRepository.FindOwnedByIdAsync(
-                debt.CounterpartyId!.Value, userId, cancellationToken);
+                counterpartyId, userId, cancellationToken);
             return name is null
                 ? ApplicationResult<DebtDto>.Failure(DebtErrors.CounterpartyUnavailable)
                 : ApplicationResult<DebtDto>.Success(
@@ -591,14 +616,15 @@ public sealed class ListDebtsUseCase(
         // listesinde liste kadar sorgu demek olurdu.
         var names = await counterpartyRepository.ListNamesAsync(
             userId,
-            [.. debts.Select(item => item.CounterpartyId!.Value).Distinct()],
+            [.. debts.Where(item => item.CounterpartyId is not null)
+                .Select(item => item.CounterpartyId!.Value).Distinct()],
             cancellationToken);
 
         return ApplicationResult<IReadOnlyList<DebtDto>>.Success(
             debts
                 .Select(item => CreateDebtUseCase.ToDto(
                     item,
-                    names.TryGetValue(item.CounterpartyId!.Value, out var name) ? name : string.Empty,
+                    item.CounterpartyId is Guid id && names.TryGetValue(id, out var name) ? name : string.Empty,
                     asOfDate))
                 .ToArray());
     }

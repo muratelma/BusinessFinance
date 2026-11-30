@@ -2760,6 +2760,18 @@ yükseltildi): sonuç `stages/06.3-borc-alacak/README.md` günlüğünde.
 |---|---|---|
 | Taksit tutarından toplam; önizleme borç açılışıyla aynı planı kurar; çelişen alanlar ve boş önizleme reddedilir | `DebtEndpointTests.InstallmentAmount_BuildsTheTotal_AndThePreviewUsesTheSamePlan` | |
 | Kaydın nereye gittiği: kişili satış borçlandırma (peşin tek yazmada), borç para, avans tahsilat, taksitli ve kişisiz ayrı kayıt, yeni kişi önce kurulur, kişili uygulamadan önce açılış bakiyesi | `test/features/debt_book/debt_book_test.dart` `DebtEntrySubmitter` | |
+| Kredi formu (30 Kasım 2026): taksit toplamı çekilenden az olamaz (istek gitmez); tür adı doldurur, kapsamı yalnız İşletme ve Konut söyler, yazılan ad ezilmez; taslak kredi işaretli, ilk taksit bir ay sonra, önizleme çekilen tutarı gönderir; banka alanı öbür alanlarla aynı boyda (`AppSizes.fieldHeight`) | `debt_book_test.dart` `Kredi formu` (4 test) | Önceden genel "eksik veya hatalı alan" hatası çıkıyordu |
+| Kişi seçici (30 Kasım 2026): kredide bankalarınız ve bilinen bankalar önce, kişiler yalnız aranınca, katalogdaki banka İşletme kapsamlı yeni kişi; yeni kişi panelinde ad ve kapsam | `debt_book_test.dart` `Kişi seçici` (2 test) | |
+| Önizleme çekilen tutar ve masrafla hesaba geçeni ve faiz ve masrafları döner; taksit toplamı anaparadan azsa `debt.repayment_below_principal`; eski liste ucu kişisiz kayıtta düşmez | `DebtEndpointTests` `InstallmentAmount_BuildsTheTotal_AndThePreviewUsesTheSamePlan`, `DebtList_IncludesARecordWithoutAPerson` | Liste ucu kişisiz kayıtta 500 veriyordu |
+| Kayıt sayfası kredi işaretini korur (`DebtRecordController` kopyası `isCredit`i düşürüyordu) | `debt_book_test.dart` `DebtRecordController` | |
+| `Kimden?`: borcu olanlar büyükten küçüğe, aranınca öbür kişiler | `debt_book_test.dart` `Kişi seçici` | Panelde arama yoktu |
+| Planlananlar'da kredinin taksidi `Kredi taksidi` (istemci) ve planlanan satırda `isCredit` (sunucu) | `planned_activity_test.dart` `kredinin taksidi Kredi taksidi yazar`; `DebtClosingEndpointTests.Credit_TakesItsOpeningFee_*` | |
+| Yedek v17 kredi ve avans işaretini taşır (geri yüklenen hesapta açılış kredi, masrafıyla; ödeme avans) | `DebtClosingEndpointTests.Credit_TakesItsOpeningFee_*` | |
+| `AddCreditAndAdvanceMarks`: dört kolon boş olabilir ve varsayılansız, kısıtlar kolonlardan sonra, geri dönüş işaretli kayıtta durur (`THROW 50028`) | `MigrationHistoryTests.AddCreditAndAdvanceMarks_AddsNullableColumnsBeforeConstraints` | Zincir listesi de güncellendi |
+| `MarkAsCredit` yalnız alınan nakit borçta; masraf sınırları ve kategorisi | `DebtPaymentTests.MarkAsCredit_AcceptsOnlyBorrowedCash_AndBoundsTheFee` | |
+| Kredi masrafı her okumada aynı sayı (rapor, kapsam, bütçe, bakiye) | `MoneyFoundation_*` (iş kredisinde 50 masraf) | SQL |
+| Aboneliğin gerçekleşen ödemesi akışta `serviceKey` taşır | `RecurringEndpointTests.RealizedSubscription_CarriesItsServiceKeyInTheFeed` | |
+| Akış ve hesap sayfasının sorgu sayısı: sayfa + sayaç + satırları zenginleştiren sabit sayıda okuma (kişi, taksit, abonelik, avans); geçmiş büyüdükçe artmaz | `FinancialActivityFeed_MergesAndPagesInsideSqlAsHistoryGrows` (2–8), `FinancePages_UseTheCanonicalSourcesAndKeepEveryTotalExplainable` (1–25) | 28 Kasım'daki zenginleştirme sınırları aşmıştı; Infrastructure testleri o tur koşulmamıştı |
 | Kayıt sayfasında ödeme yere göre, iptal sayfayı kapatır | aynı dosya `DebtRecordController` | |
 | Emülatör (gerçek API): kayıt sayfası, `Tamamı` ile ödeme (kayıt kapandı) ve geri alma (eski hâline döndü); `+` → `Veresiye sattım` → kişi seçici → 100 TL satış (alacak 6.850 → 6.950) ve kişi sayfasından iptali | Elle, 23 Kasım 2026 | Kullanıcının verisi eski hâline döndü |
 
@@ -2825,3 +2837,26 @@ kaydı `POST /api/v1/debts` ile açar, kalanın tamamını `/payments` ile kapat
 | Raporlar sayfası yalnız raporları gösterir; Tekrarlayanlar testleri `RecurringPlansPage` üzerinden | `planning_feature_test` | Eski sayfanın Yaklaşanlar sekmesine ait üç test silindi (davranış `planned_activity_test`te) |
 | Menü: `Raporlar` girişi `/more/reports` | `more_page_test` | |
 | Plan formunda vade kutucuktan, bitiş `Belirli bir vadede bitsin` + `3. ödeme` ile; düzenlemede son vade kutucuktan | `planning_feature_test` "plan formu bitiş tarihini ve vadeyi gönderiyor", "planı vadeden itibaren düzenler ve sona erdirir" | Flutter |
+
+## Satır kuralı, kredi ve avans · 28 Kasım 2026
+
+- `test/features/activities/activity_row_rule_test.dart` (10): ödemenin
+  başlığı kişi ve açıklaması satırda yok; taksitli satışın başlığı kaydın adı,
+  halka; silmenin `Ne oldu?` adı; tek taksidi kapatan ödemenin sırası ve
+  halkanın dolu payı; borç paranın ₺ işareti; kapsam simgesi (var / kapsamsız
+  ödemede yok); üç bilgili satırda tür ayrı satırda; iki bilgili satır sığınca
+  tek satır; dar ekranda bilgi kaybolmaz.
+- Güncellenen: `activity_pos_rows_test.dart` (satırda ok yok, tür ve hesap),
+  `card_collection_test.dart` (tür • POS), `debt_book_test.dart` (silme adları).
+- API: `DebtClosingEndpointTests.Feed_NamesTheOpening_AndCountsTheInstallmentsAPaymentClosed`
+  (açılışın adı, kişisi, yönü, taksit sayısı; ödemenin sırası ve kapanan
+  taksitleri), `Credit_TakesItsOpeningFee_AndAPaymentCarriesTheAdvanceMark`
+  (+ `_OnSqlServer`): masrafın sınırı, hesaba net tutar, gider, akıştaki
+  masraf, avans işareti, iptalde para ve giderin geri alınması.
+- Referans: `Golden/debt-merge-baseline.json` açılış başlığı ve yönü için
+  güncellendi.
+- Yedek sürümü beklentileri 16 → 17 (`DataPortabilityTests`,
+  `DataPortabilityEndpointTests`).
+- Eksik (sıradaki tur): yedek v17'nin kredi/avans gidiş-dönüş testi, migration
+  testi, `MoneyFoundation_*`'a kredi masrafı, Domain `MarkAsCredit` red
+  durumları, abonelik logosu (`serviceKey`) API testi.

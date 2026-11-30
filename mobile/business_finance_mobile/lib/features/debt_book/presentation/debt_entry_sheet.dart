@@ -16,11 +16,15 @@ class DebtEntryStart {
     this.kind, {
     this.installments = false,
     this.advanceSide,
+    this.credit = false,
   });
 
   final DebtEntryKind kind;
   final bool installments;
   final DebtSide? advanceSide;
+
+  /// `Kredi çektim`: kayıt banka kredisi olarak işaretlenir.
+  final bool credit;
 }
 
 /// Yeni kayıt formunu kuran işlev (yönlendirme verir).
@@ -31,7 +35,7 @@ enum DebtEntryKind {
   sale('Veresiye sattım', 'Sonra tahsil edeceğim', 'Veresiye satış'),
   purchase('Vadeli aldım', 'Sonra ödeyeceğim', 'Vadeli alım'),
   lend('Borç verdim', 'Geri alacağım para', 'Borç verdim'),
-  borrow('Borç aldım', 'Geri ödeyeceğim para, kredi', 'Borç aldım'),
+  borrow('Borç aldım', 'Bir kişiden aldığım para', 'Borç aldım'),
   advance(
     'Avans aldım / verdim',
     'İş ya da mal öncesi alınan, verilen para',

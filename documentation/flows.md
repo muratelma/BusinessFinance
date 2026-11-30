@@ -2343,9 +2343,8 @@ tariflerinin koyu kartı, `⋮` menüsü ve `Tümünü göster`i kalktı.
   durumu, sağda `Kişi ›`; kısayollar `2. taksit` ve `Kalanın tamamı`.
   Planlananlar'dan açılınca tutar vadenin tutarıyla dolu.
 - **Genel `+` → `Ne oldu?`:** iki sütunda bütün seçenekler, seçince kişi
-  sorulur; `Kredi çektim` şimdilik taksitli alınan borç formunu açar (kredi
-  işareti migration onayı bekliyor). Formun kendisi (zorunlu `Ad` / `Not`)
-  henüz 23 Kasım hâlindedir.
+  sorulur; `Kredi çektim` kendi formunu açar (aşağıda, 30 Kasım 2026). Öbür
+  formlar (zorunlu `Ad` / `Not`) henüz 23 Kasım hâlindedir.
 
 ## Kişi sayfası, tahsilat ve ödeme · 23 Kasım 2026 (Faz 6)
 
@@ -2617,5 +2616,25 @@ ritmin devamından son vadeyi sordurur. Aboneliğin `Yenilenme` ve
   et` ve `Kişiyi düzenle`deki `Kişiyi pasife al` / `Kişiyi sil` onay panelini
   düzenle sayfasının üstünde açar; sayfa yalnız onaylanınca kapanır (önceden
   önce kapanıyor, panel arkadaki sayfada açılıyordu).
-- **`İşlem ekle → Borç veya alacak`** henüz eski `Ne oldu?` listesini
-  (`DebtEntrySheet`) açar; `+` panele bağlanması sırada.
+- **`İşlem ekle → Borç veya alacak`** (30 Kasım 2026): `Borç ve alacak`
+  sayfası `?add=1` ile açılır ve `+`'nın `Ne oldu?` panelini kendisi açar;
+  panel seçimsiz kapanırsa sayfa da kapanır. Tahsilat, ödeme ve silmede
+  `Kimden?` / `Kime?` paneli arama alanıyla açılır.
+
+## Kredi ve avans · 28 Kasım 2026
+
+- **Kredi çektim:** `Ne oldu?` → kredi formu (`CreditEntryFormView`, 30
+  Kasım 2026): `Banka` → banka seçici (bankalarınız, bilinen bankalar,
+  arama; yeni banka İşletme kapsamlı kişi olur) → tür (ad ve İşletme/Konut'ta
+  kapsam) → çekilen tutar, paranın yattığı hesap → taksit tutarı, sayısı,
+  ilk taksit → isteğe bağlı masraf + kategori → özet sunucudan
+  (`schedule-preview` `principal`, `openingFee`) → `POST /api/v1/debts`
+  `isCredit: true`, `openingFee`, `openingFeeCategoryId`. Taksitlerin toplamı
+  çekilenden azsa istek gitmeden söylenir (sunucu
+  `debt.repayment_below_principal`). Hesaba çekilen − masraf girer; masraf o
+  gün gider. Ana listede `Kredi • Banka`, kayıt sayfasında `Kredi · Kapsam`,
+  İşlemler'de halka + banka.
+- **Yeni kişi:** kişi seçicide `“…” kişisini ekle` → panel (ad düzeltilir,
+  kapsam iki kartta) → `Kişiyi ekle`; kayıtla birlikte yazılır.
+- **Avans verdim / aldım:** form → `POST /api/v1/counterparties/{id}/payments`
+  `isAdvance: true`. İşlemler'de `Avans aldım / verdim`, ₺'li para + saat.

@@ -7,6 +7,7 @@ import '../../../core/theme/app_surfaces.dart';
 import '../../../core/widgets/app_category_field.dart';
 import '../../../core/widgets/app_form_sheet.dart';
 import '../../../core/widgets/app_pay_parts.dart';
+import '../../../core/widgets/app_search_field.dart';
 import '../../../core/widgets/app_section_empty.dart';
 import '../data/debt_book_models.dart';
 import 'counterparty_subpages.dart';
@@ -37,11 +38,12 @@ DebtEntryStart? debtStartOf(DebtAction action) => switch (action) {
     DebtEntryKind.purchase,
     installments: true,
   ),
-  // Kredi işareti sunucuda yok (§6.13, onay bekliyor): şimdilik taksitli
-  // alınan borç formu.
+  // Kredi taksitli alınan borçtur ve sunucuda kredi olarak işaretlenir
+  // (§6.46, 28 Kasım 2026).
   DebtAction.credit => const DebtEntryStart(
     DebtEntryKind.borrow,
     installments: true,
+    credit: true,
   ),
   DebtAction.collect ||
   DebtAction.pay ||
@@ -49,77 +51,124 @@ DebtEntryStart? debtStartOf(DebtAction action) => switch (action) {
   DebtAction.forgiven => null,
 };
 
-/// Genel `Ne oldu?`dan tahsilat, ödeme ya da silme: kişi seçilir. Yalnız o
-/// tarafta açık hesabı olan kişiler listelenir.
-class DebtPersonPickSheet extends StatelessWidget {
+/// Genel `Ne oldu?`dan tahsilat, ödeme ya da silme: kişi seçilir (30 Kasım
+/// 2026; banka seçicinin dili). Arama alanı; üstte o tarafta açık hesabı
+/// olanlar tutarlarıyla, büyükten küçüğe; aranınca öbür kişiler de çıkar
+/// (fazla tahsilat ve ödeme kırpılmaz, kişinin hesabında kalır). Silme
+/// yalnız açık hesabı olan kişiye yazılır.
+class DebtPersonPickSheet extends StatefulWidget {
   const DebtPersonPickSheet({
     required this.people,
     required this.side,
     required this.title,
     super.key,
+    this.othersAllowed = true,
   });
 
   final List<DebtBookPerson> people;
   final DebtSide side;
   final String title;
 
+  /// Açık hesabı olmayan kişiler aranınca listelenir (tahsilat ve ödeme).
+  final bool othersAllowed;
+
+  @override
+  State<DebtPersonPickSheet> createState() => _DebtPersonPickSheetState();
+}
+
+class _DebtPersonPickSheetState extends State<DebtPersonPickSheet> {
+  final TextEditingController _query = TextEditingController();
+
+  @override
+  void dispose() {
+    _query.dispose();
+    super.dispose();
+  }
+
+  String _owed(DebtBookPerson person) =>
+      widget.side == DebtSide.receivable ? person.owedToYou : person.owedByYou;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final surfaces = AppSurfaces.of(context);
-    final shown = [
-      for (final person in people)
-        if (isPositiveAmount(
-          side == DebtSide.receivable ? person.owedToYou : person.owedByYou,
-        ))
-          person,
+    final lower = _query.text.trim().toLowerCase();
+    bool matches(DebtBookPerson person) =>
+        lower.isEmpty || person.name.toLowerCase().contains(lower);
+    final owing = [
+      for (final person in widget.people)
+        if (isPositiveAmount(_owed(person)) && matches(person)) person,
+    ]..sort((a, b) => double.parse(_owed(b)).compareTo(double.parse(_owed(a))));
+    final others = [
+      if (widget.othersAllowed && lower.isNotEmpty)
+        for (final person in widget.people)
+          if (person.isActive &&
+              !isPositiveAmount(_owed(person)) &&
+              matches(person))
+            person,
     ];
+    Widget row(DebtBookPerson person, {bool amount = true}) => DebtRowFrame(
+      leading: PersonInitials(name: person.name),
+      title: person.name,
+      trailing: amount ? DebtRowAmount(_owed(person)) : null,
+      subtitle: Text(
+        person.kindLabel,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: theme.textTheme.bodySmall?.copyWith(color: surfaces.inkMuted),
+      ),
+      onTap: () => Navigator.of(context).pop(person),
+      semanticLabel: person.name,
+    );
+    final receivable = widget.side == DebtSide.receivable;
     return SafeArea(
       bottom: false,
       child: Padding(
-        padding: AppSheetInsets.detail(context),
+        padding: AppSheetInsets.detail(
+          context,
+          keyboard: MediaQuery.viewInsetsOf(context).bottom,
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Semantics(
               header: true,
-              child: Text(title, style: theme.textTheme.titleLarge),
+              child: Text(widget.title, style: theme.textTheme.titleLarge),
             ),
-            const SizedBox(height: AppSpacing.medium),
-            if (shown.isEmpty)
+            const SizedBox(height: AppSpacing.compact),
+            AppSearchField(
+              controller: _query,
+              hint: 'Kişi ara',
+              onChanged: (_) => setState(() {}),
+            ),
+            const SizedBox(height: AppGaps.block),
+            if (owing.isEmpty && others.isEmpty)
               AppSectionEmpty(
-                side == DebtSide.receivable
+                lower.isNotEmpty
+                    ? 'Bu adla kişi yok.'
+                    : receivable
                     ? 'Size borcu olan kişi yok.'
                     : 'Borçlu olduğunuz kişi yok.',
               )
             else
               Flexible(
-                child: SingleChildScrollView(
-                  child: DebtSectionCard(
-                    children: [
-                      for (final person in shown)
-                        DebtRowFrame(
-                          leading: PersonInitials(name: person.name),
-                          title: person.name,
-                          trailing: DebtRowAmount(
-                            side == DebtSide.receivable
-                                ? person.owedToYou
-                                : person.owedByYou,
-                          ),
-                          subtitle: Text(
-                            person.kindLabel,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: surfaces.inkMuted,
-                            ),
-                          ),
-                          onTap: () => Navigator.of(context).pop(person),
-                          semanticLabel: person.name,
-                        ),
+                child: ListView(
+                  shrinkWrap: true,
+                  children: [
+                    if (owing.isNotEmpty) ...[
+                      DebtGroupLabel(
+                        receivable
+                            ? 'Size borcu olanlar'
+                            : 'Borçlu olduklarınız',
+                      ),
+                      ...owing.map(row),
                     ],
-                  ),
+                    if (others.isNotEmpty) ...[
+                      const DebtGroupLabel('Diğer kişiler'),
+                      for (final person in others) row(person, amount: false),
+                    ],
+                  ],
                 ),
               ),
           ],

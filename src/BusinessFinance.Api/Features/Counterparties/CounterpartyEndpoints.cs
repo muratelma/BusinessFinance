@@ -345,7 +345,8 @@ public static class CounterpartyEndpoints
                 card,
                 request.ClientRequestId,
                 request.CreditCardId,
-                request.CloseRemainderAsDiscount),
+                request.CloseRemainderAsDiscount,
+                request.IsAdvance),
             cancellationToken);
         if (!result.IsSuccess)
         {

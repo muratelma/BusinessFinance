@@ -64,8 +64,10 @@ internal sealed class EfCategoryUsageReader(BusinessFinanceDbContext dbContext)
             return true;
         }
 
+        // Kredinin açılış masrafı da kategori taşır.
         if (await dbContext.DebtAgreements.AsNoTracking().AnyAsync(
-                item => item.UserId == userId && item.CategoryId == categoryId &&
+                item => item.UserId == userId &&
+                        (item.CategoryId == categoryId || item.OpeningFeeCategoryId == categoryId) &&
                         item.Scope != side,
                 cancellationToken))
         {

@@ -21,12 +21,14 @@ public sealed class EfDataPortabilityRepository(
     IAttachmentFileInspector? attachmentInspector = null)
     : IDataPortabilityRepository
 {
-    internal const int SchemaVersion = 16;
+    internal const int SchemaVersion = 17;
 
     /// <summary>
     /// Versions this build can restore. Only <see cref="SchemaVersion"/> is written.
     /// </summary>
     /// <remarks>
+    /// v17 borcun kredi işaretini ve açılış masrafını, kişiye ödemenin avans
+    /// işaretini taşır; v16 dosyasında yoktur ve boş okunur (uydurulmaz).
     /// v16 planın iki özet şeridindeki yıldızını taşır; v15 dosyasında yoktur
     /// ve yıldızsız okunur: o sürümde yıldız yoktu.
     /// v15 aboneliği (hizmet anahtarı, ücretsiz deneme) ve silinmiş planı taşır;
@@ -50,7 +52,7 @@ public sealed class EfDataPortabilityRepository(
     /// boyutundan yoksundu (ADR 0013). Bu yüzden eski yedekler yükseltilmez,
     /// <c>restore.unsupported_version</c> ile reddedilir.
     /// </remarks>
-    private static readonly int[] SupportedSchemaVersions = [11, 12, 13, 14, 15, 16];
+    private static readonly int[] SupportedSchemaVersions = [11, 12, 13, 14, 15, 16, 17];
 
     internal const int MaximumPayloadBytes = 10 * 1024 * 1024;
     internal const int MaximumEntities = 50_000;
@@ -567,7 +569,7 @@ public sealed class EfDataPortabilityRepository(
                 x.Id, x.CounterpartyId, x.AccountId, x.Direction, x.Amount.Amount, x.Amount.Currency,
                 x.PaymentDate, x.Description, x.IsCancelled, x.CancelledAtUtc,
                 entryTimes.GetValueOrDefault(x.Id), x.PosSettlementId, x.PaidWithChargeId,
-                x.CreditCardId)).ToArray(),
+                x.CreditCardId, x.IsAdvance)).ToArray(),
             [],
             cashCounts.Select(x => new CashCountBackup(
                 x.Id, x.AccountId, x.CountedAmount, x.Currency, x.Scope, x.CountDate,
@@ -623,7 +625,8 @@ public sealed class EfDataPortabilityRepository(
                             payment.PaidAtUtc, payment.AccountId, payment.CreditCardId,
                             payment.PosSettlementId, payment.IsCancelled ? payment.CancelledAtUtc : null,
                             [.. payment.Allocations.Select(part => new DebtAllocationBackup(
-                                sequences[part.ScheduleItemId], part.Amount))]))]);
+                                sequences[part.ScheduleItemId], part.Amount))]))],
+                    x.IsCredit, x.OpeningFee, x.OpeningFeeCategoryId);
             }).ToArray(),
             counterpartyLoans.Select(x => new CounterpartyLoanBackup(
                 x.Id, x.CounterpartyId, x.AccountId, x.Direction, x.Amount.Amount, x.Amount.Currency,
@@ -1186,6 +1189,8 @@ public sealed class EfDataPortabilityRepository(
                         paidWith);
                 if (item.CreditCardId is not null && item.Direction != DebtDirection.Payable)
                     throw Invalid("Only a payment can be made with a credit card.");
+                // v17: avans işareti; eski dosyada boş kalır.
+                if (item.IsAdvance is not null) entity.MarkAsAdvance(item.IsAdvance);
                 ApplyCancellation(item.IsCancelled, item.CancelledAtUtc, entity.Cancel);
                 entryTimes[entity] = item.CreatedAtUtc;
                 counterpartyPaymentIds[item.Id] = entity.Id;
@@ -1307,6 +1312,11 @@ public sealed class EfDataPortabilityRepository(
                         x.CancelledAtUtc,
                         [.. x.Allocations.Select(part => new RestoredDebtAllocation(part.Sequence, part.Amount))]))],
                     item.CancelledAtUtc);
+                // v17: kredi işareti ve açılış masrafı; eski dosyada boş kalır.
+                entity.RestoreCredit(item.IsCredit, item.OpeningFee,
+                    item.OpeningFeeCategoryId is Guid feeCategoryId
+                        ? Required(categoryMap, feeCategoryId, "debt opening fee category").Id
+                        : null);
                 foreach (var (original, restored) in item.Closings.Zip(entity.Payments))
                 {
                     obligationSettlementIds[original.Id] = restored.Id;
@@ -2068,7 +2078,8 @@ internal sealed record CounterpartyPaymentBackup(
     Guid Id, Guid CounterpartyId, Guid? AccountId, DebtDirection Direction, decimal Amount,
     CurrencyCode Currency, DateOnly PaymentDate, string? Description,
     bool IsCancelled, DateTimeOffset? CancelledAtUtc, DateTimeOffset? CreatedAtUtc = null,
-    Guid? PosSettlementId = null, Guid? PaidWithChargeId = null, Guid? CreditCardId = null);
+    Guid? PosSettlementId = null, Guid? PaidWithChargeId = null, Guid? CreditCardId = null,
+    bool? IsAdvance = null);
 /// <remarks>
 /// Yükümlülük <b>tanır</b>: kategori ve kapsam taşır, hesap taşımaz. Onu
 /// kapatan <see cref="Settlement"/> <b>taşır</b>: hesap taşır, kategori ve
@@ -2203,7 +2214,8 @@ internal sealed record DebtRecordBackup(
     decimal TotalRepayment, CurrencyCode Currency, DebtSourceType SourceType, bool IsCarriedOver,
     Guid? OpeningAccountId, Guid? CategoryId, DateOnly StartDate, DebtPlanKind PlanKind,
     DateOnly? FirstDueDate, int InstallmentCount, string? Description, DateTimeOffset? CreatedAtUtc,
-    int PlanRevision, DateTimeOffset? CancelledAtUtc, DebtItemBackup[] Items, DebtClosingBackup[] Closings);
+    int PlanRevision, DateTimeOffset? CancelledAtUtc, DebtItemBackup[] Items, DebtClosingBackup[] Closings,
+    bool? IsCredit = null, decimal? OpeningFee = null, Guid? OpeningFeeCategoryId = null);
 internal sealed record DebtItemBackup(
     int Sequence, decimal Amount, DateOnly? DueDate, decimal? PrincipalPortion, decimal? InterestPortion,
     int PlanRevision, bool IsSuperseded);

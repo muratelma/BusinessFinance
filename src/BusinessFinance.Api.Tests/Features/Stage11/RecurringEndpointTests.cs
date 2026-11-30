@@ -524,6 +524,46 @@ public sealed class RecurringEndpointTests
         Assert.False(body.IsStarredInRecurring);
     }
 
+    /// <summary>
+    /// Aboneliğin gerçekleşen ödemesi akışta hizmetin anahtarını taşır
+    /// (`serviceKey`; satır, ayrıntı ve iptal onayı logoyu çizer); sıradan
+    /// planın ödemesi taşımaz.
+    /// </summary>
+    [Fact]
+    public async Task RealizedSubscription_CarriesItsServiceKeyInTheFeed()
+    {
+        await using var factory = new BusinessFinanceApiFactory();
+        using var owner = await CreateAuthenticatedClientAsync(factory, "recurring-service-key@example.test");
+        var account = await CreateAccountAsync(owner);
+        var category = await GetExpenseCategoryAsync(owner);
+        using var created = await owner.PostAsJsonAsync(
+            "/api/v1/recurring-transactions",
+            new CreateRecurringTransactionRequest(
+                account.Id, category.Id, "229.9900", "TRY", "expense", "business", "monthly",
+                "2026-08-31", null, "clamp-to-last-day", "Netflix", ServiceKey: "netflix"));
+        created.EnsureSuccessStatusCode();
+        await CreatePlanAsync(owner, account.Id, category.Id);
+
+        using var generate = await owner.PostAsJsonAsync(
+            "/api/v1/recurring-transactions/occurrences/generate",
+            new GenerateRecurringOccurrencesRequest("2026-08-31"));
+        generate.EnsureSuccessStatusCode();
+        var generated = (await generate.Content.ReadFromJsonAsync<GenerateRecurringOccurrencesResponse>())!;
+        foreach (var occurrence in generated.GeneratedOccurrences)
+        {
+            using var realize = await owner.PostAsync(
+                $"/api/v1/recurring-transactions/occurrences/{occurrence.Id}/realize", null);
+            realize.EnsureSuccessStatusCode();
+        }
+
+        var feed = (await owner.GetFromJsonAsync<System.Text.Json.Nodes.JsonNode>(
+            "/api/v1/financial-activities?pageSize=50"))!["items"]!.AsArray();
+        var netflix = Assert.Single(feed, item => item!["title"]!.GetValue<string>() == "Netflix")!;
+        Assert.Equal("netflix", netflix["serviceKey"]!.GetValue<string>());
+        var other = Assert.Single(feed, item => item!["title"]!.GetValue<string>() != "Netflix")!;
+        Assert.Null(other["serviceKey"]);
+    }
+
     private static async Task<RecurringTransactionResponse> CreatePlanAsync(
         HttpClient client, Guid accountId, Guid categoryId)
     {

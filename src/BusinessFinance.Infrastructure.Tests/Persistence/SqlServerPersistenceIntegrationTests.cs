@@ -3210,9 +3210,10 @@ public sealed partial class SqlServerPersistenceIntegrationTests
 
         // 54 = 10 + 40 ek hareket + iki borç açılışı + iki cari hareket.
         Assert.Equal(54, small.Page.TotalCount);
-        // One command for the count, one for the page. Merging in memory would need one
-        // per source table instead.
-        Assert.Equal(2, small.ReaderCommandCount);
+        // One command for the count, one for the page, plus a fixed set of lookups that
+        // enrich only the page's rows (person, installment, subscription, advance; 28
+        // November 2026). Merging in memory would need one per source table instead.
+        Assert.InRange(small.ReaderCommandCount, 2, 8);
         Assert.Contains(
             small.CommandTexts,
             text => text.Contains("OFFSET", StringComparison.OrdinalIgnoreCase) &&

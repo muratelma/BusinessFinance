@@ -8,7 +8,6 @@ import '../../../core/theme/app_surfaces.dart';
 import '../../../core/widgets/app_confirm_dialog.dart';
 import '../../../core/widgets/app_detail_block.dart';
 import '../../../core/widgets/app_form_error.dart';
-import '../../../core/widgets/app_icon_capsule.dart';
 import '../../../core/widgets/app_money_text.dart';
 import '../../../core/widgets/app_status_chip.dart';
 import '../data/activity_models.dart';
@@ -17,7 +16,7 @@ import '../../../core/theme/app_typography.dart';
 import '../../../core/theme/app_radius.dart';
 import '../../debt_book/data/debt_book_models.dart'
     show CounterpartyChargeStatus, isPositiveAmount;
-import 'activity_tile.dart' show activityIcon, moneyEffectOf;
+import 'activity_tile.dart' show activityLeadingMark, moneyEffectOf;
 
 /// The detail behind a feed row: a shared header plus the fields that only make
 /// sense for this kind. Actions are offered only where they can actually work,
@@ -90,7 +89,7 @@ class ActivityDetailSheet extends StatelessWidget {
           children: [
             Row(
               children: [
-                AppIconCapsule(icon: activityIcon(activity), tone: _tone),
+                activityLeadingMark(activity, tone: _tone),
                 const SizedBox(width: AppSpacing.compact),
                 Expanded(
                   child: Column(
@@ -1018,8 +1017,8 @@ class _Actions extends StatelessWidget {
         DateText.dayMonth(activity.activityDate),
         ?activity.sourceName,
       ].join(' · '),
-      mark: AppIconCapsule(
-        icon: activityIcon(activity),
+      mark: activityLeadingMark(
+        activity,
         tone: switch (activity.effect) {
           ActivityEffect.income => AppStatusTone.income,
           ActivityEffect.expense => AppStatusTone.expense,

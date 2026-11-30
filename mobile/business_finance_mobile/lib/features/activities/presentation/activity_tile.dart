@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/formatters/date_text.dart';
+import '../../../core/models/transaction_scope.dart';
 import '../../../core/formatters/money_text.dart';
 import '../../../core/theme/app_breakpoints.dart';
 import '../../../core/theme/app_spacing.dart';
@@ -8,7 +9,10 @@ import '../../../core/theme/app_finance_colors.dart';
 import '../../../core/theme/app_finance_icons.dart';
 import '../../../core/widgets/app_icon_capsule.dart';
 import '../../../core/widgets/app_money_text.dart';
+import '../../../core/widgets/app_record_mark.dart';
 import '../../../core/widgets/app_status_chip.dart';
+import '../../../core/theme/app_surfaces.dart';
+import '../../planning/subscriptions/service_catalog.dart';
 import '../data/activity_models.dart';
 import '../../../core/theme/app_typography.dart';
 
@@ -46,6 +50,7 @@ class ActivityTile extends StatelessWidget {
     this.alignTop = false,
     this.icon,
     this.mutedIcon = false,
+    this.showScope = false,
   });
 
   final FinancialActivity activity;
@@ -70,6 +75,15 @@ class ActivityTile extends StatelessWidget {
   final IconData? icon;
   final bool mutedIcon;
 
+  /// Kaydın kapsamı alt satırın başında küçük simgeyle (dükkân İşletme,
+  /// kişi Şahsi) yazılır. Yalnız kapsam süzgeci yokken ve kullanıcı kapsamı
+  /// görüyorken açılır; kapsamı olmayan kayıtta (ödeme, transfer) simge
+  /// çizilmez (`05-EKRAN-TASARIMI.md` §6.45).
+  final bool showScope;
+
+  /// Satırın işaret kapsülü.
+  static const double _capsule = 40;
+
   /// Üste hizalı satırda (kategori sayfası) kapsül ile yazının arası.
   static const double _topGap = AppSpacing.step14;
 
@@ -78,6 +92,20 @@ class ActivityTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (!alignTop &&
+        stateLabel == null &&
+        subtitleIcon == null &&
+        !context.usesLargeText) {
+      return Semantics(
+        button: onTap != null,
+        label: _semanticsLabel(),
+        excludeSemantics: true,
+        child: InkWell(
+          onTap: onTap,
+          child: LayoutBuilder(builder: _fitted),
+        ),
+      );
+    }
     final cancelled = activity.isCancelled;
     final dim = cancelled ? 0.55 : 1.0;
     final nudge = alignTop ? _nudge : 0.0;
@@ -104,21 +132,7 @@ class ActivityTile extends StatelessWidget {
                       ? CrossAxisAlignment.center
                       : CrossAxisAlignment.start,
                   children: [
-                    Opacity(
-                      opacity: dim,
-                      child: AppIconCapsule(
-                        icon: icon ?? _icon,
-                        tone: mutedIcon
-                            ? null
-                            : cancelled
-                            ? AppStatusTone.cancelled
-                            : switch (effect ?? activity.effect) {
-                                ActivityEffect.income => AppStatusTone.income,
-                                ActivityEffect.expense => AppStatusTone.expense,
-                                ActivityEffect.neutral => AppStatusTone.neutral,
-                              },
-                      ),
-                    ),
+                    Opacity(opacity: dim, child: _mark(context)),
                     SizedBox(width: alignTop ? _topGap : AppSpacing.medium),
                     Expanded(
                       child: Padding(
@@ -285,17 +299,346 @@ class ActivityTile extends StatelessWidget {
     if (!activity.hasFee) return null;
     final name = activity.kind == ActivityKind.posDeposit
         ? 'kesinti'
-        : activity.kind == ActivityKind.transfer
+        : activity.kind == ActivityKind.transfer ||
+              activity.kind == ActivityKind.debtOpening
         ? 'masraf'
         : 'komisyon';
     return '$name ${MoneyText.format(activity.feeAmount!, activity.currency)}';
   }
 
-  IconData get _icon => activityIcon(activity);
+  AppStatusTone? get _tone => mutedIcon
+      ? null
+      : activity.isCancelled
+      ? AppStatusTone.cancelled
+      : switch (effect ?? activity.effect) {
+          ActivityEffect.income => AppStatusTone.income,
+          ActivityEffect.expense => AppStatusTone.expense,
+          ActivityEffect.neutral => AppStatusTone.neutral,
+        };
+
+  /// Satırın işareti: verilen simge, abonelikte hizmet logosu ya da türün
+  /// işareti (`activityMark`).
+  Widget _mark(BuildContext context) {
+    if (icon != null) return AppIconCapsule(icon: icon!, tone: _tone);
+    return activityLeadingMark(activity, tone: _tone);
+  }
+
+  /// Kişinin adı: sunucunun gönderdiği, yoksa yönün gösterdiği yer.
+  String? get _person {
+    final name = activity.counterpartyName;
+    if (name != null) return name;
+    return switch (activity.kind) {
+      ActivityKind.counterpartyCharge => activity.sourceName,
+      ActivityKind.counterpartySettlement ||
+      ActivityKind.counterpartyLoan => activity.destinationName,
+      _ => null,
+    };
+  }
+
+  /// Kişiyle ilgili satır (`05-EKRAN-TASARIMI.md` §6.45): başlık kaydın adı,
+  /// yoksa kişi; alt satır `Tür • kişi • hesap`. Ödeme, tahsilat ve silmede
+  /// açıklama not olarak ayrıntıda kalır, başlık kişidir.
+  bool get _isPersonRow => switch (activity.kind) {
+    ActivityKind.counterpartyCharge ||
+    ActivityKind.counterpartySettlement ||
+    ActivityKind.counterpartyLoan ||
+    ActivityKind.counterpartyWriteOff ||
+    ActivityKind.debtOpening ||
+    ActivityKind.debtPayment ||
+    ActivityKind.debtCollection ||
+    ActivityKind.obligation ||
+    ActivityKind.obligationSettlement => true,
+    _ => false,
+  };
+
+  String get _titleValue {
+    if (title != null) return title!;
+    final person = _person;
+    final named = activity.title.isEmpty ? null : activity.title;
+    final value = switch (activity.kind) {
+      // Ödeme ve silmenin açıklaması ad değil nottur.
+      ActivityKind.counterpartySettlement ||
+      ActivityKind.counterpartyWriteOff => person ?? named,
+      _ => named ?? person,
+    };
+    // Kişinin kendi sayfasında başlık kişi olamaz: türün adı yazar.
+    if (value == null || value == hideParty) return activity.kindLabel;
+    return value;
+  }
+
+  /// Alt satırın parçaları; ayraçtan bölünür.
+  List<String> get _parts {
+    final override = subtitle;
+    if (override != null) {
+      return override.isEmpty ? const [] : override.split(_separator);
+    }
+    if (!_isPersonRow) {
+      final legacy = _subtitle;
+      return legacy.isEmpty ? const [] : legacy.split(_separator);
+    }
+    final title = _titleValue;
+    final person = _person;
+    final kind = activity.kindLabel;
+    final account = switch (activity.kind) {
+      ActivityKind.counterpartySettlement when activity.isCardCollection =>
+        activity.channelName ?? activity.sourceName,
+      ActivityKind.counterpartySettlement ||
+      ActivityKind.counterpartyLoan ||
+      ActivityKind.obligationSettlement ||
+      ActivityKind.debtOpening ||
+      ActivityKind.debtPayment ||
+      ActivityKind.debtCollection => activity.sourceName,
+      _ => null,
+    };
+    // Taksit ödemesinde kişi yazılmaz: başlık kaydın adıdır, kişi ayrıntıda.
+    final showPerson = switch (activity.kind) {
+      ActivityKind.debtPayment || ActivityKind.debtCollection => false,
+      _ => true,
+    };
+    return [
+      if (kind != title) kind,
+      if (showPerson &&
+          person != null &&
+          person != title &&
+          person != hideParty)
+        person,
+      if (account != null && account != title) account,
+      if (showDate) _readableDate,
+    ];
+  }
+
+  /// Satırın düzeni (`05-EKRAN-TASARIMI.md` §6.45; sırayla, ilk tutan):
+  /// A alt satır tutarın yanına sığar, tutar sağda ortada; A2 alt satırlar
+  /// bölünüp tutarın yanına sığar, tutar ortada; B tutar başlığın yanında,
+  /// tek alt satır tam genişlikte; B3 tür tutarın yanında, kalanı tam
+  /// genişlikte alt satırda, tutar ilk iki satırın ortasında; B+ ayraçtan
+  /// bölme. Üç bilgili satırda tür her ekranda ayrı satırdır. Tutarın altında
+  /// not (komisyon, faiz, masraf) varsa tutar başlığın hizasındadır.
+  Widget _fitted(BuildContext context, BoxConstraints constraints) {
+    final theme = Theme.of(context);
+    final scaler = MediaQuery.textScalerOf(context);
+    final small = theme.textTheme.bodySmall?.copyWith(height: 1.35);
+    final cancelled = activity.isCancelled;
+    final dim = cancelled ? 0.55 : 1.0;
+    final note = amountNote ?? (hideFee ? null : _feeLabel);
+    final parts = _parts;
+
+    double width(String text, TextStyle? style) {
+      final painter = TextPainter(
+        text: TextSpan(text: text, style: style),
+        textDirection: TextDirection.ltr,
+        textScaler: scaler,
+        maxLines: 1,
+      )..layout();
+      final value = painter.width;
+      painter.dispose();
+      return value;
+    }
+
+    final scope = showScope ? activity.scope : null;
+    final scopeWidth = scope == null
+        ? 0.0
+        : AppTextSizes.body + AppSpacing.xSmall;
+    final full = constraints.maxWidth.isFinite
+        ? constraints.maxWidth -
+              2 * AppSpacing.medium -
+              _capsule -
+              AppSpacing.medium
+        : double.infinity;
+    final moneyText = MoneyText.format(
+      signedByAmount
+          ? (amount ?? activity.amount)
+          : (amount?.replaceFirst('-', '') ?? activity.amount),
+      activity.currency,
+    );
+    final amountWidth = width('+$moneyText', theme.textTheme.titleSmall);
+    final noteWidth = note == null
+        ? 0.0
+        : width(note, small?.copyWith(fontSize: AppTextSizes.caption));
+    final column = amountWidth > noteWidth ? amountWidth : noteWidth;
+    final beside = full - column - AppSpacing.medium;
+
+    bool fits(List<String> lines, double room) {
+      for (var i = 0; i < lines.length; i++) {
+        if (width(lines[i], small) + (i == 0 ? scopeWidth : 0) > room) {
+          return false;
+        }
+      }
+      return true;
+    }
+
+    List<String> greedy(double room) {
+      final out = <String>[];
+      var current = '';
+      for (final part in parts) {
+        final next = current.isEmpty ? part : '$current$_separator$part';
+        final extra = out.isEmpty ? scopeWidth : 0.0;
+        if (current.isEmpty || width(next, small) + extra <= room) {
+          current = next;
+        } else {
+          out.add(current);
+          current = part;
+        }
+      }
+      if (current.isNotEmpty) out.add(current);
+      return out;
+    }
+
+    final joined = parts.join(_separator);
+    final three = parts.length >= 3;
+    final typeFirst = parts.length < 2
+        ? [joined]
+        : [parts.first, parts.skip(1).join(_separator)];
+
+    // (satırlar, tutar başlığın yanında mı, kaç satır tutarın yanında)
+    late final List<String> lines;
+    var amountOnTitle = false;
+    var besideCount = 0; // B3: tutarın yanında duran alt satır sayısı
+    if (parts.isEmpty || (!three && fits([joined], beside))) {
+      lines = parts.isEmpty ? const [] : [joined];
+    } else if (three && fits(typeFirst, beside)) {
+      lines = typeFirst;
+    } else if (note != null) {
+      lines = fits(typeFirst, beside) ? typeFirst : greedy(beside);
+    } else if (!three && fits([joined], full)) {
+      lines = [joined];
+      amountOnTitle = true;
+    } else if (parts.length > 1 &&
+        fits([parts.first], beside) &&
+        fits([parts.skip(1).join(_separator)], full + scopeWidth)) {
+      lines = typeFirst;
+      besideCount = 1;
+    } else if (fits(greedy(beside), beside) &&
+        greedy(beside).length <= greedy(full).length) {
+      lines = greedy(beside);
+    } else {
+      lines = greedy(full);
+      amountOnTitle = true;
+    }
+
+    final muted = AppSurfaces.of(context).inkMuted;
+    Widget line(int index) {
+      final text = Text(
+        lines[index],
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: small,
+      );
+      if (index > 0 || scope == null) return Opacity(opacity: dim, child: text);
+      return Opacity(
+        opacity: dim,
+        child: Row(
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(right: AppSpacing.xSmall),
+              child: Icon(
+                scope == TransactionScope.business
+                    ? Icons.storefront_outlined
+                    : Icons.person_outline,
+                size: AppTextSizes.body,
+                color: muted,
+                semanticLabel: scope.label,
+              ),
+            ),
+            Flexible(child: text),
+          ],
+        ),
+      );
+    }
+
+    Widget gap() => const SizedBox(height: AppSpacing.xxSmall);
+    final chip = cancelled
+        ? const [
+            SizedBox(height: AppSpacing.xSmall),
+            AppStatusChip(
+              label: 'İptal edildi',
+              icon: Icons.block,
+              tone: AppStatusTone.cancelled,
+            ),
+          ]
+        : const <Widget>[];
+    final titleWidget = Opacity(opacity: dim, child: _titleText(context));
+    final money = Opacity(opacity: dim, child: _amount);
+
+    Widget body;
+    if (besideCount > 0) {
+      body = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [titleWidget, gap(), line(0)],
+                ),
+              ),
+              const SizedBox(width: AppSpacing.medium),
+              money,
+            ],
+          ),
+          for (var i = 1; i < lines.length; i++) ...[gap(), line(i)],
+          ...chip,
+        ],
+      );
+    } else if (amountOnTitle) {
+      body = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: titleWidget),
+              const SizedBox(width: AppSpacing.medium),
+              money,
+            ],
+          ),
+          for (var i = 0; i < lines.length; i++) ...[gap(), line(i)],
+          ...chip,
+        ],
+      );
+    } else {
+      body = Row(
+        crossAxisAlignment: note != null && lines.length > 1
+            ? CrossAxisAlignment.start
+            : CrossAxisAlignment.center,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                titleWidget,
+                for (var i = 0; i < lines.length; i++) ...[gap(), line(i)],
+                ...chip,
+              ],
+            ),
+          ),
+          const SizedBox(width: AppSpacing.medium),
+          money,
+        ],
+      );
+    }
+
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 64),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.medium,
+          vertical: AppSpacing.compact,
+        ),
+        child: Row(
+          children: [
+            Opacity(opacity: dim, child: _mark(context)),
+            const SizedBox(width: AppSpacing.medium),
+            Expanded(child: body),
+          ],
+        ),
+      ),
+    );
+  }
 
   Widget _titleText(BuildContext context) {
-    final text =
-        title ?? (activity.title.isEmpty ? activity.kindLabel : activity.title);
+    final text = _titleValue;
     final style = Theme.of(context).textTheme.titleSmall?.copyWith(height: 1.3);
     if (text.contains(' → ')) {
       final parts = text.split(' → ');
@@ -519,19 +862,88 @@ IconData activityIcon(FinancialActivity activity) => switch (activity.kind) {
   ActivityKind.transfer => Icons.swap_horiz,
   ActivityKind.cardCharge => Icons.credit_card,
   ActivityKind.cardPayment => Icons.credit_card,
-  ActivityKind.debtPayment => Icons.request_quote_outlined,
-  ActivityKind.debtCollection => Icons.request_quote_outlined,
-  ActivityKind.debtOpening => Icons.handshake_outlined,
-  ActivityKind.counterpartyCharge =>
-    activity.effect == ActivityEffect.income
+  // `Ne oldu?` panelinin simgeleri (28 Kasım 2026): satış etiket, alım
+  // çanta, tahsilat ↙, ödeme ↗. El sıkışma yalnız bölümün simgesidir.
+  ActivityKind.debtPayment || ActivityKind.obligationSettlement
+      when activity.direction != ActivityDirection.receivable =>
+    Icons.north_east,
+  ActivityKind.debtPayment ||
+  ActivityKind.debtCollection ||
+  ActivityKind.obligationSettlement => Icons.south_west,
+  ActivityKind.debtOpening ||
+  ActivityKind.counterpartyCharge => switch (activity.effect) {
+    ActivityEffect.income => Icons.sell_outlined,
+    ActivityEffect.expense => Icons.shopping_bag_outlined,
+    ActivityEffect.neutral => Icons.replay,
+  },
+  ActivityKind.counterpartySettlement =>
+    activity.direction == ActivityDirection.receivable
         ? Icons.south_west
         : Icons.north_east,
-  ActivityKind.counterpartySettlement => Icons.groups_outlined,
-  ActivityKind.counterpartyLoan => Icons.volunteer_activism_outlined,
+  ActivityKind.counterpartyLoan => Icons.replay,
   ActivityKind.counterpartyWriteOff => Icons.money_off_outlined,
-  ActivityKind.obligation => Icons.event_note_outlined,
-  ActivityKind.obligationSettlement => Icons.receipt_long_outlined,
+  ActivityKind.obligation => Icons.receipt_long_outlined,
   ActivityKind.posSale => Icons.point_of_sale_outlined,
   // Para yolda değil artık: hesaba indi.
   ActivityKind.posDeposit => Icons.move_to_inbox_outlined,
 };
+
+/// Satırın, ayrıntının ve onay panelinin işareti: abonelikte hizmet logosu,
+/// diğerlerinde [activityMark]. Üçü aynı işareti çizer.
+Widget activityLeadingMark(FinancialActivity activity, {AppStatusTone? tone}) {
+  final service = activity.serviceKey;
+  if (service != null) {
+    return ServiceMark(
+      serviceKey: service,
+      name: activity.title,
+      dimmed: activity.isCancelled,
+    );
+  }
+  return activityMark(activity, tone: tone);
+}
+
+/// Türün işareti (`05-EKRAN-TASARIMI.md` §6.45): taksitli
+/// kayıtta halka (açılışta boş, taksit ödemesinde kapanan taksitler kadar
+/// dolu), borç parada ₺'li para + dönen ok; diğerlerinde [activityIcon].
+Widget activityMark(FinancialActivity activity, {AppStatusTone? tone}) {
+  final count = activity.installmentCount;
+  final ring = count != null && count > 0
+      ? switch (activity.kind) {
+          ActivityKind.debtOpening => 0.0,
+          ActivityKind.debtPayment || ActivityKind.debtCollection =>
+            (activity.installmentsClosed ?? 0) / count,
+          _ => null,
+        }
+      : null;
+  // Avans: ₺'li para + saat (önceden verilen ya da alınan para).
+  if (activity.kind == ActivityKind.counterpartySettlement &&
+      activity.isAdvance) {
+    return AppRecordMark(lira: true, badge: Icons.schedule, tone: tone);
+  }
+  // Kredi: halka + banka.
+  if (activity.kind == ActivityKind.debtOpening && activity.isCredit) {
+    return AppRecordMark(
+      icon: Icons.account_balance_outlined,
+      tone: tone,
+      progress: ring,
+    );
+  }
+  final loan =
+      activity.kind == ActivityKind.counterpartyLoan ||
+      (activity.kind == ActivityKind.debtOpening &&
+          activity.effect == ActivityEffect.neutral);
+  if (loan) {
+    return AppRecordMark(
+      lira: true,
+      // Halkada rozet sığmaz; halka zaten planı söyler.
+      badge: ring == null ? Icons.replay : null,
+      tone: tone,
+      progress: ring,
+    );
+  }
+  return AppRecordMark(
+    icon: activityIcon(activity),
+    tone: tone,
+    progress: ring,
+  );
+}

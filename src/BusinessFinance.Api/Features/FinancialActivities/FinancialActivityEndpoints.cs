@@ -226,7 +226,8 @@ public static class FinancialActivityEndpoints
             SubscriptionTrialIntent.Cancel => "cancel",
             _ => null
         },
-        item.TrialReminderDays);
+        item.TrialReminderDays,
+        item.IsCredit);
 
     internal static readonly Dictionary<PlannedActivityKind, string> PlannedKindValues = new()
     {
@@ -428,7 +429,14 @@ public static class FinancialActivityEndpoints
             },
             activity.DayCloseId,
             activity.DiscountAmount is decimal discount ? FinanceContract.Money(discount) : null,
-            activity.PaidNowAmount is decimal paidNow ? FinanceContract.Money(paidNow) : null);
+            activity.PaidNowAmount is decimal paidNow ? FinanceContract.Money(paidNow) : null,
+            activity.CounterpartyName,
+            activity.InstallmentCount,
+            activity.InstallmentNumber,
+            activity.InstallmentsClosed,
+            activity.ServiceKey,
+            activity.IsAdvance,
+            activity.IsCredit);
     }
 
     private static bool TryParseOptionalDate(string? value, out DateOnly? date)

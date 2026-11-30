@@ -148,7 +148,9 @@ public sealed record CreateCounterpartyPaymentCommand(
     Guid? CreditCardId = null,
     // `Kalanı indirim say`: ödemeden sonra o tarafta kalan tutar, ödeme gününe
     // kadarki en yeni açık alımlara indirim olarak yazılır (senaryo 20).
-    bool CloseRemainderAsDiscount = false);
+    bool CloseRemainderAsDiscount = false,
+    // `Avans verdim / aldım` (28 Kasım 2026): ödeme avans olarak işaretlenir.
+    bool IsAdvance = false);
 
 public sealed record CounterpartyChargeDto(
     Guid Id,

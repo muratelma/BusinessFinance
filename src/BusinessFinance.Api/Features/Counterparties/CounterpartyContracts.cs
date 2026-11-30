@@ -161,7 +161,11 @@ public sealed record CreateCounterpartyPaymentRequest(
 
     // `Kalanı indirim say` (senaryo 20): ödemeden sonra o tarafta kalan tutar
     // en yeni açık alımlara indirim olarak yazılır, ödemeyle aynı yazmada.
-    bool CloseRemainderAsDiscount = false);
+    bool CloseRemainderAsDiscount = false,
+
+    // `Avans verdim / aldım` (28 Kasım 2026): ödeme avans olarak işaretlenir;
+    // satış ya da alımdan düşer, ayrı kayıt değildir.
+    bool IsAdvance = false);
 
 // Vazgeçme. `direction`: `receivable` alacaktan vazgeçtim (gider kategorisi),
 // `payable` borcum bağışlandı (gelir kategorisi). Kalanı aşamaz.

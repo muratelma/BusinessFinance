@@ -562,6 +562,21 @@ ve kendi kaydını yazamadı.
   (migration onayı), kaydın adını değiştirme, erken kapatma; Faz 9.
 - **Bakılmayan:** kullanıcının panolarla emülatör karşılaştırması sürüyor.
 
+### 28 Kasım 2026 — isim kararları, satır kuralı, kredi ve avans işareti
+
+- Önceki tur commit `d9c5692` (tam testler temiz).
+- Kullanıcı kararları (panolar 45–49, `05-EKRAN-TASARIMI.md` §6.45–§6.46):
+  A1–A4; satır kuralı (başlık ad ya da kişi, alt satır `Tür • kişi • hesap`,
+  açıklama ödemede satırda yok, vade satırda yok); tutar düzeni A/A2/B/B3/B+
+  (B3 kullanıcının önerisi), üç bilgili satır her ekranda üç satır; kapsam
+  simgesi uygulama genelinde; simge seti (halka, ₺'li para + saat / dönen
+  ok); avans işareti sunucuda, formdan otomatik; kredi işareti ve açılış
+  masrafı; Planlananlar alt satırı tek bilgi.
+- Uygulandı (commit yok): §6.47. Migration `AddCreditAndAdvanceMarks`, yedek v17.
+- Sıradaki: kullanıcının emülatör testi → düzeltmeler → backlog 25 → tam
+  testler → commit; sonra yeni kayıt formu (A2/A3, kredi alanları ve masraf).
+  Devir `research/DEVIR-2026-11-29-borc-alacak.md`.
+
 ### 27 Kasım 2026 (gece) — kayıt panelleri, boş süzgeç, isim testi
 
 - Kullanıcının emülatör incelemesi üzerine: kaydın adı değişir (sunucu
@@ -579,3 +594,25 @@ ve kendi kaydını yazamadı.
 - **Doğrulama:** analyze temiz; ilgili testler geçti (406). Önceki oturumun
   işi için SQL dahil tam koşu yapıldı (Domain 416, Application 439, API 404,
   Infrastructure 290 + 2). Bu turun tam koşusu commit'ten önce.
+
+### 30 Kasım 2026 — kullanıcı testi: ilk düzeltmeler
+
+Kullanıcı emülatörde 28 Kasım işini denedi. Düzeltilenler (commit yok):
+- Ayrıntı panelinde ve iptal onayında abonelik logosu (satırla aynı
+  `activityLeadingMark`); önceden genel oynat simgesi çiziliyordu.
+- Kayıt sayfası türü listeyle aynı adı yazar (`debtRecordKind`): kredi
+  `Kredi`, taksitli alım `Taksitli alım`. Controller kaydı kopyalarken
+  `isCredit`i düşürüyordu.
+- `Kredi çektim` formunun başlığı `Kredi çektim`. Taksitlerin toplamı çekilen
+  tutardan azsa istek gitmeden söylenir; sunucu da genel `debt.validation`
+  yerine `debt.repayment_below_principal` döner.
+- Eski `GET /api/v1/debts` kişisiz taksitli kayıtta 500 veriyordu (istemci
+  kullanmıyor); açılışı sonradan yazma yolunda da aynı varsayım vardı.
+
+Kartla ödenen Netflix satırlarında logo yok: o kayıtlar elle girilmiş, plana
+bağlı değil (tasarım gereği). Sıradaki: kredi formunun tasarımı (yeni kayıt
+formu turu; §1.5 devir).
+
+**30 Kasım 2026 (devam) — kredi formu, banka seçici, yeni kişi.** Panolar 50–54 (`tasarim-onizleme/borc-alacak-2026-11-30/`), kararlar `05-EKRAN-TASARIMI.md` §6.48. Uygulandı (commit yok): yeni kişi paneli (Y1), kişi alanı 56 dp, kredi formu (tür kutuları, kapsam yalnız İşletme/Konut'ta türden, masraf, sunucudan özet), banka seçici (bankalarınız + bilinen bankalar). Sunucu önizlemesine `principal`/`openingFee` → `netToAccount`/`interestAndFees`. Kontroller: analyze temiz, ilgili Flutter testleri 260, API borç testleri 10. Paralel Kasa oturumu aynı dalda: `tasarim-onizleme/kasa-2026-11-30/`, `stages/06.3-kasa/`, `design/brifler/10-kasa-sayfasi.md` bu oturumun commit'ine girmez.
+
+**30 Kasım 2026 (akşam) — kullanıcı turu ve backlog 25.** Banka alanı hesap alanının ölçüsünde, kapsam ön değeri (İhtiyaç/Konut Şahsi, İşletme İşletme, Taşıt sorulur), `Taksit tutarı (faiz dahil)` etiketi, kayıt sayfası dilinde özet, `İşlem ekle → Borç veya alacak` → `Ne oldu?`, `Kimden?` aramalı. Backlog 25 kapandı (`Kredi taksidi`, yedek/migration/Domain/MoneyFoundation/serviceKey testleri). Önceki turdan kalan iki açık bulundu ve kapandı: `MigrationHistoryTests` zincirinde `AddCreditAndAdvanceMarks` yoktu; iki dosyada yazı boyu sayıyla yazılmıştı (`AppTextSizes.glyphRatio`).

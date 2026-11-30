@@ -508,7 +508,7 @@ enum DebtAction {
   forgiven(
     'Borç silindi',
     'Ödemeyeceğim',
-    Icons.handshake_outlined,
+    Icons.money_off_outlined,
     DebtSide.payable,
   ),
   credit(
@@ -519,6 +519,31 @@ enum DebtAction {
   );
 
   const DebtAction(this.label, this.hint, this.icon, this.side);
+
+  /// Kaydın her yerdeki işareti (`05-EKRAN-TASARIMI.md` §6.45): taksitli
+  /// kayıtta halka, avans ve borç parada ₺'li para; diğerlerinde simge
+  /// yeterlidir (`null`).
+  Widget? glyph(Color color) => switch (this) {
+    lend || borrow => DebtActionGlyph(color: color, badge: Icons.replay),
+    advanceOut ||
+    advanceIn => DebtActionGlyph(color: color, badge: Icons.schedule),
+    installmentSale => DebtActionGlyph(
+      color: color,
+      icon: Icons.sell_outlined,
+      ring: true,
+    ),
+    installmentPurchase => DebtActionGlyph(
+      color: color,
+      icon: Icons.shopping_bag_outlined,
+      ring: true,
+    ),
+    credit => DebtActionGlyph(
+      color: color,
+      icon: Icons.account_balance_outlined,
+      ring: true,
+    ),
+    _ => null,
+  };
 
   final String label;
   final String hint;
@@ -577,6 +602,7 @@ class DebtActionSheet extends StatelessWidget {
     Widget tile(DebtAction action, {bool centered = false}) => DebtQuickTile(
       icon: action.icon,
       iconColor: debtSideColor(context, action.side),
+      glyph: action.glyph(debtSideColor(context, action.side)),
       label: action.label,
       hint: action.hint,
       centered: centered,
@@ -645,6 +671,83 @@ class DebtActionSheet extends StatelessWidget {
                 'Pasif kişiye yeni borç yazılmaz; tahsilat, ödeme ve silme yazılır.',
               ),
             ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// `Ne oldu?` seçeneğinin küçük işareti: zeminsiz, seçenekteki simgeyle aynı
+/// boyda. Halka taksitli planı, ₺'li para avans ve borç parayı söyler.
+class DebtActionGlyph extends StatelessWidget {
+  const DebtActionGlyph({
+    required this.color,
+    super.key,
+    this.icon,
+    this.badge,
+    this.ring = false,
+  });
+
+  final Color color;
+  final IconData? icon;
+  final IconData? badge;
+  final bool ring;
+
+  @override
+  Widget build(BuildContext context) {
+    final Widget inner = icon != null
+        ? Icon(
+            icon,
+            size: ring ? AppSpacing.step14 : AppSpacing.step20,
+            color: color,
+          )
+        : Container(
+            width: AppSpacing.medium,
+            height: AppSpacing.medium,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(color: color, width: 1.6),
+            ),
+            alignment: Alignment.center,
+            child: Text(
+              '₺',
+              textScaler: TextScaler.noScaling,
+              style: TextStyle(
+                color: color,
+                fontSize: AppSpacing.medium * AppTextSizes.glyphRatio,
+                fontWeight: FontWeight.w700,
+                height: 1,
+              ),
+            ),
+          );
+    return ExcludeSemantics(
+      child: SizedBox.square(
+        dimension: AppSpacing.large,
+        child: Stack(
+          alignment: Alignment.center,
+          clipBehavior: Clip.none,
+          children: [
+            if (ring)
+              SizedBox.expand(
+                child: CircularProgressIndicator(
+                  value: 0.35,
+                  strokeWidth: 2,
+                  strokeCap: StrokeCap.round,
+                  backgroundColor: color.withValues(alpha: 0.2),
+                  color: color,
+                ),
+              ),
+            Transform.translate(
+              offset: badge == null ? Offset.zero : const Offset(-2, -2),
+              child: inner,
+            ),
+            if (badge != null)
+              Positioned(
+                right: 0,
+                bottom: 0,
+                child: Icon(badge, size: AppSpacing.compact, color: color),
+              ),
           ],
         ),
       ),

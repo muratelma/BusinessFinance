@@ -496,7 +496,7 @@ class _ClosedValue extends StatelessWidget {
       children: [
         AppIconCapsule(
           icon: _icon(option.kind),
-          size: 32,
+          size: AppSizes.fieldMark,
           iconColor: accountKindColor(context, option.kind),
         ),
         const SizedBox(width: AppSpacing.compact),
@@ -865,7 +865,7 @@ class _ManualValue extends StatelessWidget {
       children: [
         AppIconCapsule(
           icon: Icons.edit_outlined,
-          size: 32,
+          size: AppSizes.fieldMark,
           iconColor: surfaces.inkMuted,
         ),
         const SizedBox(width: AppSpacing.compact),

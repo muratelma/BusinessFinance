@@ -527,3 +527,16 @@ sahiplik denetimini yapar.
 `GET /api/v1/installment-plans/preview` yalnız gönderilen tutar, gün ve
 sayılarla hesap yapar; hiçbir kayıt okumaz ya da yazmaz, ama uç diğer taksit
 uçları gibi oturum ister. Sözleşme: `category-account-pages-api-contract.md`.
+
+## Kredi masrafı ve avans işareti · 28 Kasım 2026
+
+- `POST /api/v1/debts` `openingFeeCategoryId`: kategori `(UserId, Id)` ile
+  kullanıcının kendi kategorilerinden okunur (`ICategoryRepository.FindOwnedByIdAsync`);
+  başka kullanıcının ya da olmayan kategori aynı doğrulama hatasına gider.
+  Veritabanında ikinci kapı bileşik yabancı anahtar
+  `FK_Debts_Categories_UserId_OpeningFeeCategoryId`.
+- `isCredit`, `isAdvance`: yalnız işaret; yeni bir kayda referans vermez,
+  sahiplik var olan uçların kapısından geçer.
+- Akışın sayfa ekleri (`EnrichAsync`: kişi adı, taksit, hizmet anahtarı,
+  avans, kredi) her sorguda `UserId` ile süzülür; başka kullanıcının kaydı
+  satıra karışmaz.

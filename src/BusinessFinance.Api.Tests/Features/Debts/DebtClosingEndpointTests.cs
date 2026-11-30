@@ -47,6 +47,137 @@ public sealed class DebtClosingEndpointTests
     }
 
     /// <summary>
+    /// Satır kuralı (28 Kasım 2026, `05-EKRAN-TASARIMI.md` §6.45): taksitli
+    /// kaydın açılışı kaydın adıyla, yönüyle ve taksit sayısıyla gelir; kişi
+    /// ayrı alandadır (A1). Tek taksidi kapatan ödeme o taksidin sırasını,
+    /// yarım ödeme yalnız kapanan taksit sayısını taşır.
+    /// </summary>
+    [Fact]
+    public async Task Feed_NamesTheOpening_AndCountsTheInstallmentsAPaymentClosed()
+    {
+        await using var factory = FixedClockApi.Create(new TestClock(Noon));
+        using var owner = await ClientAsync(factory, "row-rule@example.test");
+        var bank = await AccountAsync(owner, "Dükkan Kasası");
+        var income = await IncomeCategoryAsync(owner);
+
+        var sale = await SendAsync(owner, HttpMethod.Post, "/api/v1/debts", new CreateDebtRequest(
+            "Okan Kaya", "receivable", "business", "6000.0000", "6000.0000", null, "TRY", "income",
+            null, income, Today, "2026-11-15", 6, "Mobilya takımı", Today));
+        var first = await SendAsync(owner, HttpMethod.Post, $"/api/v1/debts/{sale.Id}/payments",
+            new RecordDebtPaymentRequest("1000.0000", Today, Today, AccountId: bank));
+        var half = await SendAsync(owner, HttpMethod.Post, $"/api/v1/debts/{sale.Id}/payments",
+            new RecordDebtPaymentRequest("500.0000", Today, Today, AccountId: bank));
+
+        var feed = (await owner.GetFromJsonAsync<JsonNode>("/api/v1/financial-activities?pageSize=100"))!["items"]!.AsArray();
+        var opening = Assert.Single(feed, item => item!["activityId"]!.GetValue<Guid>() == sale.Id)!;
+        Assert.Equal("Mobilya takımı", opening["title"]!.GetValue<string>());
+        Assert.Equal("Okan Kaya", opening["counterpartyName"]!.GetValue<string>());
+        Assert.Equal("receivable", opening["direction"]!.GetValue<string>());
+        Assert.Equal(6, opening["installmentCount"]!.GetValue<int>());
+
+        var whole = Assert.Single(feed, item => item!["activityId"]!.GetValue<Guid>() == first.Closings.Single().Id)!;
+        Assert.Equal((1, 1, 6), (whole["installmentNumber"]!.GetValue<int>(),
+            whole["installmentsClosed"]!.GetValue<int>(), whole["installmentCount"]!.GetValue<int>()));
+        Assert.Equal("Okan Kaya", whole["counterpartyName"]!.GetValue<string>());
+
+        // Yarım taksit: sıra yok, kapanan taksit sayısı değişmez.
+        var partial = Assert.Single(feed, item => item!["activityId"]!.GetValue<Guid>() == half.Closings.Last().Id)!;
+        Assert.Null(partial["installmentNumber"]);
+        Assert.Equal(1, partial["installmentsClosed"]!.GetValue<int>());
+    }
+
+    /// <summary>
+    /// Kredi (28 Kasım 2026, §6.46): `Kredi çektim` işaretler; bankanın kestiği
+    /// açılış masrafı kaydın parçasıdır — hesaba çekilen eksi masraf geçer,
+    /// masraf o gün gider olur, akışta açılışın altında yazar ve kredi iptal
+    /// edilince ikisi de geri alınır. Avans işareti tahsilat/ödemede taşınır.
+    /// </summary>
+    [Fact]
+    public async Task Credit_TakesItsOpeningFee_AndAPaymentCarriesTheAdvanceMark()
+    {
+        await using var factory = FixedClockApi.Create(new TestClock(Noon));
+        await CreditScenarioAsync(factory);
+    }
+
+    [SqlServerFact]
+    public async Task Credit_TakesItsOpeningFee_AndAPaymentCarriesTheAdvanceMark_OnSqlServer()
+    {
+        await using var factory = SqlFactory();
+        await CreditScenarioAsync(factory);
+    }
+
+    private static async Task CreditScenarioAsync(BusinessFinanceApiFactory factory)
+    {
+        using var owner = await ClientAsync(factory, $"credit-fee-{Guid.NewGuid():N}@example.test");
+        var bank = await AccountAsync(owner, "İş Bankası");
+        var fees = await ExpenseCategoryAsync(owner);
+
+        // Masraf yalnız kredide ve çekilen tutardan küçük.
+        using var tooLarge = await owner.PostAsJsonAsync("/api/v1/debts", new CreateDebtRequest(
+            "Garanti BBVA", "payable", "business", "6000.0000", null, null, "TRY", "cash",
+            bank, null, Today, "2026-11-28", 6, "İhtiyaç kredisi", Today,
+            InstallmentAmount: "1100.0000", IsCredit: true, OpeningFee: "6000.0000", OpeningFeeCategoryId: fees));
+        Assert.Equal(HttpStatusCode.BadRequest, tooLarge.StatusCode);
+
+        var credit = await SendAsync(owner, HttpMethod.Post, "/api/v1/debts", new CreateDebtRequest(
+            "Garanti BBVA", "payable", "business", "6000.0000", null, null, "TRY", "cash",
+            bank, null, Today, "2026-11-28", 6, "İhtiyaç kredisi", Today,
+            InstallmentAmount: "1100.0000", IsCredit: true, OpeningFee: "200.0000", OpeningFeeCategoryId: fees));
+        Assert.True(credit.IsCredit);
+        Assert.Equal("200.0000", credit.OpeningFee);
+        Assert.Equal("15800.0000", await BalanceAsync(owner, bank));
+        var october = await owner.GetFromJsonAsync<MonthlyReportResponse>("/api/v1/reports/monthly?year=2026&month=10");
+        Assert.Equal("200.0000", october!.TotalExpense);
+
+        var feed = (await owner.GetFromJsonAsync<JsonNode>("/api/v1/financial-activities?pageSize=100"))!["items"]!.AsArray();
+        var opening = Assert.Single(feed, item => item!["activityId"]!.GetValue<Guid>() == credit.Id)!;
+        Assert.True(opening["isCredit"]!.GetValue<bool>());
+        Assert.Equal("200.0000", opening["feeAmount"]!.GetValue<string>());
+        Assert.Equal("İhtiyaç kredisi", opening["title"]!.GetValue<string>());
+
+        // Avans: bankaya değil, aynı kişiye avans olarak yazılan ödeme.
+        using var advance = await owner.PostAsJsonAsync(
+            $"/api/v1/counterparties/{credit.CounterpartyId}/payments",
+            new BusinessFinance.Api.Features.Counterparties.CreateCounterpartyPaymentRequest(
+                "payable", "300.0000", "TRY", bank, Today, IsAdvance: true));
+        Assert.Equal(HttpStatusCode.Created, advance.StatusCode);
+        feed = (await owner.GetFromJsonAsync<JsonNode>("/api/v1/financial-activities?pageSize=100"))!["items"]!.AsArray();
+        Assert.Contains(feed, item => item!["activityKind"]!.GetValue<string>() == "counterparty-settlement" &&
+                                      item["isAdvance"]!.GetValue<bool>());
+
+        // Planlananlar'da kredinin taksidi işaretiyle gelir (`Kredi taksidi`).
+        var planned = (await owner.GetFromJsonAsync<JsonNode>(
+            $"/api/v1/financial-activities/planned?asOfDate={Today}&daysAhead=90"))!["items"]!.AsArray();
+        Assert.Contains(planned, item => item!["plannedKind"]!.GetValue<string>() == "debt-installment" &&
+                                         item["isCredit"]!.GetValue<bool>());
+
+        // Yedek (v17) iki işareti de taşır: geri yüklenen hesapta açılış kredi,
+        // ödeme avans olarak kalır.
+        using var download = await owner.GetAsync("/api/v1/backups/download");
+        download.EnsureSuccessStatusCode();
+        var backup = await download.Content.ReadAsByteArrayAsync();
+        using var target = await ClientAsync(factory, $"credit-restore-{Guid.NewGuid():N}@example.test");
+        using var form = new MultipartFormDataContent();
+        var file = new ByteArrayContent(backup);
+        file.Headers.ContentType = MediaTypeHeaderValue.Parse("application/vnd.business-finance.backup+json");
+        form.Add(file, "file", "synthetic.bfbackup.json");
+        using var restore = await target.PostAsync("/api/v1/backups/restore", form);
+        restore.EnsureSuccessStatusCode();
+        var restored = (await target.GetFromJsonAsync<JsonNode>("/api/v1/financial-activities?pageSize=100"))!["items"]!.AsArray();
+        var restoredOpening = Assert.Single(restored, item => item!["activityKind"]!.GetValue<string>() == "debt-opening")!;
+        Assert.True(restoredOpening["isCredit"]!.GetValue<bool>());
+        Assert.Equal("200.0000", restoredOpening["feeAmount"]!.GetValue<string>());
+        Assert.Contains(restored, item => item!["activityKind"]!.GetValue<string>() == "counterparty-settlement" &&
+                                          item["isAdvance"]!.GetValue<bool>());
+
+        // İptal: para ve gider birlikte geri alınır.
+        await SendAsync(owner, HttpMethod.Delete, $"/api/v1/debts/{credit.Id}?asOfDate={Today}", null);
+        Assert.Equal("9700.0000", await BalanceAsync(owner, bank));
+        october = await owner.GetFromJsonAsync<MonthlyReportResponse>("/api/v1/reports/monthly?year=2026&month=10");
+        Assert.Equal("0.0000", october!.TotalExpense);
+    }
+
+    /// <summary>
     /// Eski yükümlülük uçlarının iki kuralı tek ödemeli borçta da geçerlidir
     /// (ADR 0022 Faz 8'de uçlar kalktı): vade belge gününden önce olamaz;
     /// ödenmiş kaydın iptali ödemesini de geri alır ve gideri kaldırır.

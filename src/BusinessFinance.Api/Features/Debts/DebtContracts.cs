@@ -44,7 +44,14 @@ public sealed record CreateDebtRequest(
     // K17 (ADR 0022): kredide kullanıcı bankanın taksit tutarını yazar;
     // toplam geri ödemeyi sunucu taksit sayısıyla çarparak kurar. Toplam ya da
     // oranla birlikte gönderilmez.
-    string? InstallmentAmount = null);
+    string? InstallmentAmount = null,
+
+    // Banka kredisi (28 Kasım 2026): `Kredi çektim` işaretler. Açılış masrafı
+    // (bankanın kestiği tutar) gider kategorisiyle birlikte gelir; hesaba
+    // çekilen eksi masraf geçer.
+    bool IsCredit = false,
+    string? OpeningFee = null,
+    Guid? OpeningFeeCategoryId = null);
 
 /// <summary>
 /// Takvim önizlemesi: kaydetmeden, açılacak planın taksitleri. Tutar ya
@@ -54,12 +61,17 @@ public sealed record DebtSchedulePreviewRequest(
     string FirstDueDate,
     int InstallmentCount,
     string? Amount = null,
-    string? InstallmentAmount = null);
+    string? InstallmentAmount = null,
+    // Kredi formu: çekilen tutar ve açılış masrafı verilirse cevap hesaba
+    // geçeni ve faiz ve masrafları da taşır.
+    string? Principal = null,
+    string? OpeningFee = null);
 
 public sealed record DebtSchedulePreviewItemResponse(int Sequence, string DueDate, string Amount);
 
 public sealed record DebtSchedulePreviewResponse(
-    string TotalRepayment, IReadOnlyList<DebtSchedulePreviewItemResponse> Installments);
+    string TotalRepayment, IReadOnlyList<DebtSchedulePreviewItemResponse> Installments,
+    string? NetToAccount = null, string? InterestAndFees = null);
 
 /// <summary>Açılışta peşin ödenen tutar; yeri hesap ya da kredi kartıdır.</summary>
 public sealed record DebtUpfrontPaymentRequest(string Amount, Guid? AccountId = null, Guid? CreditCardId = null);
@@ -121,7 +133,10 @@ public sealed record DebtResponse(Guid Id, Guid? CounterpartyId, string Counterp
     string StartDate, string? FirstDueDate, int InstallmentCount, string? Description,
     bool IsClosed, IReadOnlyList<DebtInstallmentResponse> Installments,
     string PlanKind, bool IsCarriedOver, bool IsCancelled, IReadOnlyList<DebtClosingResponse> Closings,
-    string RemainingPrincipal = "0.0000");
+    string RemainingPrincipal = "0.0000",
+    bool IsCredit = false,
+    string? OpeningFee = null,
+    Guid? OpeningFeeCategoryId = null);
 
 public sealed record DebtListResponse(IReadOnlyList<DebtResponse> Items);
 
@@ -141,7 +156,8 @@ public sealed record DebtBookItemResponse(
     bool HasClosings, bool IsCarriedOver, string? StartDate,
     string? Scope = null, string AdvanceAmount = "0.0000", string? OldestOverdueDate = null,
     int? InstallmentCount = null, int OpenInstallmentCount = 0,
-    int OpenCharges = 0, int OpenLoans = 0, bool OpeningOpen = false, string? LastDueDate = null);
+    int OpenCharges = 0, int OpenLoans = 0, bool OpeningOpen = false, string? LastDueDate = null,
+    bool IsCredit = false, string? SourceType = null);
 
 /// <summary>Kişiler sekmesi: bütün kişiler, ada göre; pasif ve bakiyesiz olan dahil.</summary>
 public sealed record DebtBookPersonResponse(

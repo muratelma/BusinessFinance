@@ -37,7 +37,9 @@ public sealed record DebtBookDebtRow(
     DateOnly? OldestOverdueDate = null,
     int? InstallmentCount = null,
     int OpenInstallmentCount = 0,
-    DateOnly? LastDueDate = null);
+    DateOnly? LastDueDate = null,
+    bool IsCredit = false,
+    DebtSourceType SourceType = DebtSourceType.Unrecorded);
 
 /// <summary>Kapanmış borç: son kapanışının günüyle.</summary>
 public sealed record DebtBookClosedRow(
@@ -112,7 +114,12 @@ public sealed record DebtBookItemDto(
     int OpenCharges = 0,
     int OpenLoans = 0,
     bool OpeningOpen = false,
-    DateOnly? LastDueDate = null);
+    DateOnly? LastDueDate = null,
+    bool IsCredit = false,
+
+    // Kaydın kaynağı (satış, alım, borç para): ekran türün adını ve
+    // işaretini bundan kurar. Kişinin hesabında boştur.
+    DebtSourceType? SourceType = null);
 
 /// <summary>
 /// Kişiler sekmesi: bütün kişiler, bakiyesi olmayan ve pasif olan dahil; iki
@@ -225,7 +232,7 @@ public sealed class GetDebtBookUseCase(
                 debt.Remaining, debt.Overdue, debt.NextDueDate, debt.NextDueAmount,
                 debt.HasClosings, debt.IsCarriedOver, debt.StartDate,
                 debt.Scope, 0m, debt.OldestOverdueDate, debt.InstallmentCount, debt.OpenInstallmentCount,
-                LastDueDate: debt.LastDueDate));
+                LastDueDate: debt.LastDueDate, IsCredit: debt.IsCredit, SourceType: debt.SourceType));
         }
 
         foreach (var person in visiblePeople)

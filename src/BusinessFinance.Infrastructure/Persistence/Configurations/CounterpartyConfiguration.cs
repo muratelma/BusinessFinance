@@ -187,6 +187,7 @@ internal sealed class CounterpartyPaymentConfiguration : IEntityTypeConfiguratio
             .HasMaxLength(CounterpartyPayment.MaximumDescriptionLength);
         builder.Property(payment => payment.IsCancelled).IsRequired();
         builder.Property(payment => payment.CancelledAtUtc).HasColumnType("datetimeoffset");
+        builder.Property(payment => payment.IsAdvance);
         builder.OwnsOne(payment => payment.Amount, money =>
         {
             money.Property(value => value.Amount).HasColumnName("Amount").HasPrecision(19, 4);

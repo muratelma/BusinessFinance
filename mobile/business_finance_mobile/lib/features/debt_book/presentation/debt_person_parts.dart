@@ -35,10 +35,14 @@ class DebtSideMark extends StatelessWidget {
     this.paid = 0,
     this.count = 0,
     this.person,
+    this.mark,
   });
 
   final IconData icon;
   final DebtSide side;
+
+  /// Simge yerine çizilen işaret (₺'li para, halka); taraf rozeti üstünde.
+  final Widget? mark;
 
   /// Taksitli kayıtta ödenen ve toplam taksit (halka); yoksa düz kapsül.
   final int paid;
@@ -51,7 +55,9 @@ class DebtSideMark extends StatelessWidget {
   Widget build(BuildContext context) {
     final surfaces = AppSurfaces.of(context);
     final receivable = side == DebtSide.receivable;
-    final Widget base = person != null
+    final Widget base = mark != null
+        ? mark!
+        : person != null
         ? PersonInitials(name: person!)
         : count > 0
         ? DebtInstallmentMark(icon: icon, paid: paid, count: count)
@@ -308,6 +314,7 @@ class DebtQuickTile extends StatelessWidget {
     required this.onTap,
     super.key,
     this.iconColor,
+    this.glyph,
     this.centered = false,
   });
 
@@ -315,6 +322,10 @@ class DebtQuickTile extends StatelessWidget {
   final String label;
   final String hint;
   final Color? iconColor;
+
+  /// Simgenin yerine çizilen işaret (halka, ₺'li para); `Ne oldu?`
+  /// seçenekleri kaydın her yerdeki işaretini gösterir.
+  final Widget? glyph;
   final VoidCallback? onTap;
 
   /// Tam satırda içerik ortada (`Kredi çektim`).
@@ -375,7 +386,8 @@ class DebtQuickTile extends StatelessWidget {
                       ? MainAxisAlignment.center
                       : MainAxisAlignment.start,
                   children: [
-                    Icon(icon, size: AppSpacing.step20, color: iconColor),
+                    glyph ??
+                        Icon(icon, size: AppSpacing.step20, color: iconColor),
                     const SizedBox(width: AppSpacing.step6),
                     if (centered)
                       Flexible(child: texts)
@@ -613,7 +625,7 @@ class DebtMoreRow extends StatelessWidget {
     final surfaces = AppSurfaces.of(context);
     final style = theme.textTheme.bodyMedium;
     return Semantics(
-      button: true,
+      button: onTap != null,
       label: [label, ?detail].join(', '),
       excludeSemantics: true,
       child: InkWell(
@@ -643,17 +655,21 @@ class DebtMoreRow extends StatelessWidget {
                         text: ' · $detail',
                         style: style?.copyWith(color: surfaces.inkMuted),
                       ),
-                    WidgetSpan(
-                      alignment: PlaceholderAlignment.middle,
-                      child: Padding(
-                        padding: const EdgeInsets.only(left: AppSpacing.xSmall),
-                        child: Icon(
-                          Icons.chevron_right,
-                          size: AppSpacing.step20,
-                          color: surfaces.ink,
+                    // Dokunulmayan satırda ok yok (yeni kredinin önizlemesi).
+                    if (onTap != null)
+                      WidgetSpan(
+                        alignment: PlaceholderAlignment.middle,
+                        child: Padding(
+                          padding: const EdgeInsets.only(
+                            left: AppSpacing.xSmall,
+                          ),
+                          child: Icon(
+                            Icons.chevron_right,
+                            size: AppSpacing.step20,
+                            color: surfaces.ink,
+                          ),
                         ),
                       ),
-                    ),
                   ],
                 ),
                 textAlign: TextAlign.center,
@@ -681,10 +697,14 @@ class DebtLedgerRow extends StatelessWidget {
     this.balanceAfter,
     this.cancelled = false,
     this.onTap,
+    this.mark,
   });
 
   final IconData icon;
   final DebtSide side;
+
+  /// Simge yerine çizilen işaret (₺'li para, halka).
+  final Widget? mark;
   final String title;
   final String subtitle;
   final String amount;
@@ -725,7 +745,7 @@ class DebtLedgerRow extends StatelessWidget {
             opacity: cancelled ? 0.5 : 1,
             child: Row(
               children: [
-                DebtSideMark(icon: icon, side: side),
+                DebtSideMark(icon: icon, side: side, mark: mark),
                 const SizedBox(width: AppSpacing.compact),
                 Expanded(
                   child: Column(

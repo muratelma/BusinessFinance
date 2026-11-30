@@ -53,11 +53,10 @@ void main() {
         // Başlık boş gelir; hesabın adı değil türün adı yazılır.
         expect(find.text('POS yatışı'), findsOneWidget);
         // Test fontu geniştir: alt satır sığmaz ve ayraçtan bölünür; satır
-        // sonunda ayraç kalmaz, parça bütün olarak alta iner.
-        expect(
-          find.text('Yemek kartı • Ziraat Vadesiz\n2 tahsilat'),
-          findsOneWidget,
-        );
+        // sonunda ayraç kalmaz, parça bütün olarak alta iner (her satır ayrı
+        // yazıdır).
+        expect(find.textContaining('Yemek kartı'), findsOneWidget);
+        expect(find.textContaining('2 tahsilat'), findsOneWidget);
         expect(find.text('kesinti ₺14,00'), findsOneWidget);
       },
     );
@@ -521,12 +520,12 @@ void main() {
         findsOneWidget,
       );
 
-      // Liste: tahsilatta para kişiden hesaba gelir, ödemede hesaptan kişiye.
+      // Liste (28 Kasım 2026 satır kuralı): yönü türün adı söyler, ok
+      // yoktur; alt satırda tür ve hesap.
       await _pumpTile(tester, collection);
-      expect(
-        find.textContaining('Ahmet Bakkal → Dukkan Kasasi'),
-        findsOneWidget,
-      );
+      expect(find.textContaining('Tahsilat'), findsOneWidget);
+      expect(find.textContaining('Dukkan Kasasi'), findsOneWidget);
+      expect(find.textContaining('→'), findsNothing);
       await _pumpTile(
         tester,
         settlement(
@@ -534,10 +533,8 @@ void main() {
           ActivityDirection.payable,
         ),
       );
-      expect(
-        find.textContaining('Dukkan Kasasi → Ahmet Bakkal'),
-        findsOneWidget,
-      );
+      expect(find.textContaining('Ödeme'), findsOneWidget);
+      expect(find.textContaining('→'), findsNothing);
     });
 
     testWidgets('tahsilat hesabın bakiyesini ve kişinin carisini ayırır', (

@@ -227,6 +227,10 @@ public sealed partial class SqlServerPersistenceIntegrationTests
         // Müşteriden vazgeçilen alacak: o gün bir kez gider.
         public decimal WriteOffBusiness => 20m;
 
+        // İş kredisinin açılış masrafı (30 Kasım 2026): kredinin parçasıdır,
+        // açıldığı gün bir kez gider; hesaba çekilen eksi masraf geçer.
+        public decimal CreditFeeBusiness => 50m;
+
         // POS komisyonu 20 + yatış kesintisi 5 + kartla tahsilin komisyonu 2.
         public decimal CommissionBusiness => 27m;
 
@@ -269,9 +273,9 @@ public sealed partial class SqlServerPersistenceIntegrationTests
         public decimal ExpectedExpense(TransactionScope? scope) => scope switch
         {
             TransactionScope.Business =>
-                GoodsBusiness + CommissionBusiness + InterestBusiness + WriteOffBusiness,
+                GoodsBusiness + CommissionBusiness + InterestBusiness + WriteOffBusiness + CreditFeeBusiness,
             TransactionScope.Personal => FoodPersonal + CommissionPersonal + InterestPersonal,
-            _ => GoodsBusiness + CommissionBusiness + InterestBusiness + WriteOffBusiness +
+            _ => GoodsBusiness + CommissionBusiness + InterestBusiness + WriteOffBusiness + CreditFeeBusiness +
                  FoodPersonal + CommissionPersonal + InterestPersonal
         };
     }
@@ -356,6 +360,8 @@ public sealed partial class SqlServerPersistenceIntegrationTests
         var businessLoan = Debt.CreateInstallments(Guid.NewGuid(), userId, lender, DebtDirection.Payable,
             TransactionScope.Business, Try(2_000m), Try(2_400m), DebtSourceType.Cash, bank, null,
             Day(1), Day(15), 2);
+        var bankFees = new Category(Guid.NewGuid(), userId, "Banka masrafları", CategoryType.Expense);
+        businessLoan.MarkAsCredit(50m, bankFees);
         businessLoan.PayInstallment(1, bank, Day(15), now);
 
         // POS: satış tahsil edildiği gün brüt gelir ve komisyon gideri yazar;
@@ -399,7 +405,7 @@ public sealed partial class SqlServerPersistenceIntegrationTests
 
         await using (var context = database.CreateContext())
         {
-            context.AddRange(bank, till, card, sales, goods, food, commission, interest);
+            context.AddRange(bank, till, card, sales, goods, food, commission, interest, bankFees);
             context.AddRange(supplier, customer, lender, friend);
             context.AddRange(income, businessExpense, personalExpense, cancelledExpense);
             context.AddRange(businessCharge, personalCharge, cardPayment);
@@ -425,8 +431,8 @@ public sealed partial class SqlServerPersistenceIntegrationTests
         // Banka: açılış 10.000 + satış 1.000 − gider 200 + iki kredinin
         // açılışı 3.000 − iki taksit + yatışın neti 980 − kesinti 5 − transfer
         // 300 − kart ödemesi 150 − toptancı ödemesi 100 − tek seferlik borç 120
-        // − arkadaşa borç para 400.
-        var bankBalance = 10_000m + 1_000m - 200m + 1_000m + 2_000m
+        // − arkadaşa borç para 400 − iş kredisinin açılış masrafı 50.
+        var bankBalance = 10_000m + 1_000m - 200m + 1_000m + 2_000m - 50m
             - personalInstallment.Amount.Amount - businessInstallment.Amount.Amount
             + 980m - 5m - 300m - 150m - 100m - 120m - 400m;
 

@@ -77,7 +77,9 @@ internal sealed class EfDebtBookReader(BusinessFinanceDbContext dbContext) : IDe
                     late.Length == 0 ? null : late.Min(item => item.DueDate),
                     debt.InstallmentCount,
                     group.Count(),
-                    group.Max(item => item.DueDate));
+                    group.Max(item => item.DueDate),
+                    debt.IsCredit,
+                    debt.SourceType);
             })];
     }
 
@@ -103,7 +105,8 @@ internal sealed class EfDebtBookReader(BusinessFinanceDbContext dbContext) : IDe
     private sealed record DebtHead(
         Guid Id, DebtDirection Direction, DebtPlanKind PlanKind, Guid? CounterpartyId,
         string? CounterpartyName, string? Description, DateOnly StartDate, bool IsCarriedOver,
-        TransactionScope? Scope = null, int? InstallmentCount = null);
+        TransactionScope? Scope = null, int? InstallmentCount = null, bool IsCredit = false,
+        DebtSourceType SourceType = DebtSourceType.Unrecorded);
 
     private sealed record ClosingTotals(decimal Total, DateOnly LastDate);
 
@@ -120,7 +123,7 @@ internal sealed class EfDebtBookReader(BusinessFinanceDbContext dbContext) : IDe
                     debt.Id, debt.Direction, debt.PlanKind, debt.CounterpartyId,
                     counterparty == null ? null : counterparty.Name,
                     debt.Description, debt.StartDate, debt.IsCarriedOver,
-                    debt.Scope, debt.InstallmentCount))
+                    debt.Scope, debt.InstallmentCount, debt.IsCredit == true, debt.SourceType))
             .ToDictionaryAsync(debt => debt.Id, cancellationToken);
 
     private async Task<Dictionary<Guid, ClosingTotals>> ClosingsAsync(Guid userId, CancellationToken cancellationToken) =>

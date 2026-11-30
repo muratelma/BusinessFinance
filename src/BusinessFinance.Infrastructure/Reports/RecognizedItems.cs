@@ -162,6 +162,31 @@ internal static class RecognizedItems
                         .Sum(closing => (decimal?)closing.Amount) ?? 0m)
             });
 
+        // Kredinin açılış masrafı (28 Kasım 2026): bankanın kestiği tutar açılış
+        // günü giderdir ve açılışın parçasıdır (POS komisyonu gibi). Kredi
+        // iptal edilince gider de düşer; devredilmiş kredide masraf yoktur.
+        var debtOpeningFees = agreements
+            .Where(debt => debt.UserId == userId && debt.OpeningFee != null && !debt.IsCarriedOver)
+            .Select(debt => new RecognizedItem
+            {
+                SourceId = debt.Id,
+                SourceKind = (int)FinancialActivityKind.DebtOpening,
+                ParentId = (Guid?)debt.Id,
+                ParentKind = (int?)FinancialActivityKind.DebtOpening,
+                ParentAmount = (decimal?)debt.Principal.Amount,
+                Part = "fee",
+                AccountId = debt.OpeningAccountId,
+                CreditCardId = (Guid?)null,
+                CounterpartyId = debt.CounterpartyId,
+                EntryAtUtc = EF.Property<DateTimeOffset?>(debt, EntryTimestamp.PropertyName),
+
+                Date = debt.StartDate,
+                Type = Expense,
+                Scope = (int)debt.Scope,
+                CategoryId = debt.OpeningFeeCategoryId,
+                Amount = debt.OpeningFee!.Value
+            });
+
         // Ödenen taksidin faiz payı: borçta gider, alacakta gelir. Anapara
         // geri ödemesi tanımaz. Kalıcı bir hareket yoktur; faiz ödendiği gün
         // tanınır ve gelir/gider rolünün kovasına düşer. Rol yoksa geçmiş
@@ -342,6 +367,7 @@ internal static class RecognizedItems
         return transactions
             .Concat(cardCharges)
             .Concat(debtOpenings)
+            .Concat(debtOpeningFees)
             .Concat(debtInterest)
             .Concat(counterpartyCharges)
             .Concat(counterpartyWriteOffs)

@@ -327,6 +327,18 @@ public sealed class DebtEndpointTests
         Assert.Equal("2026-09-15", plan.Installments[0].DueDate);
         Assert.Equal("2027-08-15", plan.Installments[^1].DueDate);
         Assert.All(plan.Installments, item => Assert.Equal("11250.0000", item.Amount));
+        Assert.Null(plan.NetToAccount);
+
+        // Kredi formu: çekilen tutar ve masraf verilince hesaba geçen ve faiz
+        // ve masraflar da sunucudan gelir (istemci çıkarma yapmaz).
+        using var credit = await owner.PostAsJsonAsync(
+            "/api/v1/debts/schedule-preview",
+            new DebtSchedulePreviewRequest("2026-12-30", 12, InstallmentAmount: "2750.0000",
+                Principal: "30000.0000", OpeningFee: "200.0000"));
+        var creditPlan = (await credit.Content.ReadFromJsonAsync<DebtSchedulePreviewResponse>())!;
+        Assert.Equal("33000.0000", creditPlan.TotalRepayment);
+        Assert.Equal("29800.0000", creditPlan.NetToAccount);
+        Assert.Equal("3200.0000", creditPlan.InterestAndFees);
 
         // Toplamla önizleme: yuvarlama farkı son taksitte, borcun planıyla aynı.
         using var byTotal = await owner.PostAsJsonAsync(
@@ -363,6 +375,43 @@ public sealed class DebtEndpointTests
             "/api/v1/debts/schedule-preview",
             new DebtSchedulePreviewRequest("2026-09-01", 3));
         Assert.Equal(HttpStatusCode.BadRequest, empty.StatusCode);
+
+        // Taksitlerin toplamı alınan paradan az olamaz; genel doğrulama değil,
+        // ekranın söyleyebileceği kendi kodu döner.
+        using var below = await owner.PostAsJsonAsync(
+            "/api/v1/debts",
+            new CreateDebtRequest(
+                "Banka", "payable", "business", "30000.0000", null, null, "TRY",
+                "cash", account.Id, null,
+                "2026-08-11", "2026-09-15", 12, "Kredi", "2026-08-11",
+                InstallmentAmount: "2400.0000"));
+        Assert.Equal(HttpStatusCode.BadRequest, below.StatusCode);
+        Assert.Equal(
+            "debt.repayment_below_principal",
+            (await below.Content.ReadFromJsonAsync<System.Text.Json.Nodes.JsonNode>())?["code"]?.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task DebtList_IncludesARecordWithoutAPerson()
+    {
+        await using var factory = new BusinessFinanceApiFactory();
+        using var owner = await CreateAuthenticatedClientAsync(factory, "debt-list-personless@example.test");
+        var account = await CreateAccountAsync(owner);
+
+        // Kişisiz kayıt (ADR 0022 İ1) listeyi düşürmez; adı boş döner.
+        using var created = await owner.PostAsJsonAsync(
+            "/api/v1/debts",
+            new CreateDebtRequest(
+                null, "payable", "personal", "1200.0000", "1200.0000", null, "TRY",
+                "cash", account.Id, null, "2026-08-11", "2026-09-11", 3, "Taksitli borç", "2026-08-11"));
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+
+        using var list = await owner.GetAsync("/api/v1/debts?asOfDate=2026-08-11");
+        Assert.Equal(HttpStatusCode.OK, list.StatusCode);
+        var items = (await list.Content.ReadFromJsonAsync<DebtListResponse>())!.Items;
+        var item = Assert.Single(items);
+        Assert.Null(item.CounterpartyId);
+        Assert.Equal(string.Empty, item.CounterpartyName);
     }
 
     [Fact]

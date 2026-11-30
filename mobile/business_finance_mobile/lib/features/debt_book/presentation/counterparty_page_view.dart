@@ -297,29 +297,39 @@ Widget debtLedgerRow(
     ActivityKind.debtOpening => true,
     _ => false,
   };
+  // Satır kuralı (§6.45): başlık kaydın adı, yoksa tür; ödeme, tahsilat ve
+  // silmenin açıklaması not olarak ayrıntıda kalır. Alt satır tür (başlıkta
+  // değilse), para geçtiyse hesap ve gün; kişi zaten sayfanın başlığı.
   final kind = personMovementTitle(activity);
-  final title = activity.title.isEmpty || activity.title == personName
+  final noted =
+      activity.kind == ActivityKind.counterpartySettlement ||
+      activity.kind == ActivityKind.counterpartyWriteOff;
+  final title = noted || activity.title.isEmpty || activity.title == personName
       ? kind
       : activity.title;
-  final detail = activity.kind == ActivityKind.counterpartySettlement
-      ? (activity.sourceName ?? activity.destinationName ?? kind)
-      : kind;
-  final day = DateText.dayMonth(activity.activityDate);
-  final icon = switch (activity.kind) {
-    ActivityKind.counterpartyCharge =>
-      payable ? Icons.shopping_bag_outlined : Icons.sell_outlined,
-    ActivityKind.counterpartySettlement =>
-      payable ? Icons.north_east : Icons.south_west,
-    ActivityKind.counterpartyLoan =>
-      payable ? Icons.payments_outlined : Icons.volunteer_activism_outlined,
-    ActivityKind.counterpartyWriteOff => Icons.money_off_outlined,
-    _ => activityIcon(activity),
+  final account = switch (activity.kind) {
+    ActivityKind.counterpartySettlement when activity.isCardCollection =>
+      activity.channelName ?? activity.sourceName,
+    ActivityKind.counterpartySettlement ||
+    ActivityKind.counterpartyLoan ||
+    ActivityKind.debtOpening ||
+    ActivityKind.debtPayment ||
+    ActivityKind.debtCollection => activity.sourceName,
+    _ => null,
   };
+  final day = DateText.dayMonth(activity.activityDate);
+  final subtitle = [
+    if (kind != title) kind,
+    if (account != null && account != personName) account,
+    day,
+  ].join(' · ');
   return DebtLedgerRow(
-    icon: icon,
+    icon: activityIcon(activity),
+    // Kişi sayfasında kapsül gri, tarafı rozet söyler (§6.29).
+    mark: activityMark(activity),
     side: side,
     title: title,
-    subtitle: title == detail ? day : '$detail · $day',
+    subtitle: subtitle,
     amount: activity.amount,
     increases: grows != payable,
     balanceAfter: balanceAfter,
@@ -330,18 +340,9 @@ Widget debtLedgerRow(
 
 /// Kişi sayfasındaki hareketin kısa adı: kişi zaten başlıkta olduğu için
 /// `Cari tahsilat` değil `Tahsilat`.
-String personMovementTitle(FinancialActivity activity) {
-  final payable = activity.direction == ActivityDirection.payable;
-  return switch (activity.kind) {
-    ActivityKind.counterpartyCharge =>
-      payable ? 'Vadeli alım' : 'Veresiye satış',
-    ActivityKind.counterpartySettlement => payable ? 'Ödeme' : 'Tahsilat',
-    ActivityKind.counterpartyLoan => payable ? 'Alınan borç' : 'Verilen borç',
-    ActivityKind.counterpartyWriteOff =>
-      payable ? 'Borç silindi' : 'Alacak silindi',
-    _ => activity.kindLabel,
-  };
-}
+/// `Ne oldu?` panelinin adları (28 Kasım 2026): İşlemler ve kişi sayfası
+/// aynı adı yazar.
+String personMovementTitle(FinancialActivity activity) => activity.kindLabel;
 
 /// Kuruşlu tutar (gri bölümdeki iki yönlü kişinin tutarları).
 String debtMoney(String amount) => MoneyText.format(amount, 'TRY');

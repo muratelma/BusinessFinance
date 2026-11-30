@@ -33,7 +33,9 @@
             "paymentDate": "2026-07-01",
             "paidAtUtc": "2026-08-20T09:30:00\u002B00:00",
             "principalPortion": "1000.0000",
-            "interestPortion": "0.0000"
+            "interestPortion": "0.0000",
+            "paidAmount": "1000.0000",
+            "openAmount": "0.0000"
           },
           {
             "id": "installment:d5-eski:2",
@@ -46,7 +48,9 @@
             "paymentDate": null,
             "paidAtUtc": null,
             "principalPortion": "1000.0000",
-            "interestPortion": "0.0000"
+            "interestPortion": "0.0000",
+            "paidAmount": "0.0000",
+            "openAmount": "1000.0000"
           },
           {
             "id": "installment:d5-eski:3",
@@ -59,9 +63,30 @@
             "paymentDate": null,
             "paidAtUtc": null,
             "principalPortion": "1000.0000",
-            "interestPortion": "0.0000"
+            "interestPortion": "0.0000",
+            "paidAmount": "0.0000",
+            "openAmount": "1000.0000"
           }
-        ]
+        ],
+        "planKind": "installments",
+        "isCarriedOver": false,
+        "isCancelled": false,
+        "closings": [
+          {
+            "id": "installment:d5-eski:1",
+            "kind": "payment",
+            "amount": "1000.0000",
+            "date": "2026-07-01",
+            "recordedAtUtc": "2026-08-20T09:30:00\u002B00:00",
+            "accountId": "account:Banka",
+            "creditCardId": null,
+            "posSettlementId": null,
+            "interestAmount": "0.0000",
+            "isCancelled": false,
+            "cancelledAtUtc": null
+          }
+        ],
+        "remainingPrincipal": "2000.0000"
       },
       {
         "id": "debt:d2-banka",
@@ -95,7 +120,9 @@
             "paymentDate": "2026-07-08",
             "paidAtUtc": "2026-08-20T09:24:00\u002B00:00",
             "principalPortion": "2404.7147",
-            "interestPortion": "595.2853"
+            "interestPortion": "595.2853",
+            "paidAmount": "3000.0000",
+            "openAmount": "0.0000"
           },
           {
             "id": "installment:d2-banka:2",
@@ -108,7 +135,9 @@
             "paymentDate": "2026-08-08",
             "paidAtUtc": "2026-08-20T09:25:00\u002B00:00",
             "principalPortion": "2449.4488",
-            "interestPortion": "550.5512"
+            "interestPortion": "550.5512",
+            "paidAmount": "3000.0000",
+            "openAmount": "0.0000"
           },
           {
             "id": "installment:d2-banka:3",
@@ -121,7 +150,9 @@
             "paymentDate": null,
             "paidAtUtc": null,
             "principalPortion": "2495.0151",
-            "interestPortion": "504.9849"
+            "interestPortion": "504.9849",
+            "paidAmount": "0.0000",
+            "openAmount": "3000.0000"
           },
           {
             "id": "installment:d2-banka:4",
@@ -134,7 +165,9 @@
             "paymentDate": null,
             "paidAtUtc": null,
             "principalPortion": "2541.4290",
-            "interestPortion": "458.5710"
+            "interestPortion": "458.5710",
+            "paidAmount": "0.0000",
+            "openAmount": "3000.0000"
           },
           {
             "id": "installment:d2-banka:5",
@@ -147,7 +180,9 @@
             "paymentDate": null,
             "paidAtUtc": null,
             "principalPortion": "2588.7063",
-            "interestPortion": "411.2937"
+            "interestPortion": "411.2937",
+            "paidAmount": "0.0000",
+            "openAmount": "3000.0000"
           },
           {
             "id": "installment:d2-banka:6",
@@ -160,7 +195,9 @@
             "paymentDate": null,
             "paidAtUtc": null,
             "principalPortion": "2636.8632",
-            "interestPortion": "363.1368"
+            "interestPortion": "363.1368",
+            "paidAmount": "0.0000",
+            "openAmount": "3000.0000"
           },
           {
             "id": "installment:d2-banka:7",
@@ -173,7 +210,9 @@
             "paymentDate": null,
             "paidAtUtc": null,
             "principalPortion": "2685.9159",
-            "interestPortion": "314.0841"
+            "interestPortion": "314.0841",
+            "paidAmount": "0.0000",
+            "openAmount": "3000.0000"
           },
           {
             "id": "installment:d2-banka:8",
@@ -186,7 +225,9 @@
             "paymentDate": null,
             "paidAtUtc": null,
             "principalPortion": "2735.8811",
-            "interestPortion": "264.1189"
+            "interestPortion": "264.1189",
+            "paidAmount": "0.0000",
+            "openAmount": "3000.0000"
           },
           {
             "id": "installment:d2-banka:9",
@@ -199,7 +240,9 @@
             "paymentDate": null,
             "paidAtUtc": null,
             "principalPortion": "2786.7758",
-            "interestPortion": "213.2242"
+            "interestPortion": "213.2242",
+            "paidAmount": "0.0000",
+            "openAmount": "3000.0000"
           },
           {
             "id": "installment:d2-banka:10",
@@ -212,7 +255,9 @@
             "paymentDate": null,
             "paidAtUtc": null,
             "principalPortion": "2838.6172",
-            "interestPortion": "161.3828"
+            "interestPortion": "161.3828",
+            "paidAmount": "0.0000",
+            "openAmount": "3000.0000"
           },
           {
             "id": "installment:d2-banka:11",
@@ -225,7 +270,9 @@
             "paymentDate": null,
             "paidAtUtc": null,
             "principalPortion": "2891.4231",
-            "interestPortion": "108.5769"
+            "interestPortion": "108.5769",
+            "paidAmount": "0.0000",
+            "openAmount": "3000.0000"
           },
           {
             "id": "installment:d2-banka:12",
@@ -238,9 +285,43 @@
             "paymentDate": null,
             "paidAtUtc": null,
             "principalPortion": "2945.2098",
-            "interestPortion": "54.7902"
+            "interestPortion": "54.7902",
+            "paidAmount": "0.0000",
+            "openAmount": "3000.0000"
           }
-        ]
+        ],
+        "planKind": "installments",
+        "isCarriedOver": false,
+        "isCancelled": false,
+        "closings": [
+          {
+            "id": "installment:d2-banka:1",
+            "kind": "payment",
+            "amount": "3000.0000",
+            "date": "2026-07-08",
+            "recordedAtUtc": "2026-08-20T09:24:00\u002B00:00",
+            "accountId": "account:Banka",
+            "creditCardId": null,
+            "posSettlementId": null,
+            "interestAmount": "595.2853",
+            "isCancelled": false,
+            "cancelledAtUtc": null
+          },
+          {
+            "id": "installment:d2-banka:2",
+            "kind": "payment",
+            "amount": "3000.0000",
+            "date": "2026-08-08",
+            "recordedAtUtc": "2026-08-20T09:25:00\u002B00:00",
+            "accountId": "account:Banka",
+            "creditCardId": null,
+            "posSettlementId": null,
+            "interestAmount": "550.5512",
+            "isCancelled": false,
+            "cancelledAtUtc": null
+          }
+        ],
+        "remainingPrincipal": "27145.8365"
       },
       {
         "id": "debt:d1-kuzen",
@@ -274,7 +355,9 @@
             "paymentDate": "2026-07-20",
             "paidAtUtc": "2026-08-20T09:21:00\u002B00:00",
             "principalPortion": "1000.0000",
-            "interestPortion": "0.0000"
+            "interestPortion": "0.0000",
+            "paidAmount": "1000.0000",
+            "openAmount": "0.0000"
           },
           {
             "id": "installment:d1-kuzen:2",
@@ -287,7 +370,9 @@
             "paymentDate": "2026-08-19",
             "paidAtUtc": "2026-08-20T09:22:00\u002B00:00",
             "principalPortion": "1000.0000",
-            "interestPortion": "0.0000"
+            "interestPortion": "0.0000",
+            "paidAmount": "1000.0000",
+            "openAmount": "0.0000"
           },
           {
             "id": "installment:d1-kuzen:3",
@@ -300,7 +385,9 @@
             "paymentDate": null,
             "paidAtUtc": null,
             "principalPortion": "1000.0000",
-            "interestPortion": "0.0000"
+            "interestPortion": "0.0000",
+            "paidAmount": "0.0000",
+            "openAmount": "1000.0000"
           },
           {
             "id": "installment:d1-kuzen:4",
@@ -313,7 +400,9 @@
             "paymentDate": null,
             "paidAtUtc": null,
             "principalPortion": "1000.0000",
-            "interestPortion": "0.0000"
+            "interestPortion": "0.0000",
+            "paidAmount": "0.0000",
+            "openAmount": "1000.0000"
           },
           {
             "id": "installment:d1-kuzen:5",
@@ -326,9 +415,43 @@
             "paymentDate": null,
             "paidAtUtc": null,
             "principalPortion": "1000.0000",
-            "interestPortion": "0.0000"
+            "interestPortion": "0.0000",
+            "paidAmount": "0.0000",
+            "openAmount": "1000.0000"
           }
-        ]
+        ],
+        "planKind": "installments",
+        "isCarriedOver": false,
+        "isCancelled": false,
+        "closings": [
+          {
+            "id": "installment:d1-kuzen:1",
+            "kind": "payment",
+            "amount": "1000.0000",
+            "date": "2026-07-20",
+            "recordedAtUtc": "2026-08-20T09:21:00\u002B00:00",
+            "accountId": "account:Kasa",
+            "creditCardId": null,
+            "posSettlementId": null,
+            "interestAmount": "0.0000",
+            "isCancelled": false,
+            "cancelledAtUtc": null
+          },
+          {
+            "id": "installment:d1-kuzen:2",
+            "kind": "payment",
+            "amount": "1000.0000",
+            "date": "2026-08-19",
+            "recordedAtUtc": "2026-08-20T09:22:00\u002B00:00",
+            "accountId": "account:Kasa",
+            "creditCardId": null,
+            "posSettlementId": null,
+            "interestAmount": "0.0000",
+            "isCancelled": false,
+            "cancelledAtUtc": null
+          }
+        ],
+        "remainingPrincipal": "3000.0000"
       },
       {
         "id": "debt:d4-dolap",
@@ -362,7 +485,9 @@
             "paymentDate": null,
             "paidAtUtc": null,
             "principalPortion": "1000.0000",
-            "interestPortion": "0.0000"
+            "interestPortion": "0.0000",
+            "paidAmount": "0.0000",
+            "openAmount": "1000.0000"
           },
           {
             "id": "installment:d4-dolap:2",
@@ -375,7 +500,9 @@
             "paymentDate": null,
             "paidAtUtc": null,
             "principalPortion": "1000.0000",
-            "interestPortion": "0.0000"
+            "interestPortion": "0.0000",
+            "paidAmount": "0.0000",
+            "openAmount": "1000.0000"
           },
           {
             "id": "installment:d4-dolap:3",
@@ -388,7 +515,9 @@
             "paymentDate": null,
             "paidAtUtc": null,
             "principalPortion": "1000.0000",
-            "interestPortion": "0.0000"
+            "interestPortion": "0.0000",
+            "paidAmount": "0.0000",
+            "openAmount": "1000.0000"
           },
           {
             "id": "installment:d4-dolap:4",
@@ -401,7 +530,9 @@
             "paymentDate": null,
             "paidAtUtc": null,
             "principalPortion": "1000.0000",
-            "interestPortion": "0.0000"
+            "interestPortion": "0.0000",
+            "paidAmount": "0.0000",
+            "openAmount": "1000.0000"
           },
           {
             "id": "installment:d4-dolap:5",
@@ -414,7 +545,9 @@
             "paymentDate": null,
             "paidAtUtc": null,
             "principalPortion": "1000.0000",
-            "interestPortion": "0.0000"
+            "interestPortion": "0.0000",
+            "paidAmount": "0.0000",
+            "openAmount": "1000.0000"
           },
           {
             "id": "installment:d4-dolap:6",
@@ -427,9 +560,16 @@
             "paymentDate": null,
             "paidAtUtc": null,
             "principalPortion": "1000.0000",
-            "interestPortion": "0.0000"
+            "interestPortion": "0.0000",
+            "paidAmount": "0.0000",
+            "openAmount": "1000.0000"
           }
-        ]
+        ],
+        "planKind": "installments",
+        "isCarriedOver": false,
+        "isCancelled": false,
+        "closings": [],
+        "remainingPrincipal": "6000.0000"
       },
       {
         "id": "debt:d3-overlok",
@@ -463,7 +603,9 @@
             "paymentDate": "2026-08-18",
             "paidAtUtc": "2026-08-20T09:27:00\u002B00:00",
             "principalPortion": "1500.0000",
-            "interestPortion": "0.0000"
+            "interestPortion": "0.0000",
+            "paidAmount": "1500.0000",
+            "openAmount": "0.0000"
           },
           {
             "id": "installment:d3-overlok:2",
@@ -476,7 +618,9 @@
             "paymentDate": null,
             "paidAtUtc": null,
             "principalPortion": "1500.0000",
-            "interestPortion": "0.0000"
+            "interestPortion": "0.0000",
+            "paidAmount": "0.0000",
+            "openAmount": "1500.0000"
           },
           {
             "id": "installment:d3-overlok:3",
@@ -489,9 +633,30 @@
             "paymentDate": null,
             "paidAtUtc": null,
             "principalPortion": "1500.0000",
-            "interestPortion": "0.0000"
+            "interestPortion": "0.0000",
+            "paidAmount": "0.0000",
+            "openAmount": "1500.0000"
           }
-        ]
+        ],
+        "planKind": "installments",
+        "isCarriedOver": false,
+        "isCancelled": false,
+        "closings": [
+          {
+            "id": "installment:d3-overlok:1",
+            "kind": "payment",
+            "amount": "1500.0000",
+            "date": "2026-08-18",
+            "recordedAtUtc": "2026-08-20T09:27:00\u002B00:00",
+            "accountId": "account:Kasa",
+            "creditCardId": null,
+            "posSettlementId": null,
+            "interestAmount": "0.0000",
+            "isCancelled": false,
+            "cancelledAtUtc": null
+          }
+        ],
+        "remainingPrincipal": "3000.0000"
       }
     ]
   },
@@ -511,7 +676,10 @@
         "net": "-1500.0000",
         "isSettled": false,
         "owedToYou": "0.0000",
-        "owedByYou": "1500.0000"
+        "owedByYou": "1500.0000",
+        "openingReceivable": "0.0000",
+        "openingPayable": "0.0000",
+        "scope": null
       },
       {
         "id": "cp:ayse",
@@ -527,7 +695,10 @@
         "net": "0.0000",
         "isSettled": true,
         "owedToYou": "0.0000",
-        "owedByYou": "0.0000"
+        "owedByYou": "0.0000",
+        "openingReceivable": "0.0000",
+        "openingPayable": "0.0000",
+        "scope": null
       },
       {
         "id": "cp:eski-banka",
@@ -543,7 +714,10 @@
         "net": "0.0000",
         "isSettled": true,
         "owedToYou": "0.0000",
-        "owedByYou": "0.0000"
+        "owedByYou": "0.0000",
+        "openingReceivable": "0.0000",
+        "openingPayable": "0.0000",
+        "scope": null
       },
       {
         "id": "cp:kuzen",
@@ -559,7 +733,10 @@
         "net": "0.0000",
         "isSettled": true,
         "owedToYou": "0.0000",
-        "owedByYou": "0.0000"
+        "owedByYou": "0.0000",
+        "openingReceivable": "0.0000",
+        "openingPayable": "0.0000",
+        "scope": null
       },
       {
         "id": "cp:ornek-banka",
@@ -575,7 +752,10 @@
         "net": "0.0000",
         "isSettled": true,
         "owedToYou": "0.0000",
-        "owedByYou": "0.0000"
+        "owedByYou": "0.0000",
+        "openingReceivable": "0.0000",
+        "openingPayable": "0.0000",
+        "scope": null
       }
     ]
   },
@@ -593,7 +773,10 @@
     "net": "-1500.0000",
     "isSettled": false,
     "owedToYou": "0.0000",
-    "owedByYou": "1500.0000"
+    "owedByYou": "1500.0000",
+    "openingReceivable": "0.0000",
+    "openingPayable": "0.0000",
+    "scope": null
   },
   "feed:counterparty:toptanci": {
     "items": [
@@ -628,7 +811,14 @@
         "transferredOn": null,
         "settlementCount": null,
         "direction": "payable",
-        "dayCloseId": null
+        "dayCloseId": null,
+        "discountAmount": null,
+        "paidNowAmount": "0.0000",
+        "counterpartyName": "Test Toptanc\u0131",
+        "installmentCount": null,
+        "installmentNumber": null,
+        "installmentsClosed": null,
+        "serviceKey": null
       },
       {
         "activityId": "obligation-settlement:o3-odenmis",
@@ -661,7 +851,14 @@
         "transferredOn": null,
         "settlementCount": null,
         "direction": "payable",
-        "dayCloseId": null
+        "dayCloseId": null,
+        "discountAmount": null,
+        "paidNowAmount": null,
+        "counterpartyName": "Test Toptanc\u0131",
+        "installmentCount": null,
+        "installmentNumber": null,
+        "installmentsClosed": null,
+        "serviceKey": null
       },
       {
         "activityId": "obligation:o7-iptal",
@@ -694,7 +891,14 @@
         "transferredOn": null,
         "settlementCount": null,
         "direction": "payable",
-        "dayCloseId": null
+        "dayCloseId": null,
+        "discountAmount": null,
+        "paidNowAmount": null,
+        "counterpartyName": "Test Toptanc\u0131",
+        "installmentCount": null,
+        "installmentNumber": null,
+        "installmentsClosed": null,
+        "serviceKey": null
       },
       {
         "activityId": "debt:d4-dolap",
@@ -706,7 +910,7 @@
         "activityDate": "2026-07-12",
         "amount": "6000.0000",
         "currency": "TRY",
-        "title": "Test Toptanc\u0131",
+        "title": "So\u011Futucu dolap",
         "description": "So\u011Futucu dolap",
         "categoryId": "category:Ambalaj ve sarf malzemesi",
         "categoryName": "Ambalaj ve sarf malzemesi",
@@ -726,8 +930,15 @@
         "expectedTransferDate": null,
         "transferredOn": null,
         "settlementCount": null,
-        "direction": null,
-        "dayCloseId": null
+        "direction": "payable",
+        "dayCloseId": null,
+        "discountAmount": null,
+        "paidNowAmount": null,
+        "counterpartyName": "Test Toptanc\u0131",
+        "installmentCount": 6,
+        "installmentNumber": null,
+        "installmentsClosed": null,
+        "serviceKey": null
       },
       {
         "activityId": "obligation:o1-nakliye",
@@ -760,7 +971,14 @@
         "transferredOn": null,
         "settlementCount": null,
         "direction": "payable",
-        "dayCloseId": null
+        "dayCloseId": null,
+        "discountAmount": null,
+        "paidNowAmount": null,
+        "counterpartyName": "Test Toptanc\u0131",
+        "installmentCount": null,
+        "installmentNumber": null,
+        "installmentsClosed": null,
+        "serviceKey": null
       },
       {
         "activityId": "obligation:o3-odenmis",
@@ -793,7 +1011,14 @@
         "transferredOn": null,
         "settlementCount": null,
         "direction": "payable",
-        "dayCloseId": null
+        "dayCloseId": null,
+        "discountAmount": null,
+        "paidNowAmount": null,
+        "counterpartyName": "Test Toptanc\u0131",
+        "installmentCount": null,
+        "installmentNumber": null,
+        "installmentsClosed": null,
+        "serviceKey": null
       }
     ],
     "pagination": {
@@ -819,7 +1044,10 @@
     "net": "0.0000",
     "isSettled": true,
     "owedToYou": "0.0000",
-    "owedByYou": "0.0000"
+    "owedByYou": "0.0000",
+    "openingReceivable": "0.0000",
+    "openingPayable": "0.0000",
+    "scope": null
   },
   "feed:counterparty:ayse": {
     "items": [
@@ -854,7 +1082,14 @@
         "transferredOn": null,
         "settlementCount": null,
         "direction": "receivable",
-        "dayCloseId": "day-close:today"
+        "dayCloseId": "day-close:today",
+        "discountAmount": null,
+        "paidNowAmount": null,
+        "counterpartyName": "Ay\u015Fe Terzi",
+        "installmentCount": null,
+        "installmentNumber": null,
+        "installmentsClosed": null,
+        "serviceKey": null
       },
       {
         "activityId": "obligation:o5-bugun",
@@ -887,7 +1122,14 @@
         "transferredOn": null,
         "settlementCount": null,
         "direction": "receivable",
-        "dayCloseId": "day-close:today"
+        "dayCloseId": "day-close:today",
+        "discountAmount": null,
+        "paidNowAmount": null,
+        "counterpartyName": "Ay\u015Fe Terzi",
+        "installmentCount": null,
+        "installmentNumber": null,
+        "installmentsClosed": null,
+        "serviceKey": null
       },
       {
         "activityId": "installment:d3-overlok:1",
@@ -920,7 +1162,14 @@
         "transferredOn": null,
         "settlementCount": null,
         "direction": null,
-        "dayCloseId": null
+        "dayCloseId": null,
+        "discountAmount": null,
+        "paidNowAmount": null,
+        "counterpartyName": "Ay\u015Fe Terzi",
+        "installmentCount": 3,
+        "installmentNumber": 1,
+        "installmentsClosed": 1,
+        "serviceKey": null
       },
       {
         "activityId": "obligation-settlement:o4-kartla",
@@ -953,7 +1202,14 @@
         "transferredOn": "2026-08-12",
         "settlementCount": null,
         "direction": "receivable",
-        "dayCloseId": null
+        "dayCloseId": null,
+        "discountAmount": null,
+        "paidNowAmount": null,
+        "counterpartyName": "Ay\u015Fe Terzi",
+        "installmentCount": null,
+        "installmentNumber": null,
+        "installmentsClosed": null,
+        "serviceKey": null
       },
       {
         "activityId": "obligation:o6-nakit",
@@ -986,7 +1242,14 @@
         "transferredOn": null,
         "settlementCount": null,
         "direction": "receivable",
-        "dayCloseId": null
+        "dayCloseId": null,
+        "discountAmount": null,
+        "paidNowAmount": null,
+        "counterpartyName": "Ay\u015Fe Terzi",
+        "installmentCount": null,
+        "installmentNumber": null,
+        "installmentsClosed": null,
+        "serviceKey": null
       },
       {
         "activityId": "debt:d3-overlok",
@@ -998,7 +1261,7 @@
         "activityDate": "2026-08-04",
         "amount": "4500.0000",
         "currency": "TRY",
-        "title": "Ay\u015Fe Terzi",
+        "title": "Overlok makinesi",
         "description": "Overlok makinesi",
         "categoryId": "category:Di\u011Fer i\u015Fletme geliri",
         "categoryName": "Di\u011Fer i\u015Fletme geliri",
@@ -1018,8 +1281,15 @@
         "expectedTransferDate": null,
         "transferredOn": null,
         "settlementCount": null,
-        "direction": null,
-        "dayCloseId": null
+        "direction": "receivable",
+        "dayCloseId": null,
+        "discountAmount": null,
+        "paidNowAmount": null,
+        "counterpartyName": "Ay\u015Fe Terzi",
+        "installmentCount": 3,
+        "installmentNumber": null,
+        "installmentsClosed": null,
+        "serviceKey": null
       },
       {
         "activityId": "obligation:o4-kartla",
@@ -1052,7 +1322,14 @@
         "transferredOn": null,
         "settlementCount": null,
         "direction": "receivable",
-        "dayCloseId": null
+        "dayCloseId": null,
+        "discountAmount": null,
+        "paidNowAmount": null,
+        "counterpartyName": "Ay\u015Fe Terzi",
+        "installmentCount": null,
+        "installmentNumber": null,
+        "installmentsClosed": null,
+        "serviceKey": null
       }
     ],
     "pagination": {
@@ -1078,7 +1355,10 @@
     "net": "0.0000",
     "isSettled": true,
     "owedToYou": "0.0000",
-    "owedByYou": "0.0000"
+    "owedByYou": "0.0000",
+    "openingReceivable": "0.0000",
+    "openingPayable": "0.0000",
+    "scope": null
   },
   "feed:counterparty:eski-banka": {
     "items": [
@@ -1113,7 +1393,14 @@
         "transferredOn": null,
         "settlementCount": null,
         "direction": null,
-        "dayCloseId": null
+        "dayCloseId": null,
+        "discountAmount": null,
+        "paidNowAmount": null,
+        "counterpartyName": "Eski Banka",
+        "installmentCount": 3,
+        "installmentNumber": 1,
+        "installmentsClosed": 1,
+        "serviceKey": null
       }
     ],
     "pagination": {
@@ -1158,7 +1445,14 @@
         "transferredOn": null,
         "settlementCount": null,
         "direction": "receivable",
-        "dayCloseId": "day-close:today"
+        "dayCloseId": "day-close:today",
+        "discountAmount": null,
+        "paidNowAmount": null,
+        "counterpartyName": "Ay\u015Fe Terzi",
+        "installmentCount": null,
+        "installmentNumber": null,
+        "installmentsClosed": null,
+        "serviceKey": null
       },
       {
         "activityId": "obligation:o5-bugun",
@@ -1191,7 +1485,14 @@
         "transferredOn": null,
         "settlementCount": null,
         "direction": "receivable",
-        "dayCloseId": "day-close:today"
+        "dayCloseId": "day-close:today",
+        "discountAmount": null,
+        "paidNowAmount": null,
+        "counterpartyName": "Ay\u015Fe Terzi",
+        "installmentCount": null,
+        "installmentNumber": null,
+        "installmentsClosed": null,
+        "serviceKey": null
       },
       {
         "activityId": "installment:d1-kuzen:2",
@@ -1224,7 +1525,14 @@
         "transferredOn": null,
         "settlementCount": null,
         "direction": null,
-        "dayCloseId": null
+        "dayCloseId": null,
+        "discountAmount": null,
+        "paidNowAmount": null,
+        "counterpartyName": "Kuzen Ali",
+        "installmentCount": 5,
+        "installmentNumber": 2,
+        "installmentsClosed": 2,
+        "serviceKey": null
       },
       {
         "activityId": "installment:d3-overlok:1",
@@ -1257,7 +1565,14 @@
         "transferredOn": null,
         "settlementCount": null,
         "direction": null,
-        "dayCloseId": null
+        "dayCloseId": null,
+        "discountAmount": null,
+        "paidNowAmount": null,
+        "counterpartyName": "Ay\u015Fe Terzi",
+        "installmentCount": 3,
+        "installmentNumber": 1,
+        "installmentsClosed": 1,
+        "serviceKey": null
       },
       {
         "activityId": "pos-deposit:o4",
@@ -1290,7 +1605,14 @@
         "transferredOn": null,
         "settlementCount": 1,
         "direction": null,
-        "dayCloseId": null
+        "dayCloseId": null,
+        "discountAmount": null,
+        "paidNowAmount": null,
+        "counterpartyName": null,
+        "installmentCount": null,
+        "installmentNumber": null,
+        "installmentsClosed": null,
+        "serviceKey": null
       },
       {
         "activityId": "obligation-settlement:o4-kartla",
@@ -1323,7 +1645,14 @@
         "transferredOn": "2026-08-12",
         "settlementCount": null,
         "direction": "receivable",
-        "dayCloseId": null
+        "dayCloseId": null,
+        "discountAmount": null,
+        "paidNowAmount": null,
+        "counterpartyName": "Ay\u015Fe Terzi",
+        "installmentCount": null,
+        "installmentNumber": null,
+        "installmentsClosed": null,
+        "serviceKey": null
       },
       {
         "activityId": "installment:d2-banka:2",
@@ -1356,7 +1685,14 @@
         "transferredOn": null,
         "settlementCount": null,
         "direction": null,
-        "dayCloseId": null
+        "dayCloseId": null,
+        "discountAmount": null,
+        "paidNowAmount": null,
+        "counterpartyName": "\u00D6rnek Banka",
+        "installmentCount": 12,
+        "installmentNumber": 2,
+        "installmentsClosed": 2,
+        "serviceKey": null
       },
       {
         "activityId": "obligation:o6-nakit",
@@ -1389,7 +1725,14 @@
         "transferredOn": null,
         "settlementCount": null,
         "direction": "receivable",
-        "dayCloseId": null
+        "dayCloseId": null,
+        "discountAmount": null,
+        "paidNowAmount": null,
+        "counterpartyName": "Ay\u015Fe Terzi",
+        "installmentCount": null,
+        "installmentNumber": null,
+        "installmentsClosed": null,
+        "serviceKey": null
       },
       {
         "activityId": "debt:d3-overlok",
@@ -1401,7 +1744,7 @@
         "activityDate": "2026-08-04",
         "amount": "4500.0000",
         "currency": "TRY",
-        "title": "Ay\u015Fe Terzi",
+        "title": "Overlok makinesi",
         "description": "Overlok makinesi",
         "categoryId": "category:Di\u011Fer i\u015Fletme geliri",
         "categoryName": "Di\u011Fer i\u015Fletme geliri",
@@ -1421,8 +1764,15 @@
         "expectedTransferDate": null,
         "transferredOn": null,
         "settlementCount": null,
-        "direction": null,
-        "dayCloseId": null
+        "direction": "receivable",
+        "dayCloseId": null,
+        "discountAmount": null,
+        "paidNowAmount": null,
+        "counterpartyName": "Ay\u015Fe Terzi",
+        "installmentCount": 3,
+        "installmentNumber": null,
+        "installmentsClosed": null,
+        "serviceKey": null
       },
       {
         "activityId": "charge:toptanci",
@@ -1455,7 +1805,14 @@
         "transferredOn": null,
         "settlementCount": null,
         "direction": "payable",
-        "dayCloseId": null
+        "dayCloseId": null,
+        "discountAmount": null,
+        "paidNowAmount": "0.0000",
+        "counterpartyName": "Test Toptanc\u0131",
+        "installmentCount": null,
+        "installmentNumber": null,
+        "installmentsClosed": null,
+        "serviceKey": null
       },
       {
         "activityId": "obligation:o4-kartla",
@@ -1488,7 +1845,14 @@
         "transferredOn": null,
         "settlementCount": null,
         "direction": "receivable",
-        "dayCloseId": null
+        "dayCloseId": null,
+        "discountAmount": null,
+        "paidNowAmount": null,
+        "counterpartyName": "Ay\u015Fe Terzi",
+        "installmentCount": null,
+        "installmentNumber": null,
+        "installmentsClosed": null,
+        "serviceKey": null
       },
       {
         "activityId": "obligation:o2-sigorta",
@@ -1521,7 +1885,14 @@
         "transferredOn": null,
         "settlementCount": null,
         "direction": "payable",
-        "dayCloseId": null
+        "dayCloseId": null,
+        "discountAmount": null,
+        "paidNowAmount": null,
+        "counterpartyName": null,
+        "installmentCount": null,
+        "installmentNumber": null,
+        "installmentsClosed": null,
+        "serviceKey": null
       },
       {
         "activityId": "obligation-settlement:o3-odenmis",
@@ -1554,7 +1925,14 @@
         "transferredOn": null,
         "settlementCount": null,
         "direction": "payable",
-        "dayCloseId": null
+        "dayCloseId": null,
+        "discountAmount": null,
+        "paidNowAmount": null,
+        "counterpartyName": "Test Toptanc\u0131",
+        "installmentCount": null,
+        "installmentNumber": null,
+        "installmentsClosed": null,
+        "serviceKey": null
       },
       {
         "activityId": "installment:d1-kuzen:1",
@@ -1587,7 +1965,14 @@
         "transferredOn": null,
         "settlementCount": null,
         "direction": null,
-        "dayCloseId": null
+        "dayCloseId": null,
+        "discountAmount": null,
+        "paidNowAmount": null,
+        "counterpartyName": "Kuzen Ali",
+        "installmentCount": 5,
+        "installmentNumber": 1,
+        "installmentsClosed": 1,
+        "serviceKey": null
       },
       {
         "activityId": "obligation:o7-iptal",
@@ -1620,7 +2005,14 @@
         "transferredOn": null,
         "settlementCount": null,
         "direction": "payable",
-        "dayCloseId": null
+        "dayCloseId": null,
+        "discountAmount": null,
+        "paidNowAmount": null,
+        "counterpartyName": "Test Toptanc\u0131",
+        "installmentCount": null,
+        "installmentNumber": null,
+        "installmentsClosed": null,
+        "serviceKey": null
       },
       {
         "activityId": "debt:d4-dolap",
@@ -1632,7 +2024,7 @@
         "activityDate": "2026-07-12",
         "amount": "6000.0000",
         "currency": "TRY",
-        "title": "Test Toptanc\u0131",
+        "title": "So\u011Futucu dolap",
         "description": "So\u011Futucu dolap",
         "categoryId": "category:Ambalaj ve sarf malzemesi",
         "categoryName": "Ambalaj ve sarf malzemesi",
@@ -1652,8 +2044,15 @@
         "expectedTransferDate": null,
         "transferredOn": null,
         "settlementCount": null,
-        "direction": null,
-        "dayCloseId": null
+        "direction": "payable",
+        "dayCloseId": null,
+        "discountAmount": null,
+        "paidNowAmount": null,
+        "counterpartyName": "Test Toptanc\u0131",
+        "installmentCount": 6,
+        "installmentNumber": null,
+        "installmentsClosed": null,
+        "serviceKey": null
       },
       {
         "activityId": "obligation:o1-nakliye",
@@ -1686,7 +2085,14 @@
         "transferredOn": null,
         "settlementCount": null,
         "direction": "payable",
-        "dayCloseId": null
+        "dayCloseId": null,
+        "discountAmount": null,
+        "paidNowAmount": null,
+        "counterpartyName": "Test Toptanc\u0131",
+        "installmentCount": null,
+        "installmentNumber": null,
+        "installmentsClosed": null,
+        "serviceKey": null
       },
       {
         "activityId": "installment:d2-banka:1",
@@ -1719,7 +2125,14 @@
         "transferredOn": null,
         "settlementCount": null,
         "direction": null,
-        "dayCloseId": null
+        "dayCloseId": null,
+        "discountAmount": null,
+        "paidNowAmount": null,
+        "counterpartyName": "\u00D6rnek Banka",
+        "installmentCount": 12,
+        "installmentNumber": 1,
+        "installmentsClosed": 1,
+        "serviceKey": null
       },
       {
         "activityId": "obligation:o3-odenmis",
@@ -1752,7 +2165,14 @@
         "transferredOn": null,
         "settlementCount": null,
         "direction": "payable",
-        "dayCloseId": null
+        "dayCloseId": null,
+        "discountAmount": null,
+        "paidNowAmount": null,
+        "counterpartyName": "Test Toptanc\u0131",
+        "installmentCount": null,
+        "installmentNumber": null,
+        "installmentsClosed": null,
+        "serviceKey": null
       },
       {
         "activityId": "debt:d2-banka",
@@ -1764,7 +2184,7 @@
         "activityDate": "2026-07-03",
         "amount": "32000.0000",
         "currency": "TRY",
-        "title": "\u00D6rnek Banka",
+        "title": "\u0130htiya\u00E7 kredisi",
         "description": "\u0130htiya\u00E7 kredisi",
         "categoryId": null,
         "categoryName": null,
@@ -1784,8 +2204,15 @@
         "expectedTransferDate": null,
         "transferredOn": null,
         "settlementCount": null,
-        "direction": null,
-        "dayCloseId": null
+        "direction": "payable",
+        "dayCloseId": null,
+        "discountAmount": null,
+        "paidNowAmount": null,
+        "counterpartyName": "\u00D6rnek Banka",
+        "installmentCount": 12,
+        "installmentNumber": null,
+        "installmentsClosed": null,
+        "serviceKey": null
       },
       {
         "activityId": "debt:d1-kuzen",
@@ -1797,7 +2224,7 @@
         "activityDate": "2026-07-01",
         "amount": "5000.0000",
         "currency": "TRY",
-        "title": "Kuzen Ali",
+        "title": "Bor\u00E7 para",
         "description": "Bor\u00E7 para",
         "categoryId": null,
         "categoryName": null,
@@ -1817,8 +2244,15 @@
         "expectedTransferDate": null,
         "transferredOn": null,
         "settlementCount": null,
-        "direction": null,
-        "dayCloseId": null
+        "direction": "payable",
+        "dayCloseId": null,
+        "discountAmount": null,
+        "paidNowAmount": null,
+        "counterpartyName": "Kuzen Ali",
+        "installmentCount": 5,
+        "installmentNumber": null,
+        "installmentsClosed": null,
+        "serviceKey": null
       },
       {
         "activityId": "installment:d5-eski:1",
@@ -1851,7 +2285,14 @@
         "transferredOn": null,
         "settlementCount": null,
         "direction": null,
-        "dayCloseId": null
+        "dayCloseId": null,
+        "discountAmount": null,
+        "paidNowAmount": null,
+        "counterpartyName": "Eski Banka",
+        "installmentCount": 3,
+        "installmentNumber": 1,
+        "installmentsClosed": 1,
+        "serviceKey": null
       }
     ],
     "pagination": {
@@ -1896,7 +2337,14 @@
         "transferredOn": null,
         "settlementCount": null,
         "direction": "payable",
-        "dayCloseId": null
+        "dayCloseId": null,
+        "discountAmount": null,
+        "paidNowAmount": null,
+        "counterpartyName": "Test Toptanc\u0131",
+        "installmentCount": null,
+        "installmentNumber": null,
+        "installmentsClosed": null,
+        "serviceKey": null
       },
       {
         "activityId": "installment:d1-kuzen:1",
@@ -1929,7 +2377,14 @@
         "transferredOn": null,
         "settlementCount": null,
         "direction": null,
-        "dayCloseId": null
+        "dayCloseId": null,
+        "discountAmount": null,
+        "paidNowAmount": null,
+        "counterpartyName": "Kuzen Ali",
+        "installmentCount": 5,
+        "installmentNumber": 1,
+        "installmentsClosed": 1,
+        "serviceKey": null
       },
       {
         "activityId": "obligation:o7-iptal",
@@ -1962,7 +2417,14 @@
         "transferredOn": null,
         "settlementCount": null,
         "direction": "payable",
-        "dayCloseId": null
+        "dayCloseId": null,
+        "discountAmount": null,
+        "paidNowAmount": null,
+        "counterpartyName": "Test Toptanc\u0131",
+        "installmentCount": null,
+        "installmentNumber": null,
+        "installmentsClosed": null,
+        "serviceKey": null
       },
       {
         "activityId": "debt:d4-dolap",
@@ -1974,7 +2436,7 @@
         "activityDate": "2026-07-12",
         "amount": "6000.0000",
         "currency": "TRY",
-        "title": "Test Toptanc\u0131",
+        "title": "So\u011Futucu dolap",
         "description": "So\u011Futucu dolap",
         "categoryId": "category:Ambalaj ve sarf malzemesi",
         "categoryName": "Ambalaj ve sarf malzemesi",
@@ -1994,8 +2456,15 @@
         "expectedTransferDate": null,
         "transferredOn": null,
         "settlementCount": null,
-        "direction": null,
-        "dayCloseId": null
+        "direction": "payable",
+        "dayCloseId": null,
+        "discountAmount": null,
+        "paidNowAmount": null,
+        "counterpartyName": "Test Toptanc\u0131",
+        "installmentCount": 6,
+        "installmentNumber": null,
+        "installmentsClosed": null,
+        "serviceKey": null
       },
       {
         "activityId": "obligation:o1-nakliye",
@@ -2028,7 +2497,14 @@
         "transferredOn": null,
         "settlementCount": null,
         "direction": "payable",
-        "dayCloseId": null
+        "dayCloseId": null,
+        "discountAmount": null,
+        "paidNowAmount": null,
+        "counterpartyName": "Test Toptanc\u0131",
+        "installmentCount": null,
+        "installmentNumber": null,
+        "installmentsClosed": null,
+        "serviceKey": null
       },
       {
         "activityId": "installment:d2-banka:1",
@@ -2061,7 +2537,14 @@
         "transferredOn": null,
         "settlementCount": null,
         "direction": null,
-        "dayCloseId": null
+        "dayCloseId": null,
+        "discountAmount": null,
+        "paidNowAmount": null,
+        "counterpartyName": "\u00D6rnek Banka",
+        "installmentCount": 12,
+        "installmentNumber": 1,
+        "installmentsClosed": 1,
+        "serviceKey": null
       },
       {
         "activityId": "obligation:o3-odenmis",
@@ -2094,7 +2577,14 @@
         "transferredOn": null,
         "settlementCount": null,
         "direction": "payable",
-        "dayCloseId": null
+        "dayCloseId": null,
+        "discountAmount": null,
+        "paidNowAmount": null,
+        "counterpartyName": "Test Toptanc\u0131",
+        "installmentCount": null,
+        "installmentNumber": null,
+        "installmentsClosed": null,
+        "serviceKey": null
       },
       {
         "activityId": "debt:d2-banka",
@@ -2106,7 +2596,7 @@
         "activityDate": "2026-07-03",
         "amount": "32000.0000",
         "currency": "TRY",
-        "title": "\u00D6rnek Banka",
+        "title": "\u0130htiya\u00E7 kredisi",
         "description": "\u0130htiya\u00E7 kredisi",
         "categoryId": null,
         "categoryName": null,
@@ -2126,8 +2616,15 @@
         "expectedTransferDate": null,
         "transferredOn": null,
         "settlementCount": null,
-        "direction": null,
-        "dayCloseId": null
+        "direction": "payable",
+        "dayCloseId": null,
+        "discountAmount": null,
+        "paidNowAmount": null,
+        "counterpartyName": "\u00D6rnek Banka",
+        "installmentCount": 12,
+        "installmentNumber": null,
+        "installmentsClosed": null,
+        "serviceKey": null
       },
       {
         "activityId": "debt:d1-kuzen",
@@ -2139,7 +2636,7 @@
         "activityDate": "2026-07-01",
         "amount": "5000.0000",
         "currency": "TRY",
-        "title": "Kuzen Ali",
+        "title": "Bor\u00E7 para",
         "description": "Bor\u00E7 para",
         "categoryId": null,
         "categoryName": null,
@@ -2159,8 +2656,15 @@
         "expectedTransferDate": null,
         "transferredOn": null,
         "settlementCount": null,
-        "direction": null,
-        "dayCloseId": null
+        "direction": "payable",
+        "dayCloseId": null,
+        "discountAmount": null,
+        "paidNowAmount": null,
+        "counterpartyName": "Kuzen Ali",
+        "installmentCount": 5,
+        "installmentNumber": null,
+        "installmentsClosed": null,
+        "serviceKey": null
       },
       {
         "activityId": "installment:d5-eski:1",
@@ -2193,7 +2697,14 @@
         "transferredOn": null,
         "settlementCount": null,
         "direction": null,
-        "dayCloseId": null
+        "dayCloseId": null,
+        "discountAmount": null,
+        "paidNowAmount": null,
+        "counterpartyName": "Eski Banka",
+        "installmentCount": 3,
+        "installmentNumber": 1,
+        "installmentsClosed": 1,
+        "serviceKey": null
       }
     ],
     "pagination": {
@@ -2234,7 +2745,12 @@
         "actionTargetId": "obligation:o1-nakliye",
         "actionSequence": null,
         "recurringTransactionId": null,
-        "taxKind": null
+        "taxKind": null,
+        "postsToCard": false,
+        "isMixedStatement": false,
+        "serviceKey": null,
+        "trialIntent": null,
+        "trialReminderDays": null
       },
       {
         "plannedActivityId": "installment:d5-eski:2",
@@ -2258,7 +2774,12 @@
         "actionTargetId": "debt:d5-eski",
         "actionSequence": 2,
         "recurringTransactionId": null,
-        "taxKind": null
+        "taxKind": null,
+        "postsToCard": false,
+        "isMixedStatement": false,
+        "serviceKey": null,
+        "trialIntent": null,
+        "trialReminderDays": null
       },
       {
         "plannedActivityId": "installment:d4-dolap:1",
@@ -2282,7 +2803,12 @@
         "actionTargetId": "debt:d4-dolap",
         "actionSequence": 1,
         "recurringTransactionId": null,
-        "taxKind": null
+        "taxKind": null,
+        "postsToCard": false,
+        "isMixedStatement": false,
+        "serviceKey": null,
+        "trialIntent": null,
+        "trialReminderDays": null
       },
       {
         "plannedActivityId": "obligation:o5-bugun",
@@ -2306,7 +2832,12 @@
         "actionTargetId": "obligation:o5-bugun",
         "actionSequence": null,
         "recurringTransactionId": null,
-        "taxKind": null
+        "taxKind": null,
+        "postsToCard": false,
+        "isMixedStatement": false,
+        "serviceKey": null,
+        "trialIntent": null,
+        "trialReminderDays": null
       },
       {
         "plannedActivityId": "installment:d5-eski:3",
@@ -2330,7 +2861,12 @@
         "actionTargetId": "debt:d5-eski",
         "actionSequence": 3,
         "recurringTransactionId": null,
-        "taxKind": null
+        "taxKind": null,
+        "postsToCard": false,
+        "isMixedStatement": false,
+        "serviceKey": null,
+        "trialIntent": null,
+        "trialReminderDays": null
       },
       {
         "plannedActivityId": "obligation:o2-sigorta",
@@ -2354,7 +2890,12 @@
         "actionTargetId": "obligation:o2-sigorta",
         "actionSequence": null,
         "recurringTransactionId": null,
-        "taxKind": null
+        "taxKind": null,
+        "postsToCard": false,
+        "isMixedStatement": false,
+        "serviceKey": null,
+        "trialIntent": null,
+        "trialReminderDays": null
       },
       {
         "plannedActivityId": "installment:d2-banka:3",
@@ -2378,7 +2919,12 @@
         "actionTargetId": "debt:d2-banka",
         "actionSequence": 3,
         "recurringTransactionId": null,
-        "taxKind": null
+        "taxKind": null,
+        "postsToCard": false,
+        "isMixedStatement": false,
+        "serviceKey": null,
+        "trialIntent": null,
+        "trialReminderDays": null
       },
       {
         "plannedActivityId": "installment:d4-dolap:2",
@@ -2402,7 +2948,12 @@
         "actionTargetId": "debt:d4-dolap",
         "actionSequence": 2,
         "recurringTransactionId": null,
-        "taxKind": null
+        "taxKind": null,
+        "postsToCard": false,
+        "isMixedStatement": false,
+        "serviceKey": null,
+        "trialIntent": null,
+        "trialReminderDays": null
       },
       {
         "plannedActivityId": "installment:d3-overlok:2",
@@ -2426,7 +2977,12 @@
         "actionTargetId": "debt:d3-overlok",
         "actionSequence": 2,
         "recurringTransactionId": null,
-        "taxKind": null
+        "taxKind": null,
+        "postsToCard": false,
+        "isMixedStatement": false,
+        "serviceKey": null,
+        "trialIntent": null,
+        "trialReminderDays": null
       },
       {
         "plannedActivityId": "installment:d1-kuzen:3",
@@ -2450,7 +3006,12 @@
         "actionTargetId": "debt:d1-kuzen",
         "actionSequence": 3,
         "recurringTransactionId": null,
-        "taxKind": null
+        "taxKind": null,
+        "postsToCard": false,
+        "isMixedStatement": false,
+        "serviceKey": null,
+        "trialIntent": null,
+        "trialReminderDays": null
       },
       {
         "plannedActivityId": "installment:d2-banka:4",
@@ -2474,7 +3035,12 @@
         "actionTargetId": "debt:d2-banka",
         "actionSequence": 4,
         "recurringTransactionId": null,
-        "taxKind": null
+        "taxKind": null,
+        "postsToCard": false,
+        "isMixedStatement": false,
+        "serviceKey": null,
+        "trialIntent": null,
+        "trialReminderDays": null
       },
       {
         "plannedActivityId": "installment:d4-dolap:3",
@@ -2498,7 +3064,12 @@
         "actionTargetId": "debt:d4-dolap",
         "actionSequence": 3,
         "recurringTransactionId": null,
-        "taxKind": null
+        "taxKind": null,
+        "postsToCard": false,
+        "isMixedStatement": false,
+        "serviceKey": null,
+        "trialIntent": null,
+        "trialReminderDays": null
       },
       {
         "plannedActivityId": "installment:d3-overlok:3",
@@ -2522,7 +3093,12 @@
         "actionTargetId": "debt:d3-overlok",
         "actionSequence": 3,
         "recurringTransactionId": null,
-        "taxKind": null
+        "taxKind": null,
+        "postsToCard": false,
+        "isMixedStatement": false,
+        "serviceKey": null,
+        "trialIntent": null,
+        "trialReminderDays": null
       },
       {
         "plannedActivityId": "installment:d1-kuzen:4",
@@ -2546,7 +3122,12 @@
         "actionTargetId": "debt:d1-kuzen",
         "actionSequence": 4,
         "recurringTransactionId": null,
-        "taxKind": null
+        "taxKind": null,
+        "postsToCard": false,
+        "isMixedStatement": false,
+        "serviceKey": null,
+        "trialIntent": null,
+        "trialReminderDays": null
       },
       {
         "plannedActivityId": "installment:d2-banka:5",
@@ -2570,7 +3151,12 @@
         "actionTargetId": "debt:d2-banka",
         "actionSequence": 5,
         "recurringTransactionId": null,
-        "taxKind": null
+        "taxKind": null,
+        "postsToCard": false,
+        "isMixedStatement": false,
+        "serviceKey": null,
+        "trialIntent": null,
+        "trialReminderDays": null
       },
       {
         "plannedActivityId": "installment:d4-dolap:4",
@@ -2594,13 +3180,20 @@
         "actionTargetId": "debt:d4-dolap",
         "actionSequence": 4,
         "recurringTransactionId": null,
-        "taxKind": null
+        "taxKind": null,
+        "postsToCard": false,
+        "isMixedStatement": false,
+        "serviceKey": null,
+        "trialIntent": null,
+        "trialReminderDays": null
       }
     ],
     "upcomingOutgoingTotal": "17400.0000",
     "unknownAmountCount": 0,
     "overdueOutgoingTotal": "2950.0000",
-    "overdueUnknownAmountCount": 0
+    "overdueUnknownAmountCount": 0,
+    "upcomingPaymentCount": 10,
+    "period": null
   },
   "planned:business": {
     "asOfDate": "2026-08-20",
@@ -2631,7 +3224,12 @@
         "actionTargetId": "obligation:o1-nakliye",
         "actionSequence": null,
         "recurringTransactionId": null,
-        "taxKind": null
+        "taxKind": null,
+        "postsToCard": false,
+        "isMixedStatement": false,
+        "serviceKey": null,
+        "trialIntent": null,
+        "trialReminderDays": null
       },
       {
         "plannedActivityId": "installment:d5-eski:2",
@@ -2655,7 +3253,12 @@
         "actionTargetId": "debt:d5-eski",
         "actionSequence": 2,
         "recurringTransactionId": null,
-        "taxKind": null
+        "taxKind": null,
+        "postsToCard": false,
+        "isMixedStatement": false,
+        "serviceKey": null,
+        "trialIntent": null,
+        "trialReminderDays": null
       },
       {
         "plannedActivityId": "installment:d4-dolap:1",
@@ -2679,7 +3282,12 @@
         "actionTargetId": "debt:d4-dolap",
         "actionSequence": 1,
         "recurringTransactionId": null,
-        "taxKind": null
+        "taxKind": null,
+        "postsToCard": false,
+        "isMixedStatement": false,
+        "serviceKey": null,
+        "trialIntent": null,
+        "trialReminderDays": null
       },
       {
         "plannedActivityId": "obligation:o5-bugun",
@@ -2703,7 +3311,12 @@
         "actionTargetId": "obligation:o5-bugun",
         "actionSequence": null,
         "recurringTransactionId": null,
-        "taxKind": null
+        "taxKind": null,
+        "postsToCard": false,
+        "isMixedStatement": false,
+        "serviceKey": null,
+        "trialIntent": null,
+        "trialReminderDays": null
       },
       {
         "plannedActivityId": "installment:d5-eski:3",
@@ -2727,7 +3340,12 @@
         "actionTargetId": "debt:d5-eski",
         "actionSequence": 3,
         "recurringTransactionId": null,
-        "taxKind": null
+        "taxKind": null,
+        "postsToCard": false,
+        "isMixedStatement": false,
+        "serviceKey": null,
+        "trialIntent": null,
+        "trialReminderDays": null
       },
       {
         "plannedActivityId": "obligation:o2-sigorta",
@@ -2751,7 +3369,12 @@
         "actionTargetId": "obligation:o2-sigorta",
         "actionSequence": null,
         "recurringTransactionId": null,
-        "taxKind": null
+        "taxKind": null,
+        "postsToCard": false,
+        "isMixedStatement": false,
+        "serviceKey": null,
+        "trialIntent": null,
+        "trialReminderDays": null
       },
       {
         "plannedActivityId": "installment:d2-banka:3",
@@ -2775,7 +3398,12 @@
         "actionTargetId": "debt:d2-banka",
         "actionSequence": 3,
         "recurringTransactionId": null,
-        "taxKind": null
+        "taxKind": null,
+        "postsToCard": false,
+        "isMixedStatement": false,
+        "serviceKey": null,
+        "trialIntent": null,
+        "trialReminderDays": null
       },
       {
         "plannedActivityId": "installment:d4-dolap:2",
@@ -2799,7 +3427,12 @@
         "actionTargetId": "debt:d4-dolap",
         "actionSequence": 2,
         "recurringTransactionId": null,
-        "taxKind": null
+        "taxKind": null,
+        "postsToCard": false,
+        "isMixedStatement": false,
+        "serviceKey": null,
+        "trialIntent": null,
+        "trialReminderDays": null
       },
       {
         "plannedActivityId": "installment:d3-overlok:2",
@@ -2823,7 +3456,12 @@
         "actionTargetId": "debt:d3-overlok",
         "actionSequence": 2,
         "recurringTransactionId": null,
-        "taxKind": null
+        "taxKind": null,
+        "postsToCard": false,
+        "isMixedStatement": false,
+        "serviceKey": null,
+        "trialIntent": null,
+        "trialReminderDays": null
       },
       {
         "plannedActivityId": "installment:d2-banka:4",
@@ -2847,7 +3485,12 @@
         "actionTargetId": "debt:d2-banka",
         "actionSequence": 4,
         "recurringTransactionId": null,
-        "taxKind": null
+        "taxKind": null,
+        "postsToCard": false,
+        "isMixedStatement": false,
+        "serviceKey": null,
+        "trialIntent": null,
+        "trialReminderDays": null
       },
       {
         "plannedActivityId": "installment:d4-dolap:3",
@@ -2871,7 +3514,12 @@
         "actionTargetId": "debt:d4-dolap",
         "actionSequence": 3,
         "recurringTransactionId": null,
-        "taxKind": null
+        "taxKind": null,
+        "postsToCard": false,
+        "isMixedStatement": false,
+        "serviceKey": null,
+        "trialIntent": null,
+        "trialReminderDays": null
       },
       {
         "plannedActivityId": "installment:d3-overlok:3",
@@ -2895,7 +3543,12 @@
         "actionTargetId": "debt:d3-overlok",
         "actionSequence": 3,
         "recurringTransactionId": null,
-        "taxKind": null
+        "taxKind": null,
+        "postsToCard": false,
+        "isMixedStatement": false,
+        "serviceKey": null,
+        "trialIntent": null,
+        "trialReminderDays": null
       },
       {
         "plannedActivityId": "installment:d2-banka:5",
@@ -2919,7 +3572,12 @@
         "actionTargetId": "debt:d2-banka",
         "actionSequence": 5,
         "recurringTransactionId": null,
-        "taxKind": null
+        "taxKind": null,
+        "postsToCard": false,
+        "isMixedStatement": false,
+        "serviceKey": null,
+        "trialIntent": null,
+        "trialReminderDays": null
       },
       {
         "plannedActivityId": "installment:d4-dolap:4",
@@ -2943,13 +3601,20 @@
         "actionTargetId": "debt:d4-dolap",
         "actionSequence": 4,
         "recurringTransactionId": null,
-        "taxKind": null
+        "taxKind": null,
+        "postsToCard": false,
+        "isMixedStatement": false,
+        "serviceKey": null,
+        "trialIntent": null,
+        "trialReminderDays": null
       }
     ],
     "upcomingOutgoingTotal": "15400.0000",
     "unknownAmountCount": 0,
     "overdueOutgoingTotal": "2950.0000",
-    "overdueUnknownAmountCount": 0
+    "overdueUnknownAmountCount": 0,
+    "upcomingPaymentCount": 8,
+    "period": null
   },
   "upcoming": {
     "asOfDate": "2026-08-20",
@@ -3128,19 +3793,25 @@
         "accountId": "account:Banka",
         "accountName": "Banka",
         "balance": "47720.0000",
-        "type": "bank"
+        "type": "bank",
+        "isActive": true,
+        "defaultScope": "business"
       },
       {
         "accountId": "account:Kasa",
         "accountName": "Kasa",
         "balance": "9800.0000",
-        "type": "cash"
+        "type": "cash",
+        "isActive": true,
+        "defaultScope": "business"
       },
       {
         "accountId": "account:sahsi",
         "accountName": "\u015Eahsi banka",
         "balance": "3000.0000",
-        "type": "bank"
+        "type": "bank",
+        "isActive": true,
+        "defaultScope": "personal"
       }
     ],
     "scopeBreakdown": {
@@ -3154,7 +3825,8 @@
         "expense": "0.0000",
         "net": "0.0000"
       }
-    }
+    },
+    "expenseComparison": null
   },
   "monthly:7:business": {
     "year": 2026,
@@ -3197,22 +3869,29 @@
         "accountId": "account:Banka",
         "accountName": "Banka",
         "balance": "47720.0000",
-        "type": "bank"
+        "type": "bank",
+        "isActive": true,
+        "defaultScope": "business"
       },
       {
         "accountId": "account:Kasa",
         "accountName": "Kasa",
         "balance": "9800.0000",
-        "type": "cash"
+        "type": "cash",
+        "isActive": true,
+        "defaultScope": "business"
       },
       {
         "accountId": "account:sahsi",
         "accountName": "\u015Eahsi banka",
         "balance": "3000.0000",
-        "type": "bank"
+        "type": "bank",
+        "isActive": true,
+        "defaultScope": "personal"
       }
     ],
-    "scopeBreakdown": null
+    "scopeBreakdown": null,
+    "expenseComparison": null
   },
   "category-summary:7": {
     "year": 2026,
@@ -3263,6 +3942,51 @@
         "kind": null,
         "id": null
       }
+    ],
+    "previousChange": null,
+    "recentMonths": [
+      {
+        "year": 2026,
+        "month": 2,
+        "amount": "0.0000",
+        "barRatio": "0.0000",
+        "hasData": false
+      },
+      {
+        "year": 2026,
+        "month": 3,
+        "amount": "0.0000",
+        "barRatio": "0.0000",
+        "hasData": false
+      },
+      {
+        "year": 2026,
+        "month": 4,
+        "amount": "0.0000",
+        "barRatio": "0.0000",
+        "hasData": false
+      },
+      {
+        "year": 2026,
+        "month": 5,
+        "amount": "0.0000",
+        "barRatio": "0.0000",
+        "hasData": false
+      },
+      {
+        "year": 2026,
+        "month": 6,
+        "amount": "0.0000",
+        "barRatio": "0.0000",
+        "hasData": false
+      },
+      {
+        "year": 2026,
+        "month": 7,
+        "amount": "8745.2853",
+        "barRatio": "1.0000",
+        "hasData": true
+      }
     ]
   },
   "category-summary:7:income": {
@@ -3282,6 +4006,51 @@
         "amount": "0.0000",
         "kind": null,
         "id": null
+      }
+    ],
+    "previousChange": null,
+    "recentMonths": [
+      {
+        "year": 2026,
+        "month": 2,
+        "amount": "0.0000",
+        "barRatio": "0.0000",
+        "hasData": false
+      },
+      {
+        "year": 2026,
+        "month": 3,
+        "amount": "0.0000",
+        "barRatio": "0.0000",
+        "hasData": false
+      },
+      {
+        "year": 2026,
+        "month": 4,
+        "amount": "0.0000",
+        "barRatio": "0.0000",
+        "hasData": false
+      },
+      {
+        "year": 2026,
+        "month": 5,
+        "amount": "0.0000",
+        "barRatio": "0.0000",
+        "hasData": false
+      },
+      {
+        "year": 2026,
+        "month": 6,
+        "amount": "0.0000",
+        "barRatio": "0.0000",
+        "hasData": false
+      },
+      {
+        "year": 2026,
+        "month": 7,
+        "amount": "0.0000",
+        "barRatio": "0.0000",
+        "hasData": false
       }
     ]
   },
@@ -3320,6 +4089,51 @@
           "kind": null,
           "id": null
         }
+      ],
+      "previousChange": null,
+      "recentMonths": [
+        {
+          "year": 2026,
+          "month": 2,
+          "amount": "0.0000",
+          "barRatio": "0.0000",
+          "hasData": false
+        },
+        {
+          "year": 2026,
+          "month": 3,
+          "amount": "0.0000",
+          "barRatio": "0.0000",
+          "hasData": false
+        },
+        {
+          "year": 2026,
+          "month": 4,
+          "amount": "0.0000",
+          "barRatio": "0.0000",
+          "hasData": false
+        },
+        {
+          "year": 2026,
+          "month": 5,
+          "amount": "0.0000",
+          "barRatio": "0.0000",
+          "hasData": false
+        },
+        {
+          "year": 2026,
+          "month": 6,
+          "amount": "0.0000",
+          "barRatio": "0.0000",
+          "hasData": false
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "amount": "8150.0000",
+          "barRatio": "1.0000",
+          "hasData": true
+        }
       ]
     },
     "categoryId": "category:Ambalaj ve sarf malzemesi",
@@ -3357,7 +4171,7 @@
           "activityDate": "2026-07-12",
           "amount": "6000.0000",
           "currency": "TRY",
-          "title": "Test Toptanc\u0131",
+          "title": "So\u011Futucu dolap",
           "description": "So\u011Futucu dolap",
           "categoryId": "category:Ambalaj ve sarf malzemesi",
           "categoryName": "Ambalaj ve sarf malzemesi",
@@ -3377,8 +4191,15 @@
           "expectedTransferDate": null,
           "transferredOn": null,
           "settlementCount": null,
-          "direction": null,
-          "dayCloseId": null
+          "direction": "payable",
+          "dayCloseId": null,
+          "discountAmount": null,
+          "paidNowAmount": null,
+          "counterpartyName": "Test Toptanc\u0131",
+          "installmentCount": 6,
+          "installmentNumber": null,
+          "installmentsClosed": null,
+          "serviceKey": null
         },
         "amount": "-6000.0000",
         "part": null,
@@ -3390,7 +4211,9 @@
         "showScope": false,
         "firstSaleDate": null,
         "lastSaleDate": null,
-        "scope": "business"
+        "scope": "business",
+        "installmentSequence": null,
+        "installmentCount": null
       },
       {
         "activity": {
@@ -3424,7 +4247,14 @@
           "transferredOn": null,
           "settlementCount": null,
           "direction": "payable",
-          "dayCloseId": null
+          "dayCloseId": null,
+          "discountAmount": null,
+          "paidNowAmount": null,
+          "counterpartyName": "Test Toptanc\u0131",
+          "installmentCount": null,
+          "installmentNumber": null,
+          "installmentsClosed": null,
+          "serviceKey": null
         },
         "amount": "-950.0000",
         "part": null,
@@ -3436,7 +4266,9 @@
         "showScope": false,
         "firstSaleDate": null,
         "lastSaleDate": null,
-        "scope": "business"
+        "scope": "business",
+        "installmentSequence": null,
+        "installmentCount": null
       },
       {
         "activity": {
@@ -3470,7 +4302,14 @@
           "transferredOn": null,
           "settlementCount": null,
           "direction": "payable",
-          "dayCloseId": null
+          "dayCloseId": null,
+          "discountAmount": null,
+          "paidNowAmount": null,
+          "counterpartyName": "Test Toptanc\u0131",
+          "installmentCount": null,
+          "installmentNumber": null,
+          "installmentsClosed": null,
+          "serviceKey": null
         },
         "amount": "-1200.0000",
         "part": null,
@@ -3482,7 +4321,9 @@
         "showScope": false,
         "firstSaleDate": null,
         "lastSaleDate": null,
-        "scope": "business"
+        "scope": "business",
+        "installmentSequence": null,
+        "installmentCount": null
       }
     ],
     "totalCount": 3,
@@ -3507,6 +4348,51 @@
           "amount": "0.0000",
           "kind": null,
           "id": null
+        }
+      ],
+      "previousChange": null,
+      "recentMonths": [
+        {
+          "year": 2026,
+          "month": 2,
+          "amount": "0.0000",
+          "barRatio": "0.0000",
+          "hasData": false
+        },
+        {
+          "year": 2026,
+          "month": 3,
+          "amount": "0.0000",
+          "barRatio": "0.0000",
+          "hasData": false
+        },
+        {
+          "year": 2026,
+          "month": 4,
+          "amount": "0.0000",
+          "barRatio": "0.0000",
+          "hasData": false
+        },
+        {
+          "year": 2026,
+          "month": 5,
+          "amount": "0.0000",
+          "barRatio": "0.0000",
+          "hasData": false
+        },
+        {
+          "year": 2026,
+          "month": 6,
+          "amount": "0.0000",
+          "barRatio": "0.0000",
+          "hasData": false
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "amount": "0.0000",
+          "barRatio": "0.0000",
+          "hasData": false
         }
       ]
     },
@@ -3609,7 +4495,14 @@
           "transferredOn": null,
           "settlementCount": null,
           "direction": null,
-          "dayCloseId": null
+          "dayCloseId": null,
+          "discountAmount": null,
+          "paidNowAmount": null,
+          "counterpartyName": "Kuzen Ali",
+          "installmentCount": 5,
+          "installmentNumber": 1,
+          "installmentsClosed": 1,
+          "serviceKey": null
         },
         "amount": "-1000.0000",
         "part": null,
@@ -3621,7 +4514,9 @@
         "showScope": false,
         "firstSaleDate": null,
         "lastSaleDate": null,
-        "scope": null
+        "scope": null,
+        "installmentSequence": null,
+        "installmentCount": null
       },
       {
         "activity": {
@@ -3634,7 +4529,7 @@
           "activityDate": "2026-07-01",
           "amount": "5000.0000",
           "currency": "TRY",
-          "title": "Kuzen Ali",
+          "title": "Bor\u00E7 para",
           "description": "Bor\u00E7 para",
           "categoryId": null,
           "categoryName": null,
@@ -3654,8 +4549,15 @@
           "expectedTransferDate": null,
           "transferredOn": null,
           "settlementCount": null,
-          "direction": null,
-          "dayCloseId": null
+          "direction": "payable",
+          "dayCloseId": null,
+          "discountAmount": null,
+          "paidNowAmount": null,
+          "counterpartyName": "Kuzen Ali",
+          "installmentCount": 5,
+          "installmentNumber": null,
+          "installmentsClosed": null,
+          "serviceKey": null
         },
         "amount": "5000.0000",
         "part": null,
@@ -3667,7 +4569,9 @@
         "showScope": false,
         "firstSaleDate": null,
         "lastSaleDate": null,
-        "scope": null
+        "scope": null,
+        "installmentSequence": null,
+        "installmentCount": null
       }
     ],
     "totalCount": 2,
@@ -3753,7 +4657,14 @@
           "transferredOn": null,
           "settlementCount": null,
           "direction": "payable",
-          "dayCloseId": null
+          "dayCloseId": null,
+          "discountAmount": null,
+          "paidNowAmount": null,
+          "counterpartyName": "Test Toptanc\u0131",
+          "installmentCount": null,
+          "installmentNumber": null,
+          "installmentsClosed": null,
+          "serviceKey": null
         },
         "amount": "-1200.0000",
         "part": null,
@@ -3765,7 +4676,9 @@
         "showScope": false,
         "firstSaleDate": null,
         "lastSaleDate": null,
-        "scope": null
+        "scope": null,
+        "installmentSequence": null,
+        "installmentCount": null
       },
       {
         "activity": {
@@ -3799,7 +4712,14 @@
           "transferredOn": null,
           "settlementCount": null,
           "direction": null,
-          "dayCloseId": null
+          "dayCloseId": null,
+          "discountAmount": null,
+          "paidNowAmount": null,
+          "counterpartyName": "\u00D6rnek Banka",
+          "installmentCount": 12,
+          "installmentNumber": 1,
+          "installmentsClosed": 1,
+          "serviceKey": null
         },
         "amount": "-3000.0000",
         "part": "interest",
@@ -3811,7 +4731,9 @@
         "showScope": false,
         "firstSaleDate": null,
         "lastSaleDate": null,
-        "scope": null
+        "scope": null,
+        "installmentSequence": null,
+        "installmentCount": null
       },
       {
         "activity": {
@@ -3824,7 +4746,7 @@
           "activityDate": "2026-07-03",
           "amount": "32000.0000",
           "currency": "TRY",
-          "title": "\u00D6rnek Banka",
+          "title": "\u0130htiya\u00E7 kredisi",
           "description": "\u0130htiya\u00E7 kredisi",
           "categoryId": null,
           "categoryName": null,
@@ -3844,8 +4766,15 @@
           "expectedTransferDate": null,
           "transferredOn": null,
           "settlementCount": null,
-          "direction": null,
-          "dayCloseId": null
+          "direction": "payable",
+          "dayCloseId": null,
+          "discountAmount": null,
+          "paidNowAmount": null,
+          "counterpartyName": "\u00D6rnek Banka",
+          "installmentCount": 12,
+          "installmentNumber": null,
+          "installmentsClosed": null,
+          "serviceKey": null
         },
         "amount": "32000.0000",
         "part": null,
@@ -3857,7 +4786,9 @@
         "showScope": false,
         "firstSaleDate": null,
         "lastSaleDate": null,
-        "scope": null
+        "scope": null,
+        "installmentSequence": null,
+        "installmentCount": null
       },
       {
         "activity": {
@@ -3891,7 +4822,14 @@
           "transferredOn": null,
           "settlementCount": null,
           "direction": null,
-          "dayCloseId": null
+          "dayCloseId": null,
+          "discountAmount": null,
+          "paidNowAmount": null,
+          "counterpartyName": "Eski Banka",
+          "installmentCount": 3,
+          "installmentNumber": 1,
+          "installmentsClosed": 1,
+          "serviceKey": null
         },
         "amount": "-1000.0000",
         "part": null,
@@ -3903,7 +4841,9 @@
         "showScope": false,
         "firstSaleDate": null,
         "lastSaleDate": null,
-        "scope": null
+        "scope": null,
+        "installmentSequence": null,
+        "installmentCount": null
       }
     ],
     "totalCount": 4,
@@ -3951,19 +4891,25 @@
         "accountId": "account:Banka",
         "accountName": "Banka",
         "balance": "47720.0000",
-        "type": "bank"
+        "type": "bank",
+        "isActive": true,
+        "defaultScope": "business"
       },
       {
         "accountId": "account:Kasa",
         "accountName": "Kasa",
         "balance": "9800.0000",
-        "type": "cash"
+        "type": "cash",
+        "isActive": true,
+        "defaultScope": "business"
       },
       {
         "accountId": "account:sahsi",
         "accountName": "\u015Eahsi banka",
         "balance": "3000.0000",
-        "type": "bank"
+        "type": "bank",
+        "isActive": true,
+        "defaultScope": "personal"
       }
     ],
     "scopeBreakdown": {
@@ -3977,6 +4923,11 @@
         "expense": "0.0000",
         "net": "0.0000"
       }
+    },
+    "expenseComparison": {
+      "previousExpense": "8745.2853",
+      "change": "-4214.7341",
+      "throughToday": true
     }
   },
   "monthly:8:business": {
@@ -4020,22 +4971,33 @@
         "accountId": "account:Banka",
         "accountName": "Banka",
         "balance": "47720.0000",
-        "type": "bank"
+        "type": "bank",
+        "isActive": true,
+        "defaultScope": "business"
       },
       {
         "accountId": "account:Kasa",
         "accountName": "Kasa",
         "balance": "9800.0000",
-        "type": "cash"
+        "type": "cash",
+        "isActive": true,
+        "defaultScope": "business"
       },
       {
         "accountId": "account:sahsi",
         "accountName": "\u015Eahsi banka",
         "balance": "3000.0000",
-        "type": "bank"
+        "type": "bank",
+        "isActive": true,
+        "defaultScope": "personal"
       }
     ],
-    "scopeBreakdown": null
+    "scopeBreakdown": null,
+    "expenseComparison": {
+      "previousExpense": "8745.2853",
+      "change": "-4214.7341",
+      "throughToday": true
+    }
   },
   "category-summary:8": {
     "year": 2026,
@@ -4086,6 +5048,51 @@
         "kind": null,
         "id": null
       }
+    ],
+    "previousChange": "-48.0000",
+    "recentMonths": [
+      {
+        "year": 2026,
+        "month": 3,
+        "amount": "0.0000",
+        "barRatio": "0.0000",
+        "hasData": false
+      },
+      {
+        "year": 2026,
+        "month": 4,
+        "amount": "0.0000",
+        "barRatio": "0.0000",
+        "hasData": false
+      },
+      {
+        "year": 2026,
+        "month": 5,
+        "amount": "0.0000",
+        "barRatio": "0.0000",
+        "hasData": false
+      },
+      {
+        "year": 2026,
+        "month": 6,
+        "amount": "0.0000",
+        "barRatio": "0.0000",
+        "hasData": false
+      },
+      {
+        "year": 2026,
+        "month": 7,
+        "amount": "8745.2853",
+        "barRatio": "1.0000",
+        "hasData": true
+      },
+      {
+        "year": 2026,
+        "month": 8,
+        "amount": "4530.5512",
+        "barRatio": "0.5181",
+        "hasData": true
+      }
     ]
   },
   "category-summary:8:income": {
@@ -4121,6 +5128,51 @@
         "amount": "9400.0000",
         "kind": null,
         "id": null
+      }
+    ],
+    "previousChange": null,
+    "recentMonths": [
+      {
+        "year": 2026,
+        "month": 3,
+        "amount": "0.0000",
+        "barRatio": "0.0000",
+        "hasData": false
+      },
+      {
+        "year": 2026,
+        "month": 4,
+        "amount": "0.0000",
+        "barRatio": "0.0000",
+        "hasData": false
+      },
+      {
+        "year": 2026,
+        "month": 5,
+        "amount": "0.0000",
+        "barRatio": "0.0000",
+        "hasData": false
+      },
+      {
+        "year": 2026,
+        "month": 6,
+        "amount": "0.0000",
+        "barRatio": "0.0000",
+        "hasData": false
+      },
+      {
+        "year": 2026,
+        "month": 7,
+        "amount": "0.0000",
+        "barRatio": "0.0000",
+        "hasData": false
+      },
+      {
+        "year": 2026,
+        "month": 8,
+        "amount": "9400.0000",
+        "barRatio": "1.0000",
+        "hasData": true
       }
     ]
   },
@@ -4166,6 +5218,51 @@
           "amount": "3900.0000",
           "kind": null,
           "id": null
+        }
+      ],
+      "previousChange": "-51.0000",
+      "recentMonths": [
+        {
+          "year": 2026,
+          "month": 3,
+          "amount": "0.0000",
+          "barRatio": "0.0000",
+          "hasData": false
+        },
+        {
+          "year": 2026,
+          "month": 4,
+          "amount": "0.0000",
+          "barRatio": "0.0000",
+          "hasData": false
+        },
+        {
+          "year": 2026,
+          "month": 5,
+          "amount": "0.0000",
+          "barRatio": "0.0000",
+          "hasData": false
+        },
+        {
+          "year": 2026,
+          "month": 6,
+          "amount": "0.0000",
+          "barRatio": "0.0000",
+          "hasData": false
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "amount": "8150.0000",
+          "barRatio": "1.0000",
+          "hasData": true
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "amount": "3980.0000",
+          "barRatio": "0.4883",
+          "hasData": true
         }
       ]
     },
@@ -4233,7 +5330,14 @@
           "transferredOn": "2026-08-12",
           "settlementCount": null,
           "direction": "receivable",
-          "dayCloseId": null
+          "dayCloseId": null,
+          "discountAmount": null,
+          "paidNowAmount": null,
+          "counterpartyName": "Ay\u015Fe Terzi",
+          "installmentCount": null,
+          "installmentNumber": null,
+          "installmentsClosed": null,
+          "serviceKey": null
         },
         "amount": "-80.0000",
         "part": "commission",
@@ -4245,7 +5349,9 @@
         "showScope": false,
         "firstSaleDate": null,
         "lastSaleDate": null,
-        "scope": "business"
+        "scope": "business",
+        "installmentSequence": null,
+        "installmentCount": null
       },
       {
         "activity": {
@@ -4279,7 +5385,14 @@
           "transferredOn": null,
           "settlementCount": null,
           "direction": "payable",
-          "dayCloseId": null
+          "dayCloseId": null,
+          "discountAmount": null,
+          "paidNowAmount": "0.0000",
+          "counterpartyName": "Test Toptanc\u0131",
+          "installmentCount": null,
+          "installmentNumber": null,
+          "installmentsClosed": null,
+          "serviceKey": null
         },
         "amount": "-1500.0000",
         "part": null,
@@ -4291,7 +5404,9 @@
         "showScope": false,
         "firstSaleDate": null,
         "lastSaleDate": null,
-        "scope": "business"
+        "scope": "business",
+        "installmentSequence": null,
+        "installmentCount": null
       },
       {
         "activity": {
@@ -4325,7 +5440,14 @@
           "transferredOn": null,
           "settlementCount": null,
           "direction": "payable",
-          "dayCloseId": null
+          "dayCloseId": null,
+          "discountAmount": null,
+          "paidNowAmount": null,
+          "counterpartyName": null,
+          "installmentCount": null,
+          "installmentNumber": null,
+          "installmentsClosed": null,
+          "serviceKey": null
         },
         "amount": "-2400.0000",
         "part": null,
@@ -4337,7 +5459,9 @@
         "showScope": false,
         "firstSaleDate": null,
         "lastSaleDate": null,
-        "scope": "business"
+        "scope": "business",
+        "installmentSequence": null,
+        "installmentCount": null
       }
     ],
     "totalCount": 3,
@@ -4378,6 +5502,51 @@
           "amount": "9400.0000",
           "kind": null,
           "id": null
+        }
+      ],
+      "previousChange": null,
+      "recentMonths": [
+        {
+          "year": 2026,
+          "month": 3,
+          "amount": "0.0000",
+          "barRatio": "0.0000",
+          "hasData": false
+        },
+        {
+          "year": 2026,
+          "month": 4,
+          "amount": "0.0000",
+          "barRatio": "0.0000",
+          "hasData": false
+        },
+        {
+          "year": 2026,
+          "month": 5,
+          "amount": "0.0000",
+          "barRatio": "0.0000",
+          "hasData": false
+        },
+        {
+          "year": 2026,
+          "month": 6,
+          "amount": "0.0000",
+          "barRatio": "0.0000",
+          "hasData": false
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "amount": "0.0000",
+          "barRatio": "0.0000",
+          "hasData": false
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "amount": "9400.0000",
+          "barRatio": "1.0000",
+          "hasData": true
         }
       ]
     },
@@ -4437,7 +5606,14 @@
           "transferredOn": null,
           "settlementCount": null,
           "direction": "receivable",
-          "dayCloseId": "day-close:today"
+          "dayCloseId": "day-close:today",
+          "discountAmount": null,
+          "paidNowAmount": null,
+          "counterpartyName": "Ay\u015Fe Terzi",
+          "installmentCount": null,
+          "installmentNumber": null,
+          "installmentsClosed": null,
+          "serviceKey": null
         },
         "amount": "600.0000",
         "part": null,
@@ -4449,7 +5625,9 @@
         "showScope": false,
         "firstSaleDate": null,
         "lastSaleDate": null,
-        "scope": "business"
+        "scope": "business",
+        "installmentSequence": null,
+        "installmentCount": null
       },
       {
         "activity": {
@@ -4483,7 +5661,14 @@
           "transferredOn": null,
           "settlementCount": null,
           "direction": "receivable",
-          "dayCloseId": null
+          "dayCloseId": null,
+          "discountAmount": null,
+          "paidNowAmount": null,
+          "counterpartyName": "Ay\u015Fe Terzi",
+          "installmentCount": null,
+          "installmentNumber": null,
+          "installmentsClosed": null,
+          "serviceKey": null
         },
         "amount": "300.0000",
         "part": null,
@@ -4495,7 +5680,9 @@
         "showScope": false,
         "firstSaleDate": null,
         "lastSaleDate": null,
-        "scope": "business"
+        "scope": "business",
+        "installmentSequence": null,
+        "installmentCount": null
       },
       {
         "activity": {
@@ -4508,7 +5695,7 @@
           "activityDate": "2026-08-04",
           "amount": "4500.0000",
           "currency": "TRY",
-          "title": "Ay\u015Fe Terzi",
+          "title": "Overlok makinesi",
           "description": "Overlok makinesi",
           "categoryId": "category:Di\u011Fer i\u015Fletme geliri",
           "categoryName": "Di\u011Fer i\u015Fletme geliri",
@@ -4528,8 +5715,15 @@
           "expectedTransferDate": null,
           "transferredOn": null,
           "settlementCount": null,
-          "direction": null,
-          "dayCloseId": null
+          "direction": "receivable",
+          "dayCloseId": null,
+          "discountAmount": null,
+          "paidNowAmount": null,
+          "counterpartyName": "Ay\u015Fe Terzi",
+          "installmentCount": 3,
+          "installmentNumber": null,
+          "installmentsClosed": null,
+          "serviceKey": null
         },
         "amount": "4500.0000",
         "part": null,
@@ -4541,7 +5735,9 @@
         "showScope": false,
         "firstSaleDate": null,
         "lastSaleDate": null,
-        "scope": "business"
+        "scope": "business",
+        "installmentSequence": null,
+        "installmentCount": null
       },
       {
         "activity": {
@@ -4575,7 +5771,14 @@
           "transferredOn": null,
           "settlementCount": null,
           "direction": "receivable",
-          "dayCloseId": null
+          "dayCloseId": null,
+          "discountAmount": null,
+          "paidNowAmount": null,
+          "counterpartyName": "Ay\u015Fe Terzi",
+          "installmentCount": null,
+          "installmentNumber": null,
+          "installmentsClosed": null,
+          "serviceKey": null
         },
         "amount": "4000.0000",
         "part": null,
@@ -4587,7 +5790,9 @@
         "showScope": false,
         "firstSaleDate": null,
         "lastSaleDate": null,
-        "scope": "business"
+        "scope": "business",
+        "installmentSequence": null,
+        "installmentCount": null
       }
     ],
     "totalCount": 4,
@@ -4673,7 +5878,14 @@
           "transferredOn": null,
           "settlementCount": null,
           "direction": "receivable",
-          "dayCloseId": "day-close:today"
+          "dayCloseId": "day-close:today",
+          "discountAmount": null,
+          "paidNowAmount": null,
+          "counterpartyName": "Ay\u015Fe Terzi",
+          "installmentCount": null,
+          "installmentNumber": null,
+          "installmentsClosed": null,
+          "serviceKey": null
         },
         "amount": "300.0000",
         "part": null,
@@ -4685,7 +5897,9 @@
         "showScope": false,
         "firstSaleDate": null,
         "lastSaleDate": null,
-        "scope": null
+        "scope": null,
+        "installmentSequence": null,
+        "installmentCount": null
       },
       {
         "activity": {
@@ -4719,7 +5933,14 @@
           "transferredOn": null,
           "settlementCount": null,
           "direction": null,
-          "dayCloseId": null
+          "dayCloseId": null,
+          "discountAmount": null,
+          "paidNowAmount": null,
+          "counterpartyName": "Kuzen Ali",
+          "installmentCount": 5,
+          "installmentNumber": 2,
+          "installmentsClosed": 2,
+          "serviceKey": null
         },
         "amount": "-1000.0000",
         "part": null,
@@ -4731,7 +5952,9 @@
         "showScope": false,
         "firstSaleDate": null,
         "lastSaleDate": null,
-        "scope": null
+        "scope": null,
+        "installmentSequence": null,
+        "installmentCount": null
       },
       {
         "activity": {
@@ -4765,7 +5988,14 @@
           "transferredOn": null,
           "settlementCount": null,
           "direction": null,
-          "dayCloseId": null
+          "dayCloseId": null,
+          "discountAmount": null,
+          "paidNowAmount": null,
+          "counterpartyName": "Ay\u015Fe Terzi",
+          "installmentCount": 3,
+          "installmentNumber": 1,
+          "installmentsClosed": 1,
+          "serviceKey": null
         },
         "amount": "1500.0000",
         "part": null,
@@ -4777,7 +6007,9 @@
         "showScope": false,
         "firstSaleDate": null,
         "lastSaleDate": null,
-        "scope": null
+        "scope": null,
+        "installmentSequence": null,
+        "installmentCount": null
       }
     ],
     "totalCount": 3,
@@ -4863,7 +6095,14 @@
           "transferredOn": null,
           "settlementCount": 1,
           "direction": null,
-          "dayCloseId": null
+          "dayCloseId": null,
+          "discountAmount": null,
+          "paidNowAmount": null,
+          "counterpartyName": null,
+          "installmentCount": null,
+          "installmentNumber": null,
+          "installmentsClosed": null,
+          "serviceKey": null
         },
         "amount": "3920.0000",
         "part": null,
@@ -4875,7 +6114,9 @@
         "showScope": false,
         "firstSaleDate": "2026-08-10",
         "lastSaleDate": "2026-08-10",
-        "scope": null
+        "scope": null,
+        "installmentSequence": null,
+        "installmentCount": null
       },
       {
         "activity": {
@@ -4909,7 +6150,14 @@
           "transferredOn": null,
           "settlementCount": null,
           "direction": null,
-          "dayCloseId": null
+          "dayCloseId": null,
+          "discountAmount": null,
+          "paidNowAmount": null,
+          "counterpartyName": "\u00D6rnek Banka",
+          "installmentCount": 12,
+          "installmentNumber": 2,
+          "installmentsClosed": 2,
+          "serviceKey": null
         },
         "amount": "-3000.0000",
         "part": "interest",
@@ -4921,7 +6169,9 @@
         "showScope": false,
         "firstSaleDate": null,
         "lastSaleDate": null,
-        "scope": null
+        "scope": null,
+        "installmentSequence": null,
+        "installmentCount": null
       }
     ],
     "totalCount": 2,
@@ -5021,19 +6271,25 @@
         "accountId": "account:Banka",
         "accountName": "Banka",
         "balance": "47720.0000",
-        "type": "bank"
+        "type": "bank",
+        "isActive": true,
+        "defaultScope": null
       },
       {
         "accountId": "account:Kasa",
         "accountName": "Kasa",
         "balance": "9800.0000",
-        "type": "cash"
+        "type": "cash",
+        "isActive": true,
+        "defaultScope": null
       },
       {
         "accountId": "account:sahsi",
         "accountName": "\u015Eahsi banka",
         "balance": "3000.0000",
-        "type": "bank"
+        "type": "bank",
+        "isActive": true,
+        "defaultScope": null
       }
     ],
     "cardDistribution": []
@@ -5079,19 +6335,25 @@
         "accountId": "account:Banka",
         "accountName": "Banka",
         "balance": "47720.0000",
-        "type": "bank"
+        "type": "bank",
+        "isActive": true,
+        "defaultScope": "business"
       },
       {
         "accountId": "account:Kasa",
         "accountName": "Kasa",
         "balance": "9800.0000",
-        "type": "cash"
+        "type": "cash",
+        "isActive": true,
+        "defaultScope": "business"
       },
       {
         "accountId": "account:sahsi",
         "accountName": "\u015Eahsi banka",
         "balance": "3000.0000",
-        "type": "bank"
+        "type": "bank",
+        "isActive": true,
+        "defaultScope": "personal"
       }
     ],
     "scopeBreakdown": {
@@ -5105,6 +6367,11 @@
         "expense": "0.0000",
         "net": "0.0000"
       }
+    },
+    "expenseComparison": {
+      "previousExpense": "8745.2853",
+      "change": "-4214.7341",
+      "throughToday": true
     }
   },
   "accounts": {

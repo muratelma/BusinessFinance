@@ -5,7 +5,11 @@ import 'package:business_finance_mobile/core/theme/app_theme.dart';
 import 'package:business_finance_mobile/features/debt_book/data/debt_book_models.dart';
 import 'package:business_finance_mobile/features/debt_book/data/debt_book_repository.dart';
 import 'package:business_finance_mobile/features/activities/data/activity_models.dart';
+import 'package:business_finance_mobile/core/theme/app_radius.dart';
 import 'package:business_finance_mobile/features/debt_book/presentation/counterparty_page_controller.dart';
+import 'package:business_finance_mobile/features/debt_book/presentation/credit_entry_form_view.dart';
+import 'package:business_finance_mobile/features/debt_book/presentation/debt_actions.dart';
+import 'package:business_finance_mobile/features/debt_book/presentation/debt_entry_page.dart';
 import 'package:business_finance_mobile/features/debt_book/presentation/counterparty_page_view.dart';
 import 'package:business_finance_mobile/features/debt_book/presentation/debt_entry_form_view.dart';
 import 'package:business_finance_mobile/features/debt_book/presentation/debt_entry_sheet.dart';
@@ -165,7 +169,13 @@ void main() {
       );
       expect(
         ActivityKind.counterpartyWriteOff.labelFor(ActivityDirection.payable),
-        'Bağışlanan borç',
+        'Borç silindi',
+      );
+      expect(
+        ActivityKind.counterpartyWriteOff.labelFor(
+          ActivityDirection.receivable,
+        ),
+        'Alacağı sildim',
       );
     });
   });
@@ -426,6 +436,302 @@ void main() {
     );
   });
 
+  group('Kredi formu', () {
+    Future<void> pumpForm(
+      WidgetTester tester, {
+      List<DebtEntryDraft>? sent,
+      List<Map<String, Object?>>? previews,
+      bool scopeVisible = false,
+    }) async {
+      tester.view.physicalSize = const Size(1080, 6000);
+      tester.view.devicePixelRatio = 2.625;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        _host(
+          CreditEntryFormView(
+            today: DateTime(2026, 11, 30),
+            scopeVisible: scopeVisible,
+            initialPerson: const DebtPersonChoice(
+              id: 'cp-ziraat',
+              name: 'Ziraat Bankası',
+            ),
+            initialAccountId: 'a1',
+            onPreview: (query) async {
+              previews?.add(query);
+              return null;
+            },
+            onSubmit: (draft) async {
+              sent?.add(draft);
+              return null;
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> fill(WidgetTester tester, String label, String value) =>
+        tester.enterText(find.widgetWithText(TextFormField, label), value);
+
+    // 12 × 2.400 = 28.800, çekilen 30.000'den az: istek gitmez, neden
+    // söylenir (önceden genel "eksik veya hatalı alan" hatası çıkıyordu,
+    // 30 Kasım 2026).
+    testWidgets('taksitlerin toplamı çekilen tutardan az olamaz', (
+      tester,
+    ) async {
+      final sent = <DebtEntryDraft>[];
+      await pumpForm(tester, sent: sent);
+      expect(find.text('Kredi çektim'), findsOneWidget);
+      expect(find.text('Taksitli'), findsNothing);
+      await tester.tap(find.text('İhtiyaç'));
+      await fill(tester, 'Çekilen tutar', '30000');
+      await fill(tester, 'Taksit tutarı (faiz dahil)', '2400');
+      await fill(tester, 'Taksit sayısı', '12');
+      await tester.tap(find.text('Kaydet'));
+      await tester.pumpAndSettle();
+      expect(sent, isEmpty);
+      expect(
+        find.textContaining('Taksitlerin toplamı aldığınız tutardan az'),
+        findsOneWidget,
+      );
+    });
+
+    // Tür adın ve kapsamın ön değerini verir: İhtiyaç ve Konut Şahsi,
+    // İşletme İşletme; Taşıt'ta kullanıcı seçer (kullanıcı, 30 Kasım).
+    testWidgets('tür adı ve kapsamı doldurur; taşıtta kapsam sorulur', (
+      tester,
+    ) async {
+      await pumpForm(tester, scopeVisible: true);
+      await tester.tap(find.text('Konut'));
+      await tester.pumpAndSettle();
+      expect(find.text('Konut kredisi'), findsOneWidget);
+      expect(find.text('Şahsi'), findsOneWidget);
+
+      await tester.tap(find.text('İşletme'));
+      await tester.pumpAndSettle();
+      expect(find.text('İşletme kredisi'), findsOneWidget);
+      // Kutunun adı ve kapsam alanının değeri.
+      expect(find.text('İşletme'), findsNWidgets(2));
+
+      await tester.tap(find.text('Taşıt'));
+      await tester.pumpAndSettle();
+      expect(find.text('Taşıt kredisi'), findsOneWidget);
+      expect(find.text('Şahsi'), findsNothing);
+
+      // Kullanıcının yazdığı ad türle ezilmez.
+      await fill(tester, 'Kredinin adı', 'Clio kredisi');
+      await tester.tap(find.text('İhtiyaç'));
+      await tester.pumpAndSettle();
+      expect(find.text('Clio kredisi'), findsOneWidget);
+      expect(find.text('Şahsi'), findsOneWidget);
+
+      await fill(tester, 'Çekilen tutar', '30000');
+      await fill(tester, 'Taksit tutarı (faiz dahil)', '2750');
+      await fill(tester, 'Taksit sayısı', '12');
+      await tester.pumpAndSettle();
+      // Yazılınca etiket kısalır.
+      expect(find.text('Taksit tutarı'), findsOneWidget);
+      await tester.tap(find.text('Taşıt'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Kaydet'));
+      await tester.pumpAndSettle();
+      expect(find.text('Kapsamı seçin.'), findsOneWidget);
+    });
+
+    testWidgets(
+      'kredi taslağı: işaret, ad, taksit ve ilk taksit bir ay sonra',
+      (tester) async {
+        final sent = <DebtEntryDraft>[];
+        final previews = <Map<String, Object?>>[];
+        await pumpForm(tester, sent: sent, previews: previews);
+        await tester.tap(find.text('Taşıt'));
+        await fill(tester, 'Çekilen tutar', '30000');
+        await fill(tester, 'Taksit tutarı (faiz dahil)', '2750');
+        await fill(tester, 'Taksit sayısı', '12');
+        await tester.pumpAndSettle();
+        // Önizleme çekilen tutarı da gönderir: hesaba geçen ve faiz ve
+        // masraflar sunucudan gelir.
+        expect(previews.last, containsPair('principal', '30000'));
+        expect(previews.last, containsPair('firstDueDate', '2026-12-30'));
+        await tester.tap(find.text('Kaydet'));
+        await tester.pumpAndSettle();
+        final draft = sent.single;
+        expect(draft.isCredit, isTrue);
+        expect(draft.side, DebtSide.payable);
+        expect(draft.person?.id, 'cp-ziraat');
+        expect(draft.description, 'Taşıt kredisi');
+        expect(draft.amount, '30000');
+        expect(draft.installmentAmount, '2750');
+        expect(draft.installmentCount, 12);
+        expect(draft.firstDueDate, '2026-12-30');
+        expect(draft.accountId, 'a1');
+        expect(draft.openingFee, isNull);
+      },
+    );
+
+    testWidgets('banka alanı öbür alanlarla aynı boyda', (tester) async {
+      await pumpForm(tester);
+      final field = tester.getSize(
+        find.ancestor(
+          of: find.text('Ziraat Bankası'),
+          matching: find.byType(InputDecorator),
+        ),
+      );
+      final amount = tester.getSize(
+        find.ancestor(
+          of: find.text('Çekilen tutar'),
+          matching: find.byType(InputDecorator),
+        ),
+      );
+      expect(field.height, AppSizes.fieldHeight);
+      expect(amount.height, AppSizes.fieldHeight);
+    });
+  });
+
+  group('Kişi seçici', () {
+    Future<List<T?>> open<T>(WidgetTester tester, Widget sheet) async {
+      final results = <T?>[];
+      tester.view.physicalSize = const Size(1080, 4000);
+      tester.view.devicePixelRatio = 2.625;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        _host(
+          Builder(
+            builder: (context) => TextButton(
+              onPressed: () async => results.add(
+                await showModalBottomSheet<T>(
+                  context: context,
+                  isScrollControlled: true,
+                  builder: (_) => sheet,
+                ),
+              ),
+              child: const Text('aç'),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('aç'));
+      await tester.pumpAndSettle();
+      return results;
+    }
+
+    const garanti = DebtBookPerson(
+      counterpartyId: 'cp-garanti',
+      name: 'Garanti BBVA',
+      owedToYou: '0.0000',
+      owedByYou: '30000.0000',
+    );
+    const ayse = DebtBookPerson(
+      counterpartyId: 'cp-ayse',
+      name: 'Ayşe Terzi',
+      owedToYou: '3650.0000',
+      owedByYou: '0.0000',
+    );
+
+    // Pano 52 B1: üstte bankalarınız, altında bilinen bankalar; kişiler
+    // yalnız aranınca. Katalogdaki banka İşletme kapsamlı yeni kişi olur.
+    testWidgets('kredide bankalar önce, katalogdan seçilen kişi olur', (
+      tester,
+    ) async {
+      final results = await open<DebtPersonChoice>(
+        tester,
+        const DebtPersonPickerSheet(
+          people: [garanti, ayse],
+          scopeVisible: true,
+          defaultScope: TransactionScope.business,
+          banks: true,
+          creditPersonIds: {'cp-garanti'},
+        ),
+      );
+      expect(find.text('Bankalarınız'), findsOneWidget);
+      expect(find.text('Garanti BBVA'), findsOneWidget);
+      expect(find.text('Açık kredi var'), findsOneWidget);
+      expect(find.text('Diğer bankalar'), findsOneWidget);
+      expect(find.text('Ayşe Terzi'), findsNothing);
+
+      await tester.enterText(find.byType(TextField), 'ay');
+      await tester.pumpAndSettle();
+      expect(find.text('Kişiler'), findsOneWidget);
+      expect(find.text('Ayşe Terzi'), findsOneWidget);
+
+      await tester.enterText(find.byType(TextField), 'akb');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Akbank'));
+      await tester.pumpAndSettle();
+      final picked = results.single!;
+      expect(picked.isNew, isTrue);
+      expect(picked.name, 'Akbank');
+      expect(picked.scope, TransactionScope.business);
+    });
+
+    // `Kimden?` (30 Kasım 2026): arama alanı; borcu olanlar tutarlarıyla
+    // büyükten küçüğe, aranınca öbür kişiler de (fazla tahsilat kırpılmaz).
+    testWidgets('kimden: borcu olanlar önce, aranınca öbür kişiler', (
+      tester,
+    ) async {
+      const okan = DebtBookPerson(
+        counterpartyId: 'cp-okan',
+        name: 'Okan Kaya',
+        owedToYou: '5000.0000',
+        owedByYou: '0.0000',
+      );
+      const ayten = DebtBookPerson(
+        counterpartyId: 'cp-ayten',
+        name: 'Ayten Usta',
+        owedToYou: '0.0000',
+        owedByYou: '0.0000',
+      );
+      final results = await open<DebtBookPerson>(
+        tester,
+        const DebtPersonPickSheet(
+          people: [ayse, okan, ayten],
+          side: DebtSide.receivable,
+          title: 'Kimden?',
+        ),
+      );
+      expect(find.text('Size borcu olanlar'), findsOneWidget);
+      final okanTop = tester.getTopLeft(find.text('Okan Kaya')).dy;
+      final ayseTop = tester.getTopLeft(find.text('Ayşe Terzi')).dy;
+      expect(okanTop, lessThan(ayseTop));
+      expect(find.text('Ayten Usta'), findsNothing);
+
+      await tester.enterText(find.byType(TextField), 'ay');
+      await tester.pumpAndSettle();
+      expect(find.text('Diğer kişiler'), findsOneWidget);
+      await tester.tap(find.text('Ayten Usta'));
+      await tester.pumpAndSettle();
+      expect(results.single?.counterpartyId, 'cp-ayten');
+    });
+
+    // Y1 (pano 50): ad düzeltilebilir, kapsam iki seçenek kartı.
+    testWidgets('yeni kişi: ad ve kapsam', (tester) async {
+      final results = await open<DebtPersonChoice>(
+        tester,
+        const DebtPersonPickerSheet(
+          people: [ayse],
+          scopeVisible: true,
+          defaultScope: TransactionScope.business,
+        ),
+      );
+      await tester.enterText(find.byType(TextField), 'emre');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('“emre” kişisini ekle'));
+      await tester.pumpAndSettle();
+      expect(find.text('Yeni kişi'), findsOneWidget);
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Ad'),
+        'Emre Yıldız',
+      );
+      await tester.tap(find.text('Şahsi'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Kişiyi ekle'));
+      await tester.pumpAndSettle();
+      final picked = results.single!;
+      expect(picked.name, 'Emre Yıldız');
+      expect(picked.scope, TransactionScope.personal);
+    });
+  });
+
   group('DebtRecordController', () {
     test('ödeme yere göre kurulur, iptal sayfayı kapatır', () async {
       final repository = _Repository();
@@ -449,6 +755,9 @@ void main() {
       // Hesap adları eklenen kopya kaydın adını korur (`Kaydı düzenle`
       // alanı boş açılıyordu, 27 Kasım 2026).
       expect(record.record?.description, 'Konut kredisi');
+      // Kredi işareti de kopyada kalır (sayfa `Borç aldım` yazıyordu, 30
+      // Kasım 2026).
+      expect(record.record?.isCredit, isTrue);
       final pay = repository.created.first;
       expect(pay.$1, 'pay:d-1');
       expect(pay.$2, containsPair('creditCardId', 'c1'));
@@ -1101,6 +1410,7 @@ final _record = DebtRecordData(
   counterpartyName: 'Ziraat Bankası Anonim Şirketi',
   scope: TransactionScope.personal,
   isInterestBearing: true,
+  isCredit: true,
   remainingPrincipal: '1012400.0000',
   installments: [
     for (var i = 1; i <= 5; i++)

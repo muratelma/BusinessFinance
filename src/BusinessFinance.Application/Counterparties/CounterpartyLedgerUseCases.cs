@@ -401,6 +401,7 @@ public sealed class CreateCounterpartyPaymentUseCase(
                     amount,
                     command.PaymentDate,
                     command.Description);
+                if (command.IsAdvance) cardPayment.MarkAsAdvance();
                 var cardRemainder = await DiscountRemainderAsync(command, cardPayment, userId, cancellationToken);
                 if (cardRemainder.Error is ApplicationError cardRemainderError)
                 {
@@ -472,6 +473,7 @@ public sealed class CreateCounterpartyPaymentUseCase(
                 command.PaymentDate,
                 command.Description,
                 cardSettlement);
+            if (command.IsAdvance) payment.MarkAsAdvance();
             var remainder = await DiscountRemainderAsync(command, payment, userId, cancellationToken);
             if (remainder.Error is ApplicationError remainderError)
             {

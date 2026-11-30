@@ -87,6 +87,7 @@ class DebtRecordController extends LoadableViewModel {
       isCarriedOver: data.isCarriedOver,
       sourceType: data.sourceType,
       description: data.description,
+      isCredit: data.isCredit,
       installments: data.installments,
       closings: [
         for (final closing in data.closings) closing.named(nameOf(closing)),

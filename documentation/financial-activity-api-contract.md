@@ -1377,6 +1377,9 @@ alanlarıdır (`stages/06.3-planlananlar/README.md`, K1).
   taşımaz (`manual` görünür) ve `canCancel: true` olur; iptali kalemi aynı
   yazmada plandan ayırır (§4'ün kilidi yalnız silinmemiş plan için geçerlidir).
   Silinmiş plan hiçbir listede, planlanan görünümde ve özet uçta yoktur.
+- **Kredi taksidi** (30 Kasım 2026): `debt-installment` satırı kaydı banka
+  kredisiyse `isCredit: true` taşır; istemci `Kredi taksidi` yazar. Diğer
+  türlerde `false`.
 - **Deneme bitişi satırı** (`includeTrialEnds=true`, 25 Kasım 2026):
   `GET /api/v1/financial-activities/planned` sürmekte olan denemelerin son
   gününü `plannedKind: subscription-trial-end`, `effect: neutral`,
@@ -1394,3 +1397,42 @@ alanlarıdır (`stages/06.3-planlananlar/README.md`, K1).
   `recurring-occurrence` satırı plan bir abonelikse `serviceKey` taşır
   (ödeme panelinin logosu); sıradan planda `null`. Alan isteğe bağlıdır,
   eski istemciyi etkilemez.
+
+## Satır kuralının alanları · 28 Kasım 2026
+
+Kararlar `stages/06.3-borc-alacak/05-EKRAN-TASARIMI.md` §6.45–§6.46. Gerçekleşmiş
+akışın (`GET /api/v1/financial-activities`, kategori/hesap sayfalarının
+satırları) her öğesine yedi alan eklendi. Birleşik `UNION ALL` sorgusunun şekli
+değişmedi: alanlar sayfa okunduktan sonra, satır sayısından bağımsız sabit
+sayıda sorguyla eklenir (`EfFinancialActivityRepository.EnrichAsync`).
+
+| Alan | Tür | Ne zaman dolu |
+|---|---|---|
+| `counterpartyName` | string? | Kişinin hesabındaki hareketlerde karşı taraf; borç satırlarında kaydın kişisi. Kişisiz kayıtta ve diğer türlerde `null`. |
+| `installmentCount` | int? | Taksitli kaydın açılışı (`debt-opening`) ve taksit ödemesi (`debt-payment` / `debt-collection`). |
+| `installmentNumber` | int? | Taksit ödemesi tam olarak tek bir taksidi kapattıysa o taksidin sırası; yarım ya da birden çok taksitte `null`. |
+| `installmentsClosed` | int? | Bu ödemeyle birlikte kapanmış taksit sayısı (halkanın dolu payı). Sıra ödemenin anına göredir, aynı anda yazılanlarda kapattığı ilk taksite göre; sonraki ödemeler satırı değiştirmez. Daha önceki bir ödeme iptal edilirse azalır. |
+| `serviceKey` | string? | Tekrarlayan abonelik planından gelen gelir/gider ve kart harcamasında hizmetin anahtarı (logo). Kökeni artık `recurring` olmayan (planı silinmiş) kayıtta yok. |
+| `isAdvance` | bool | Avans olarak yazılmış tahsilat ya da ödeme (`counterparty-settlement`). |
+| `isCredit` | bool | Banka kredisinin açılışı ve taksidi. |
+
+Değişen değerler:
+
+- **`debt-opening` başlığı kaydın adıdır** (A1 düzeltmesi): `title =
+  description ?? kişinin adı`. Önce kişili kayıtta açıklama yok sayılıyor,
+  başlık kişinin adı oluyordu. Kişi `counterpartyName` ile ayrıca gelir.
+- **`debt-opening` yönü taşır** (`direction`): istemci türün adını (taksitli
+  satış / alım, borç aldım / verdim, kredi) bundan ve `effect`ten kurar.
+- **Kredinin açılış masrafı** `debt-opening` satırının `feeAmount` alanıdır
+  (satır parçası; istemci `masraf ₺…` yazar). Satır tutarı çekilen tutardır;
+  hesaba çekilen − masraf geçer.
+- Akışın referans çıktısı (`DebtMergeBaselineTests`, `Golden/debt-merge-baseline.json`)
+  bu iki değişiklik için güncellendi (26 değer: başlık ve yön).
+
+İstemci (Flutter) kuralı: `activity_tile.dart` — başlık kaydın adı, yoksa kişi
+(kişi sayfasında tür); alt satır `Tür • kişi • hesap`; ödeme, tahsilat ve
+silmenin açıklaması satıra girmez. Tür adları `Ne oldu?` panelinin adlarıdır:
+`Alacağı sildim` / `Borç silindi` (önce `Alacaktan vazgeçme` / `Bağışlanan
+borç`), `Avans aldım` / `Avans verdim`, `Kredi`, `N. taksit`, `Taksitli satış`
+/ `Taksitli alım`, `Borç aldım` / `Borç verdim`. `Borç / alacak açılışı` artık
+yalnız yönü bilinmeyen eski satırda görünür.

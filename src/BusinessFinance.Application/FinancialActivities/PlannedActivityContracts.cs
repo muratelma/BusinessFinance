@@ -147,7 +147,10 @@ public sealed record PlannedActivityDto(
     /// <summary>Deneme bitişi satırında abonelik bilgisi; diğer türlerde boş.</summary>
     string? ServiceKey = null,
     SubscriptionTrialIntent? TrialIntent = null,
-    int? TrialReminderDays = null);
+    int? TrialReminderDays = null,
+
+    /// <summary>Borç taksidi bir banka kredisinin (`Kredi taksidi`).</summary>
+    bool IsCredit = false);
 
 public sealed record PlannedActivityQuery(
     DateOnly AsOfDate,

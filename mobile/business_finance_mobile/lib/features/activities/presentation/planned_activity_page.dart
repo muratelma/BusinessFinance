@@ -1462,6 +1462,7 @@ class _PlannedRow extends StatelessWidget {
     PlannedKind.cardStatement =>
       a.isMixedStatement ? 'Kart ekstresi · Karma' : 'Kart ekstresi',
     PlannedKind.trialEnd => 'Ücretsiz deneme bitiyor',
+    PlannedKind.debtInstallment when a.isCredit => 'Kredi taksidi',
     _ => a.plannedKind.label,
   };
 
@@ -1475,6 +1476,7 @@ class _PlannedRow extends StatelessWidget {
     PlannedKind.recurringOccurrence => 'Ödeme',
     PlannedKind.cardStatement => 'Ekstre',
     PlannedKind.cardInstallment => 'Taksit',
+    PlannedKind.debtInstallment when a.isCredit => 'Kredi',
     PlannedKind.counterpartyPayable ||
     PlannedKind.debtInstallment ||
     PlannedKind.payableObligation => 'Borç',

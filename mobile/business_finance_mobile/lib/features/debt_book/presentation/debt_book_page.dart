@@ -31,7 +31,13 @@ class DebtBookPage extends StatefulWidget {
     this.recordPage,
     this.closedPage,
     this.entryPage,
+    this.openAdd = false,
   });
+
+  /// `İşlem ekle → Borç veya alacak`: sayfa açılınca `Ne oldu?` paneli de
+  /// açılır (30 Kasım 2026; önceden eski `DebtEntrySheet` açılıyordu). Panel
+  /// seçimsiz kapanırsa sayfa da kapanır, kullanıcı geldiği yere döner.
+  final bool openAdd;
 
   final DebtBookRepositoryContract repository;
   final ScopeController? scopeController;
@@ -65,7 +71,17 @@ class _DebtBookPageState extends State<DebtBookPage> {
   @override
   void initState() {
     super.initState();
-    _controller.load();
+    final loading = _controller.load();
+    if (widget.openAdd) {
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        if (!mounted) return;
+        // `Kimden?` kişileri listeden okur; liste gelmeden açılmaz.
+        await loading;
+        if (!mounted) return;
+        final chosen = await _add();
+        if (!chosen && mounted) Navigator.of(context).maybePop();
+      });
+    }
   }
 
   @override
@@ -76,7 +92,8 @@ class _DebtBookPageState extends State<DebtBookPage> {
 
   /// `+` · `Ne oldu?` (§6.40): iki sütun, bütün seçenekler; tahsilat,
   /// ödeme ve silme önce kişiyi sorar.
-  Future<void> _add() async {
+  /// Bir seçenek seçildiyse `true`.
+  Future<bool> _add() async {
     final action = await AppAdaptiveSheet.show<DebtAction>(
       context: context,
       builder: (_) => const DebtActionSheet(
@@ -85,16 +102,16 @@ class _DebtBookPageState extends State<DebtBookPage> {
         wide: DebtAction.credit,
       ),
     );
-    if (action == null || !mounted) return;
+    if (action == null || !mounted) return false;
     final start = debtStartOf(action);
     if (start != null) {
       final builder = widget.entryPage;
-      if (builder == null) return;
+      if (builder == null) return true;
       await Navigator.of(
         context,
       ).push(MaterialPageRoute<bool>(builder: (_) => builder(start, null)));
       if (mounted) await _controller.load();
-      return;
+      return true;
     }
     final people = _controller.book?.people ?? const <DebtBookPerson>[];
     final collect =
@@ -106,9 +123,10 @@ class _DebtBookPageState extends State<DebtBookPage> {
         people: people,
         side: side,
         title: collect ? 'Kimden?' : 'Kime?',
+        othersAllowed: action == DebtAction.collect || action == DebtAction.pay,
       ),
     );
-    if (person == null || !mounted) return;
+    if (person == null || !mounted) return true;
     final done = action == DebtAction.collect || action == DebtAction.pay
         ? await openCounterpartySettle(
             context,
@@ -126,6 +144,7 @@ class _DebtBookPageState extends State<DebtBookPage> {
             changes: widget.changes,
           );
     if ((done ?? false) && mounted) await _controller.load();
+    return true;
   }
 
   Future<void> _openPerson(String id, String name) async {

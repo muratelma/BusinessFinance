@@ -91,16 +91,25 @@ class DebtPersonTones extends InheritedWidget {
 /// tonları; ad rengi belirler, listede [DebtPersonTones] komşuları ayırır).
 /// Ekran okuyucuya okunmaz (ad satırda yazılıdır).
 class PersonInitials extends StatelessWidget {
-  const PersonInitials({required this.name, super.key, this.muted = false});
+  const PersonInitials({required this.name, super.key, this.muted = false})
+    : small = false;
+
+  /// Form alanının içindeki baş harf (32): hesap alanının simgesiyle aynı
+  /// boy; alan öbür alanlarla aynı boyda kalır (`AppSizes.fieldHeight`;
+  /// 40'lık daire alanı 72'ye çıkarıyordu).
+  const PersonInitials.field({required this.name, super.key})
+    : muted = false,
+      small = true;
 
   final String name;
+  final bool small;
 
   /// Pasif ya da hesabı kapanmış kişi: soluk.
   final bool muted;
 
   @override
   Widget build(BuildContext context) {
-    const size = AppSizes.menuButton;
+    final size = small ? AppSizes.fieldMark : AppSizes.menuButton;
     return ExcludeSemantics(
       child: Opacity(
         opacity: muted ? 0.5 : 1,
@@ -116,8 +125,8 @@ class PersonInitials extends StatelessWidget {
             personInitials(name),
             maxLines: 1,
             textScaler: TextScaler.noScaling,
-            style: const TextStyle(
-              fontSize: AppTextSizes.compact,
+            style: TextStyle(
+              fontSize: small ? AppTextSizes.micro : AppTextSizes.compact,
               fontWeight: FontWeight.w700,
               letterSpacing: 0,
               height: 1,
@@ -515,18 +524,14 @@ class DebtBookItemRow extends StatelessWidget {
       leading = PersonInitials(name: item.title);
     } else if (sideMark) {
       leading = DebtSideMark(
-        icon: item.isInstallment
-            ? Icons.event_repeat
-            : Icons.receipt_long_outlined,
+        icon: item.recordIcon,
         side: item.side,
         paid: item.isInstallment ? item.paidInstallmentCount : 0,
         count: item.isInstallment ? (item.installmentCount ?? 0) : 0,
       );
     } else if (item.isInstallment) {
       leading = DebtInstallmentMark(
-        icon: item.side == DebtSide.payable && item.counterpartyName == null
-            ? Icons.account_balance_outlined
-            : Icons.event_repeat,
+        icon: item.recordIcon,
         paid: item.paidInstallmentCount,
         count: item.installmentCount ?? 0,
       );
@@ -1180,4 +1185,29 @@ class DebtFieldNote extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Seçici panellerindeki bölüm adı (`Bankalarınız`, `Diğer bankalar`,
+/// `Size borcu olanlar`, `Kişiler`): soluk, 14/600.
+class DebtGroupLabel extends StatelessWidget {
+  const DebtGroupLabel(this.text, {super.key});
+
+  final String text;
+
+  static const _inset = EdgeInsets.only(
+    top: AppSpacing.compact,
+    bottom: AppSpacing.xSmall,
+  );
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: _inset,
+    child: Text(
+      text,
+      style: Theme.of(context).textTheme.labelLarge?.copyWith(
+        fontWeight: FontWeight.w600,
+        color: AppSurfaces.of(context).inkMuted,
+      ),
+    ),
+  );
 }

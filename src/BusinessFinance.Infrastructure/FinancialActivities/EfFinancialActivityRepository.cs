@@ -27,7 +27,7 @@ internal sealed class EfFinancialActivityRepository(BusinessFinanceDbContext dbC
         if (ids.Length == 0) return [];
         var rows = await BuildMergedQuery(userId).Where(row => ids.Contains(row.ActivityId))
             .ToArrayAsync(cancellationToken);
-        return rows.Select(Map).ToArray();
+        return await EnrichAsync(userId, rows, cancellationToken);
     }
     internal async Task<bool> HasOwnedActivityAsync(Guid userId, FinancialActivityKind kind, Guid id, CancellationToken ct) =>
         await LocateAsync(userId, kind, id, ct) is not null;
@@ -636,8 +636,192 @@ internal sealed class EfFinancialActivityRepository(BusinessFinanceDbContext dbC
             .ToArrayAsync(cancellationToken);
 
         return new FinancialActivityPage(
-            rows.Select(Map).ToArray(),
+            await EnrichAsync(userId, rows, cancellationToken),
             totalCount);
+    }
+
+    /// <summary>
+    /// Sayfanın satırlarına kişinin adını, taksit bilgisini ve abonelik
+    /// logosunu ekler. Birleşik sorgunun şeklini büyütmemek için sayfa
+    /// okunduktan sonra, satır sayısından bağımsız sabit sayıda sorguyla
+    /// okunur.
+    /// </summary>
+    private async Task<FinancialActivityRow[]> EnrichAsync(
+        Guid userId, ActivityRow[] rows, CancellationToken cancellationToken)
+    {
+        var mapped = rows.Select(Map).ToArray();
+        if (rows.Length == 0) return mapped;
+
+        var personIds = rows.Where(row => row.MatchCounterpartyId != null)
+            .Select(row => row.MatchCounterpartyId!.Value).Distinct().ToArray();
+        var names = personIds.Length == 0
+            ? new Dictionary<Guid, string>()
+            : await dbContext.Counterparties.AsNoTracking()
+                .Where(person => person.UserId == userId && personIds.Contains(person.Id))
+                .ToDictionaryAsync(person => person.Id, person => person.Name, cancellationToken);
+
+        var installments = await ReadInstallmentsAsync(userId, rows, cancellationToken);
+        var services = await ReadServiceKeysAsync(userId, rows, cancellationToken);
+        var settlementIds = rows.Where(row => row.ActivityKind == (int)FinancialActivityKind.CounterpartySettlement)
+            .Select(row => row.ActivityId).ToArray();
+        var advances = settlementIds.Length == 0
+            ? []
+            : (await dbContext.CounterpartyPayments.AsNoTracking()
+                .Where(payment => payment.UserId == userId && settlementIds.Contains(payment.Id) &&
+                                  payment.IsAdvance == true)
+                .Select(payment => payment.Id)
+                .ToArrayAsync(cancellationToken)).ToHashSet();
+
+        for (var i = 0; i < rows.Length; i++)
+        {
+            var row = rows[i];
+            installments.TryGetValue(row.ActivityId, out var plan);
+            mapped[i] = mapped[i] with
+            {
+                CounterpartyName = row.MatchCounterpartyId is Guid personId &&
+                                   names.TryGetValue(personId, out var name)
+                    ? name
+                    : null,
+                InstallmentCount = plan.Count,
+                InstallmentNumber = plan.Number,
+                InstallmentsClosed = plan.Closed,
+                ServiceKey = services.GetValueOrDefault(row.ActivityId),
+                IsAdvance = advances.Contains(row.ActivityId),
+                IsCredit = plan.Credit,
+            };
+        }
+
+        return mapped;
+    }
+
+    /// <summary>
+    /// Taksitli kaydın açılışında taksit sayısı; taksit ödemesinde ayrıca o
+    /// ödemeyle birlikte kapanmış taksit sayısı ve, ödeme tam olarak tek bir
+    /// taksidi kapattıysa, o taksidin sırası. Kapanış sırası ödemenin anına
+    /// göredir; daha sonraki ödemeler satırı değiştirmez.
+    /// </summary>
+    private async Task<Dictionary<Guid, (int? Count, int? Number, int? Closed, bool Credit)>> ReadInstallmentsAsync(
+        Guid userId, ActivityRow[] rows, CancellationToken cancellationToken)
+    {
+        var result = new Dictionary<Guid, (int? Count, int? Number, int? Closed, bool Credit)>();
+        var openingIds = rows.Where(row => row.ActivityKind == (int)FinancialActivityKind.DebtOpening)
+            .Select(row => row.ActivityId).ToArray();
+        var paymentIds = rows.Where(row => row.ActivityKind is (int)FinancialActivityKind.DebtPayment or
+                                               (int)FinancialActivityKind.DebtCollection)
+            .Select(row => row.ActivityId).ToArray();
+        if (openingIds.Length == 0 && paymentIds.Length == 0) return result;
+
+        var paymentDebts = paymentIds.Length == 0
+            ? new Dictionary<Guid, Guid>()
+            : await dbContext.DebtPayments.AsNoTracking()
+                .Where(payment => payment.UserId == userId && paymentIds.Contains(payment.Id))
+                .ToDictionaryAsync(payment => payment.Id, payment => payment.DebtId, cancellationToken);
+        var debtIds = openingIds.Concat(paymentDebts.Values).Distinct().ToArray();
+        var debts = await dbContext.Debts.AsNoTracking()
+            .Where(debt => debt.UserId == userId && debtIds.Contains(debt.Id))
+            .Select(debt => new { debt.Id, debt.PlanKind, debt.InstallmentCount, debt.IsCredit })
+            .ToArrayAsync(cancellationToken);
+        var credits = debts.Where(debt => debt.IsCredit == true).Select(debt => debt.Id).ToHashSet();
+        var counts = debts.Where(debt => debt.PlanKind == DebtPlanKind.Installments)
+            .ToDictionary(debt => debt.Id, debt => debt.InstallmentCount);
+
+        foreach (var id in openingIds)
+        {
+            result[id] = (counts.TryGetValue(id, out var count) ? count : null, null, null, credits.Contains(id));
+        }
+
+        if (paymentDebts.Count == 0) return result;
+        var planned = paymentDebts.Values.Where(counts.ContainsKey).Distinct().ToArray();
+        var items = await dbContext.DebtScheduleItems.AsNoTracking()
+            .Where(item => item.UserId == userId && planned.Contains(item.DebtId) && !item.IsSuperseded)
+            .Select(item => new { item.Id, item.DebtId, item.Sequence, Amount = item.Amount.Amount })
+            .ToArrayAsync(cancellationToken);
+        var closings = await (
+                from allocation in dbContext.DebtPaymentAllocations.AsNoTracking()
+                join payment in dbContext.DebtPayments.AsNoTracking()
+                    on new { allocation.UserId, Id = allocation.PaymentId }
+                    equals new { payment.UserId, payment.Id }
+                where allocation.UserId == userId && planned.Contains(payment.DebtId) && !payment.IsCancelled
+                select new { allocation.PaymentId, allocation.ScheduleItemId, allocation.Amount, payment.PaidAtUtc })
+            .ToArrayAsync(cancellationToken);
+        var sequenceOf = items.ToDictionary(item => item.Id, item => item.Sequence);
+        // Kapanışların sırası: yazıldığı an; aynı anda yazılmışlarda önce
+        // kapattığı ilk taksit (ödeme en eski açık taksidi kapatır).
+        var order = closings.GroupBy(closing => closing.PaymentId)
+            .ToDictionary(group => group.Key, group => (
+                At: group.First().PaidAtUtc,
+                First: group.Min(closing => sequenceOf.GetValueOrDefault(closing.ScheduleItemId, int.MaxValue))));
+        bool NotAfter(Guid other, (DateTimeOffset At, int First) mine, Guid me)
+        {
+            var theirs = order[other];
+            if (theirs.At != mine.At) return theirs.At < mine.At;
+            if (theirs.First != mine.First) return theirs.First < mine.First;
+            return other.CompareTo(me) <= 0;
+        }
+
+        foreach (var (paymentId, debtId) in paymentDebts)
+        {
+            if (!counts.TryGetValue(debtId, out var count))
+            {
+                result[paymentId] = (null, null, null, credits.Contains(debtId));
+                continue;
+            }
+            var debtItems = items.Where(item => item.DebtId == debtId).ToArray();
+            if (!order.TryGetValue(paymentId, out var mine))
+            {
+                result[paymentId] = (count, null, null, credits.Contains(debtId));
+                continue;
+            }
+
+            // Bu ödemeye kadar (dahil) yazılmış kapanışlar.
+            var upTo = closings.Where(closing => NotAfter(closing.PaymentId, mine, paymentId));
+            var paidByItem = upTo.GroupBy(closing => closing.ScheduleItemId)
+                .ToDictionary(group => group.Key, group => group.Sum(closing => closing.Amount));
+            var closed = debtItems.Count(item => paidByItem.GetValueOrDefault(item.Id) >= item.Amount);
+
+            var own = closings.Where(closing => closing.PaymentId == paymentId).ToArray();
+            int? number = null;
+            if (own.Length == 1 &&
+                debtItems.FirstOrDefault(item => item.Id == own[0].ScheduleItemId) is { } single &&
+                own[0].Amount == single.Amount)
+            {
+                number = single.Sequence;
+            }
+
+            result[paymentId] = (count, number, closed, credits.Contains(debtId));
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// Abonelik planından gelen gelir/gider ve kart harcamasında hizmetin
+    /// anahtarı; planı silinmiş (kökeni artık tekrarlayan olmayan) kayıtta yok.
+    /// </summary>
+    private async Task<Dictionary<Guid, string>> ReadServiceKeysAsync(
+        Guid userId, ActivityRow[] rows, CancellationToken cancellationToken)
+    {
+        var transactionIds = rows.Where(row => row.Origin == (int)FinancialActivityOrigin.Recurring &&
+                                               row.ActivityKind == (int)FinancialActivityKind.AccountTransaction)
+            .Select(row => row.ActivityId).ToArray();
+        var chargeIds = rows.Where(row => row.Origin == (int)FinancialActivityOrigin.Recurring &&
+                                          row.ActivityKind == (int)FinancialActivityKind.CardCharge)
+            .Select(row => row.ActivityId).ToArray();
+        if (transactionIds.Length == 0 && chargeIds.Length == 0) return [];
+
+        var found = await (
+                from occurrence in dbContext.RecurringTransactionOccurrences.AsNoTracking()
+                join plan in dbContext.RecurringTransactions.AsNoTracking()
+                    on new { occurrence.UserId, Id = occurrence.RecurringTransactionId }
+                    equals new { plan.UserId, plan.Id }
+                where occurrence.UserId == userId && plan.ServiceKey != null &&
+                      ((occurrence.BudgetTransactionId != null && transactionIds.Contains(occurrence.BudgetTransactionId.Value)) ||
+                       (occurrence.CreditCardChargeId != null && chargeIds.Contains(occurrence.CreditCardChargeId.Value)))
+                select new { Id = occurrence.BudgetTransactionId ?? occurrence.CreditCardChargeId, plan.ServiceKey })
+            .ToArrayAsync(cancellationToken);
+        return found.Where(item => item.Id != null)
+            .GroupBy(item => item.Id!.Value)
+            .ToDictionary(group => group.Key, group => group.First().ServiceKey!);
     }
 
     /// <summary>
@@ -1004,7 +1188,8 @@ internal sealed class EfFinancialActivityRepository(BusinessFinanceDbContext dbC
                 Currency = debt.Principal.Currency == CurrencyCode.TRY
                     ? (int)CurrencyCode.TRY
                     : 0,
-                Title = counterparty == null ? debt.Description ?? string.Empty : counterparty.Name,
+                // Başlık kaydın adı (A1); kişi CounterpartyName ile ayrıca gelir.
+                Title = debt.Description ?? (counterparty == null ? string.Empty : counterparty.Name),
                 Description = debt.Description,
                 CategoryId = null,
                 CategoryName = null,
@@ -1018,13 +1203,14 @@ internal sealed class EfFinancialActivityRepository(BusinessFinanceDbContext dbC
                 InterestPortion = (decimal?)null,
                 EntryAtUtc = EF.Property<DateTimeOffset?>(debt, EntryTimestamp.PropertyName),
                 ChannelName = (string?)null,
-                FeeAmount = (decimal?)null,
+                // Kredinin açılış masrafı satırın parçasıdır (`masraf ₺500`).
+                FeeAmount = debt.OpeningFee,
                 NetAmount = (decimal?)null,
                 DiscountAmount = (decimal?)null,
                 PaidNowAmount = (decimal?)null,
                 ExpectedTransferDate = (DateOnly?)null,
                 TransferredOn = (DateOnly?)null,
-                Direction = (int?)null,
+                Direction = (int?)debt.Direction,
                 SettlementCount = (int?)null,
                 CancelLocked = false,
                 DayCloseId = (Guid?)null,
@@ -1073,7 +1259,8 @@ internal sealed class EfFinancialActivityRepository(BusinessFinanceDbContext dbC
                 Currency = debt.Principal.Currency == CurrencyCode.TRY
                     ? (int)CurrencyCode.TRY
                     : 0,
-                Title = counterparty == null ? debt.Description ?? string.Empty : counterparty.Name,
+                // Başlık kaydın adı (A1); kişi CounterpartyName ile ayrıca gelir.
+                Title = debt.Description ?? (counterparty == null ? string.Empty : counterparty.Name),
                 Description = debt.Description,
                 CategoryId = category.Id,
                 CategoryName = category.Name,
@@ -1100,7 +1287,7 @@ internal sealed class EfFinancialActivityRepository(BusinessFinanceDbContext dbC
                 PaidNowAmount = (decimal?)null,
                 ExpectedTransferDate = (DateOnly?)null,
                 TransferredOn = (DateOnly?)null,
-                Direction = (int?)null,
+                Direction = (int?)debt.Direction,
                 SettlementCount = (int?)null,
                 CancelLocked = false,
                 DayCloseId = (Guid?)null,
@@ -1402,7 +1589,7 @@ internal sealed class EfFinancialActivityRepository(BusinessFinanceDbContext dbC
 
         var obligations =
             from obligation in dbContext.Obligations.AsNoTracking()
-            // Fatura satırı tanımadır: devredilmiş borcun satırı yoktur.
+                // Fatura satırı tanımadır: devredilmiş borcun satırı yoktur.
             join category in dbContext.Categories.AsNoTracking()
                 on new { obligation.UserId, Id = obligation.CategoryId }
                 equals new { category.UserId, Id = (Guid?)category.Id }

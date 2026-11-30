@@ -505,6 +505,11 @@ internal sealed class EfFinancePageReader(BusinessFinanceDbContext db,
                     categoryId = await db.Transfers.Where(t => t.UserId == owner && t.Id == activityId)
                         .Select(t => t.FeeTransaction == null ? (Guid?)null : t.FeeTransaction.CategoryId).SingleAsync(ct);
                     break;
+                case FinancialActivityKind.DebtOpening:
+                    part = "fee";
+                    categoryId = await db.Debts.Where(d => d.UserId == owner && d.Id == activityId)
+                        .Select(d => d.OpeningFeeCategoryId).SingleAsync(ct);
+                    break;
                 case FinancialActivityKind.PosDeposit:
                     part = "deduction";
                     categoryId = await (from d in db.PosDeposits

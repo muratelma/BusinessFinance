@@ -214,15 +214,17 @@ internal static class AccountMovements
                 CategoryId = (Guid?)null,
                 CreditCardId = (Guid?)null,
                 CounterpartyId = debt.CounterpartyId,
-                PartAmount = (decimal?)null,
-                Part = (string?)null,
+                // Kredinin açılış masrafı hareketin parçasıdır: hesaba çekilen
+                // eksi masraf girer, masraf gider olarak tanınır.
+                PartAmount = debt.OpeningFee,
+                Part = debt.OpeningFee != null ? "fee" : null,
                 Group = 2,
 
                 AccountId = debt.OpeningAccountId!.Value,
                 Date = debt.StartDate,
                 EntryAtUtc = EF.Property<DateTimeOffset?>(debt, EntryTimestamp.PropertyName),
                 Amount = debt.Direction == DebtDirection.Payable
-                    ? debt.Principal.Amount
+                    ? debt.Principal.Amount - (debt.OpeningFee ?? 0m)
                     : -debt.Principal.Amount,
                 TransactionId = null
             });

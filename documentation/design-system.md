@@ -226,7 +226,10 @@ Panel başlığı `titleLarge` 22/700'dür.
 **Köşe yarıçapı ve düğme boyu sayıyla yazılmaz** (10 Kasım 2026): `AppRadius`
 (`card` 20, `field` 16, `inner` 12, `small` 8, `sheet` 28, `chip`) ve
 `AppSizes` (`button` 48, `menuButton` 40, `rowButton` 36; Özet'teki bütçe halkası `ring` 52 ve çizgisi `ringStroke` 5; borç-alacağın
-`sideBadge` 18, `sideBadgeIcon` 10, `infoCapsule` 24, `quickTile` 52). Tek haneli yarıçap
+`sideBadge` 18, `sideBadgeIcon` 10, `infoCapsule` 24, `quickTile` 52; form alanının
+boyu `fieldHeight` 56 — alana benzeyen öğe, ör. kredi türü kutusu ve kişi alanı, bu
+boyda durur, 30 Kasım 2026). İşaretin içindeki harf (₺'li para) çapa oranlıdır:
+`AppTextSizes.glyphRatio` (0,66). Tek haneli yarıçap
 grafik işaretidir ve ada bağlanmaz. Onay (`AppConfirmDialog`) 27 Kasım
 2026'dan beri alttan açılan paneldir ve panel kenarlarını kullanır.
 
@@ -2618,3 +2621,102 @@ Kullanıcının emülatör incelemesinden; panolar ve kareler
   simgeyle açılır; ad, kapsam, uygulamadan önceki bakiye, `Kişiyi oluştur`.
   Not ve kişi yönetimi yalnız düzenlemededir; not alanı tek satırdır.
 
+## Satır kuralı ve kaydın işareti · 28 Kasım 2026
+
+Kararlar `stages/06.3-borc-alacak/05-EKRAN-TASARIMI.md` §6.45 (panolar
+`tasarim-onizleme/borc-alacak-2026-11-28/` 45–49).
+
+**İçerik (`ActivityTile`, kişi sayfası `debtLedgerRow`, liste `DebtBookItem.kindLabel`):**
+
+- Başlık kaydın adıdır; yoksa İşlemler'de kişi, kişi sayfasında tür. Ödeme,
+  tahsilat ve silmenin açıklaması ad değil nottur: satıra girmez, ayrıntıdadır.
+- Alt satır `Tür • kişi • hesap`; başlıkta ya da sayfanın kendisinde olan
+  tekrar yazılmaz. Kişiyle ilgili satırda kategori yazılmaz (ayrıntıda). Vade
+  satırda yazılmaz. Taksit ödemesinde kişi yazılmaz (başlık kaydın adı).
+- Tür adları `Ne oldu?` panelinin adlarıdır.
+
+**Tutarın yeri (`ActivityTile._fitted`, ölçerek seçilir; sırayla ilk tutan):**
+
+| Düzen | Ne zaman | Görünüm |
+|---|---|---|
+| A | Alt satır tutarın yanına sığıyor | Tutar sağda, satırın ortasında (bugünkü) |
+| A2 | Alt satır bölünüp tutarın yanına sığıyor | Tutar sağda ortada |
+| B | Sığmıyor, tam genişlikte tek satır sığıyor, tutarın altında not yok | Tutar başlığın yanında, alt satır altında tam genişlikte |
+| B3 | B de iki satıra iniyor (ya da üç bilgili satır) | Tür tutarın yanında; kalanı alt satırda tam genişlikte; tutar ilk iki satırın ortasında |
+| B+ | Hiçbiri tutmuyor | Ayraçtan bölme (11 Kasım kuralı) |
+
+Üç bilgili satır (kredi, kişili borç para: tür • kişi • hesap) her ekranda
+türü ayrı satırda yazar. Tutarın altında not (komisyon, kesinti, faiz,
+masraf) varsa tutar sütunu başlığın hizasındadır. Büyük yazıda (`usesLargeText`)
+ve üste hizalı, durum satırlı ya da alt satır simgeli kullanımda (kategori
+sayfası, kart hareketleri) bugünkü düzen sürer.
+
+**Kapsam simgesi:** `showScope` (İşlemler'de kapsam süzgeci yokken ve
+`ScopeController.isVisible`) alt satırın başında dükkân (İşletme) ya da kişi
+(Şahsi), `AppTextSizes.body` boyunda, soluk. Kapsamı olmayan kayıtta
+(ödeme, transfer, borç para) çizilmez.
+
+**Kaydın işareti (`AppRecordMark`, `core/widgets/app_record_mark.dart`;
+`activityMark`):**
+
+| Tür | İşaret |
+|---|---|
+| Veresiye satış / vadeli alım | etiket / çanta |
+| Taksitli satış / alım | halka + etiket / çanta (açılışta boş) |
+| Kredi | halka + banka |
+| Taksit ödemesi / tahsilatı | halka (kapanan taksit kadar dolu) + ↗ / ↙ |
+| Tahsilat / ödeme | ↙ / ↗ |
+| Avans aldım / verdim | ₺'li para + saat |
+| Borç aldım / verdim | ₺'li para + dönen ok (taksitlide halka + ₺) |
+| Alacağı sildim / Borç silindi | `money_off` (ikisi aynı, renk yön) |
+| Kişisiz fatura | makbuz |
+| Abonelik | hizmet logosu (`ServiceMark`) |
+
+Ayrıntı paneli ve iptal onayı da aynı işareti çizer (`activityLeadingMark`;
+abonelikte hizmet logosu, 30 Kasım 2026). Kayıt sayfası türü listeyle aynı
+adla yazar (`debtRecordKind`, `debtRecordIcon`).
+
+El sıkışma yalnız bölümün simgesidir (menü, `İşlem ekle`). `Ne oldu?`
+seçenekleri aynı işaretin zeminsiz küçüğünü çizer (`DebtActionGlyph`); kişi
+sayfasında kapsül gri, taraf rozeti üstünde (`DebtSideMark.mark`).
+
+## Kredi formu, banka seçici ve yeni kişi · 30 Kasım 2026
+
+Kararlar `stages/06.3-borc-alacak/05-EKRAN-TASARIMI.md` §6.48 (panolar
+`tasarim-onizleme/borc-alacak-2026-11-30/` 50–54).
+
+- **`DebtPersonField`** (kişi alanı; kredide etiketi `Banka`): hesap alanının
+  ölçüsü — baş harf `PersonInitials.field` (`AppSizes.fieldMark` 32, hesap
+  alanının simgesiyle aynı), ad 15/600, isteğe bağlı soluk alt satır
+  (`detail`), içerik 8 + 40 + 8; alan öbür alanlarla aynı boyda
+  (`AppSizes.fieldHeight`; 40 dp daire alanı 72 dp'ye çıkarıyordu). Bütün
+  borç-alacak formlarında.
+- **Yeni kişi (Y1, `DebtPersonPickerSheet`):** `AppSheetTitle` (`Yeni kişi` ·
+  `Adını kontrol edin ve kapsamını seçin.`), adın yanında baş harf (yazdıkça
+  değişir), düzeltilebilir `Ad`, `AppChoiceLabel('Kapsam')` ve iki
+  `AppRadioCard` (`İşletme · Müşteri, tedarikçi, banka, usta`; `Şahsi · Aile,
+  arkadaş, komşu`), `Kişiyi ekle`.
+- **Banka seçici (B1, `banks: true`):** `Bankalarınız` (açık kredisi olan ya
+  da adı bilinen bir bankayla eşleşen kişiler; `Açık kredi var`), `Diğer
+  bankalar` (`bankCatalog`, `features/debt_book/data/bank_catalog.dart`;
+  seçilen banka İşletme kapsamlı yeni kişi olur), aranınca `Kişiler` ve
+  `“…” ekle`. Katalog yalnız `Kredi çektim`te.
+- **`CreditEntryFormView`:** banka, `CreditKindTiles` (dört eşit kutu,
+  `fieldHeight`, simge 20, ad `labelMedium`; üst etiket parçalı düğmeninki),
+  `Kredinin adı` (türün ön değeri, yazılan ad ezilmez), `Kapsam` açılır alanı
+  (türden ön değer: İhtiyaç ve Konut Şahsi, İşletme İşletme; Taşıt'ta
+  kullanıcı seçer; açıklama satırı yok); `Çekilen para` (tutar, `Paranın
+  yattığı hesap`, gün); `Geri ödeme` (boşken etiket `Taksit tutarı (faiz
+  dahil)`, yazılınca `Taksit tutarı`; sayı; ilk taksit — ön değer bir ay
+  sonra); kart: `Masraf kesildi` (tutar, kategori), `Uygulamadan önce
+  oluştu`. `Taksitli` anahtarı yok.
+- **`CreditPreviewCard` (Özet):** kaydedilince açılacak kayıt sayfasının dili:
+  üstte `DebtSummaryCard` (halka + banka, `Geri ödenecek · N taksit`, büyük
+  tutar; gri bölümde `Hesaba geçen` ve `Faiz ve masraflar`, sunucudan;
+  uygulamadan önce oluşmuşta ilk ve son taksit), altında `Taksitler` kartı
+  (`DebtSectionCard`: ilk üç taksit gün yaprağıyla, `N taksit daha · son
+  taksit …`; `DebtMoreRow` dokunulmaz satırda oksuz).
+- **`Kimden?` / `Kime?` (`DebtPersonPickSheet`):** başlık, `Kişi ara`,
+  `Size borcu olanlar` / `Borçlu olduklarınız` tutarlarıyla büyükten küçüğe,
+  aranınca `Diğer kişiler` (tahsilat ve ödemede; silmede yok). Bölüm adları
+  `DebtGroupLabel`.

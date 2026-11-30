@@ -105,7 +105,15 @@ public static class DebtEndpoints
         item.OldestOverdueDate is DateOnly oldest ? FinanceContract.Date(oldest) : null,
         item.InstallmentCount, item.OpenInstallmentCount,
         item.OpenCharges, item.OpenLoans, item.OpeningOpen,
-        item.LastDueDate is DateOnly last ? FinanceContract.Date(last) : null);
+        item.LastDueDate is DateOnly last ? FinanceContract.Date(last) : null,
+        item.IsCredit,
+        item.SourceType switch
+        {
+            DebtSourceType.Cash => "cash",
+            DebtSourceType.Income => "income",
+            DebtSourceType.Expense => "expense",
+            _ => null,
+        });
 
     private static string DirectionName(DebtDirection direction) =>
         direction == DebtDirection.Payable ? "payable" : "receivable";
@@ -240,16 +248,23 @@ public static class DebtEndpoints
             request.InstallmentCount is < 1 or > MaxPreviewInstallments ||
             !TryOptionalMoney(request.Amount, out var amount) ||
             !TryOptionalMoney(request.InstallmentAmount, out var installmentAmount) ||
+            !TryOptionalMoney(request.Principal, out var principal) ||
+            !TryOptionalMoney(request.OpeningFee, out var openingFee) ||
             (amount is null) == (installmentAmount is null))
             return ApiProblemResults.Validation(context, "Preview fields are invalid.", "debt.invalid_contract");
         var total = amount ?? installmentAmount!.Value * request.InstallmentCount;
         var plan = Debt.PlanAmounts(total, request.InstallmentCount);
+        var summary = principal is decimal drawn
+            ? Debt.OpeningSummary(drawn, total, openingFee ?? 0m)
+            : ((decimal NetToAccount, decimal InterestAndFees)?)null;
         return Results.Ok(new DebtSchedulePreviewResponse(
             FinanceContract.Money(total),
             [.. plan.Select(item => new DebtSchedulePreviewItemResponse(
                 item.Sequence,
                 FinanceContract.Date(firstDue.AddMonths(item.MonthOffset)),
-                FinanceContract.Money(item.Amount)))]));
+                FinanceContract.Money(item.Amount)))],
+            summary is { } s ? FinanceContract.Money(s.NetToAccount) : null,
+            summary is { } t ? FinanceContract.Money(t.InterestAndFees) : null));
     }
 
     /// <summary>120 aylık konut kredisinin iki katı; daha büyüğü yazım hatasıdır.</summary>
@@ -262,6 +277,7 @@ public static class DebtEndpoints
         if (!TryMoney(request.Principal, out var principal) ||
             !TryOptionalMoney(request.TotalRepayment, out var total) ||
             !TryOptionalMoney(request.InstallmentAmount, out var installmentAmount) ||
+            !TryOptionalMoney(request.OpeningFee, out var openingFee) ||
             (installmentAmount is not null &&
              (total is not null || request.AnnualInterestRate is not null || request.InstallmentCount < 1)) ||
             !TryOptionalRate(request.AnnualInterestRate, out var rate) ||
@@ -287,7 +303,7 @@ public static class DebtEndpoints
             request.UpfrontPayment is null
                 ? null
                 : new DebtUpfrontPayment(upfrontAmount, request.UpfrontPayment.AccountId, request.UpfrontPayment.CreditCardId),
-            request.ClientRequestId), asOf, cancellationToken);
+            request.ClientRequestId, request.IsCredit, openingFee, request.OpeningFeeCategoryId), asOf, cancellationToken);
         return result.IsSuccess
             ? Results.Created($"/api/v1/debts/{result.Value.Id}", ToResponse(result.Value))
             : result.Error.ToProblemResult(context);
@@ -343,7 +359,10 @@ public static class DebtEndpoints
             FinanceContract.Money(x.Amount), FinanceContract.Date(x.Date), x.RecordedAtUtc,
             x.AccountId, x.CreditCardId, x.PosSettlementId, FinanceContract.Money(x.InterestAmount),
             x.IsCancelled, x.CancelledAtUtc)).ToArray(),
-        FinanceContract.Money(debt.RemainingPrincipal));
+        FinanceContract.Money(debt.RemainingPrincipal),
+        debt.IsCredit,
+        debt.OpeningFee is decimal fee ? FinanceContract.Money(fee) : null,
+        debt.OpeningFeeCategoryId);
 
     private static bool TryMoney(string value, out decimal amount) =>
         FinanceContract.TryParseAmount(value, out amount) && amount > 0m;

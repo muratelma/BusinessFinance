@@ -33,8 +33,11 @@ public sealed class FinancialEntityMappingTests
         Assert.Null(debt.FindProperty(nameof(Debt.Status)));
         Assert.Null(payment.FindProperty(nameof(DebtPayment.SignedAccountEffect)));
 
+        // Kredinin açılış masrafı ikinci bir kategori bağıdır
+        // (`OpeningFeeCategoryId`); kaydın kendi kategorisi `CategoryId`.
         var categoryForeignKey = debt.GetForeignKeys().Single(
-            foreignKey => foreignKey.PrincipalEntityType.ClrType == typeof(Category));
+            foreignKey => foreignKey.PrincipalEntityType.ClrType == typeof(Category) &&
+                          foreignKey.Properties.Any(property => property.Name == nameof(Debt.CategoryId)));
         var counterpartyForeignKey = debt.GetForeignKeys().Single(
             foreignKey => foreignKey.PrincipalEntityType.ClrType == typeof(Counterparty));
         var debtForeignKey = payment.GetForeignKeys().Single(

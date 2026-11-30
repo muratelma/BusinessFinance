@@ -92,7 +92,9 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Ahmet Bakkal'), findsOneWidget);
-      expect(find.text('Ahmet Bakkal → Garanti POS'), findsOneWidget);
+      // Kartla tahsilde yer POS'tur (28 Kasım 2026 satır kuralı: tür • yer).
+      expect(find.textContaining('Tahsilat'), findsOneWidget);
+      expect(find.textContaining('Garanti POS'), findsOneWidget);
       expect(find.text('komisyon ₺15,00'), findsOneWidget);
     });
 

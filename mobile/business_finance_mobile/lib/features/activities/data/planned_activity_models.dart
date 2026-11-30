@@ -183,6 +183,7 @@ class PlannedActivity {
     this.trialIntent,
     this.trialReminderDays,
     this.isTrialFirstPayment = false,
+    this.isCredit = false,
   });
 
   factory PlannedActivity.fromJson(Map<String, dynamic> json) =>
@@ -216,6 +217,7 @@ class PlannedActivity {
         serviceKey: json['serviceKey'] as String?,
         trialIntent: json['trialIntent'] as String?,
         trialReminderDays: json['trialReminderDays'] as int?,
+        isCredit: json['isCredit'] as bool? ?? false,
       );
 
   final String plannedActivityId;
@@ -285,6 +287,9 @@ class PlannedActivity {
   final String? trialIntent;
   final int? trialReminderDays;
 
+  /// Borç taksidi bir banka kredisinin (`Kredi taksidi`).
+  final bool isCredit;
+
   bool get isTrialEnd => plannedKind == PlannedKind.trialEnd;
 
   /// Ekranın işareti (sunucudan gelmez): bu vade, deneme bitince başlayan
@@ -327,6 +332,7 @@ class PlannedActivity {
         trialIntent: trialIntent,
         trialReminderDays: trialReminderDays,
         isTrialFirstPayment: isTrialFirstPayment ?? this.isTrialFirstPayment,
+        isCredit: isCredit,
       );
 
   bool get needsAttention => readiness == PlannedReadiness.needsAttention;

@@ -59,6 +59,8 @@ class DebtEntrySubmitter {
           'paymentDate': draft.date,
           'description': draft.description,
           'clientRequestId': draft.clientRequestId,
+          // Avans ayrı kayıt değil, tahsilat ya da ödemenin işaretidir.
+          'isAdvance': true,
         });
       } else if (draft.kind == DebtEntryKind.sale ||
           draft.kind == DebtEntryKind.purchase) {
@@ -135,6 +137,11 @@ class DebtEntrySubmitter {
       'asOfDate': asOfDate,
       'planKind': planKind,
       'isCarriedOver': draft.carriedOver,
+      if (draft.isCredit) 'isCredit': true,
+      if (draft.openingFee != null) ...{
+        'openingFee': draft.openingFee,
+        'openingFeeCategoryId': draft.openingFeeCategoryId,
+      },
       if (draft.upfrontAmount != null)
         'upfrontPayment': {
           'amount': draft.upfrontAmount,

@@ -737,6 +737,7 @@ GoRouter createAppRouter({
                     recordPage: pages.record,
                     closedPage: pages.closed,
                     entryPage: pages.entry,
+                    openAdd: state.uri.queryParameters['add'] == '1',
                   ),
             authController,
           );
@@ -1613,6 +1614,7 @@ class _DebtBookPages {
     person: person,
     installments: start.installments,
     advanceSide: start.advanceSide,
+    credit: start.credit,
     changes: changes,
   );
 

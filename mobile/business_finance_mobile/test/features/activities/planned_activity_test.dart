@@ -386,6 +386,34 @@ void main() {
       expect(find.text('Ödedim ›'), findsOneWidget);
     });
 
+    // Kredinin taksidi `Kredi taksidi` yazar (sunucu `isCredit`; 30 Kasım
+    // 2026); öbür borç taksidi `Borç taksidi` kalır.
+    testWidgets('kredinin taksidi Kredi taksidi yazar', (tester) async {
+      await _pumpPageWith(
+        tester,
+        _FakeRepository(
+          page: _page([
+            _activity(
+              kind: PlannedKind.debtInstallment,
+              action: PlannedAction.payDebt,
+              actionTargetId: 'debt-1',
+              title: 'Taşıt kredisi',
+              isCredit: true,
+            ),
+            _activity(
+              kind: PlannedKind.debtInstallment,
+              action: PlannedAction.payDebt,
+              actionTargetId: 'debt-2',
+              title: 'Emre',
+            ),
+          ]),
+        ),
+      );
+
+      expect(find.textContaining('Kredi taksidi'), findsOneWidget);
+      expect(find.textContaining('Borç taksidi'), findsOneWidget);
+    });
+
     testWidgets('deneme bitişi tutarsız satırdır, Deneme etiketi taşır', (
       tester,
     ) async {
@@ -669,6 +697,7 @@ PlannedActivity _activity({
   PlannedTiming timing = PlannedTiming.upcoming,
   String dueDate = '2026-08-20',
   String title = 'Streaming',
+  bool isCredit = false,
 }) => PlannedActivity(
   plannedActivityId: '${kind.apiValue}-$dueDate-$title',
   plannedKind: kind,
@@ -690,6 +719,7 @@ PlannedActivity _activity({
   isPaymentObligation: isPaymentObligation,
   actionTargetId: actionTargetId,
   actionSequence: actionSequence,
+  isCredit: isCredit,
 );
 
 Map<String, dynamic> _json({

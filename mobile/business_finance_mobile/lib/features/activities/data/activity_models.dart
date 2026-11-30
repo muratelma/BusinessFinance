@@ -109,9 +109,10 @@ enum ActivityKind {
     (obligationSettlement, ActivityDirection.payable) => 'Ödeme',
     (counterpartyLoan, ActivityDirection.receivable) => 'Borç verdim',
     (counterpartyLoan, ActivityDirection.payable) => 'Borç aldım',
-    (counterpartyWriteOff, ActivityDirection.receivable) =>
-      'Alacaktan vazgeçme',
-    (counterpartyWriteOff, ActivityDirection.payable) => 'Bağışlanan borç',
+    // `Ne oldu?` panelinin adları (28 Kasım 2026): kullanıcı hangi seçenekle
+    // yazdıysa listede onu okur.
+    (counterpartyWriteOff, ActivityDirection.receivable) => 'Alacağı sildim',
+    (counterpartyWriteOff, ActivityDirection.payable) => 'Borç silindi',
     _ => label,
   };
 }
@@ -251,6 +252,13 @@ class FinancialActivity {
     this.transferredOn,
     this.settlementCount,
     this.dayCloseId,
+    this.counterpartyName,
+    this.installmentCount,
+    this.installmentNumber,
+    this.installmentsClosed,
+    this.serviceKey,
+    this.isAdvance = false,
+    this.isCredit = false,
   });
 
   factory FinancialActivity.fromJson(Map<String, dynamic> json) =>
@@ -289,6 +297,13 @@ class FinancialActivity {
         transferredOn: json['transferredOn'] as String?,
         settlementCount: json['settlementCount'] as int?,
         dayCloseId: json['dayCloseId'] as String?,
+        counterpartyName: json['counterpartyName'] as String?,
+        installmentCount: json['installmentCount'] as int?,
+        installmentNumber: json['installmentNumber'] as int?,
+        installmentsClosed: json['installmentsClosed'] as int?,
+        serviceKey: json['serviceKey'] as String?,
+        isAdvance: json['isAdvance'] as bool? ?? false,
+        isCredit: json['isCredit'] as bool? ?? false,
         direction: switch (json['direction']) {
           null => null,
           'receivable' => ActivityDirection.receivable,
@@ -369,6 +384,28 @@ class FinancialActivity {
   /// doludur. İkisi de tek başına iptal edilemez; gün sonu geri alınır.
   final String? dayCloseId;
 
+  /// Satırın kişisi (kişinin hesabındaki hareket ya da kaydın kişisi);
+  /// kişisiz kayıtta ve diğer türlerde `null`. Sunucu gönderir.
+  final String? counterpartyName;
+
+  /// Taksitli kaydın taksit sayısı (açılış ve taksit ödemesi satırında).
+  final int? installmentCount;
+
+  /// Ödeme tam olarak tek taksidi kapattıysa o taksidin sırası.
+  final int? installmentNumber;
+
+  /// Bu ödemeyle birlikte kapanmış taksit sayısı (halkanın dolu payı).
+  final int? installmentsClosed;
+
+  /// Abonelik planından gelen kayıtta hizmetin anahtarı (logo).
+  final String? serviceKey;
+
+  /// Avans olarak yazılmış tahsilat ya da ödeme (`Avans aldım / verdim`).
+  final bool isAdvance;
+
+  /// Banka kredisinin açılışı ya da taksidi (`Kredi çektim`).
+  final bool isCredit;
+
   /// Gün sonunun yazdığı kayıt (nakit satış ya da POS satışı).
   bool get isWrittenByDayClose => origin == ActivityOrigin.dayClose;
 
@@ -389,6 +426,27 @@ class FinancialActivity {
     (ActivityKind.accountTransaction, _)
         when effect == ActivityEffect.expense =>
       'Gider',
+    // Ayrı kaydın açılışı `Ne oldu?` seçeneğinin adıyla okunur: taksitli
+    // satış ya da alım, borç para (28 Kasım 2026).
+    (ActivityKind.debtOpening, _) when effect == ActivityEffect.income =>
+      installmentCount == null ? 'Veresiye satış' : 'Taksitli satış',
+    (ActivityKind.debtOpening, _) when effect == ActivityEffect.expense =>
+      installmentCount == null ? 'Vadeli alım' : 'Taksitli alım',
+    (ActivityKind.debtOpening, ActivityDirection.payable) =>
+      isCredit ? 'Kredi' : 'Borç aldım',
+    (ActivityKind.debtOpening, ActivityDirection.receivable) => 'Borç verdim',
+    // Ödeme tek taksidi kapattıysa sırası; yarım ya da birden çok taksitte
+    // türün adı.
+    (ActivityKind.debtPayment || ActivityKind.debtCollection, _)
+        when installmentNumber != null =>
+      '$installmentNumber. taksit',
+    // Avans ayrı kayıt değil, işarettir: `Ne oldu?` seçeneğinin adıyla okunur.
+    (ActivityKind.counterpartySettlement, ActivityDirection.receivable)
+        when isAdvance =>
+      'Avans aldım',
+    (ActivityKind.counterpartySettlement, ActivityDirection.payable)
+        when isAdvance =>
+      'Avans verdim',
     _ => kind.labelFor(direction),
   };
 

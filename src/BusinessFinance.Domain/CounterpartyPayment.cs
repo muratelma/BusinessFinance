@@ -66,6 +66,13 @@ public sealed class CounterpartyPayment
     /// </remarks>
     public Guid? PaidWithChargeId { get; }
 
+    /// <summary>
+    /// Avans (28 Kasım 2026): `Avans verdim / aldım` seçeneğiyle yazılan ödeme
+    /// ya da tahsilat. Sonraki satıştan düşer; ayrı kayıt türü değildir, bir
+    /// işarettir. İşaretlenmemiş ödemede boştur; eski kayıtta uydurulmaz.
+    /// </summary>
+    public bool? IsAdvance { get; private set; }
+
     public bool IsCancelled { get; private set; }
     public DateTimeOffset? CancelledAtUtc { get; private set; }
 
@@ -279,6 +286,17 @@ public sealed class CounterpartyPayment
         {
             throw new ArgumentException("A paid-now amount cannot be a card collection.");
         }
+    }
+
+    /// <summary>
+    /// Ödemeyi avans olarak işaretler; satışla birlikte yazılan peşin tutar
+    /// avans değildir (satışa bağlıdır). Geri yüklemede değer aynen konur.
+    /// </summary>
+    public void MarkAsAdvance(bool? isAdvance = true)
+    {
+        if (isAdvance == true && PaidWithChargeId is not null)
+            throw new InvalidOperationException("A payment made with a sale is not an advance.");
+        IsAdvance = isAdvance;
     }
 
     public void Cancel(DateTimeOffset cancelledAtUtc)

@@ -161,17 +161,17 @@ class DebtRecordView extends StatelessWidget {
 
   /// `2 taksit daha · son taksit 15 Mart 2027` (Y1).
 
-  IconData get _icon => record.isInstallment
-      ? (record.isInterestBearing
-            ? Icons.account_balance_outlined
-            : Icons.event_repeat)
-      : Icons.receipt_long_outlined;
+  /// Liste satırıyla aynı tür ve simge (`debtRecordKind`, §6.45).
+  IconData get _icon =>
+      debtRecordIcon(isCredit: record.isCredit, sourceType: record.sourceType);
 
   String get _kind {
-    if (record.isInstallment) {
-      return _receivable ? 'Taksitli satış' : 'Taksitli borç';
-    }
-    final kind = _receivable ? 'Veresiye satış' : 'Vadeli alım';
+    final kind = debtRecordKind(
+      isCredit: record.isCredit,
+      sourceType: record.sourceType,
+      side: record.side,
+      isInstallment: record.isInstallment,
+    );
     return record.counterpartyName == null ? '$kind · kişisiz' : kind;
   }
 

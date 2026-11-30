@@ -59,7 +59,8 @@ public sealed class MigrationHistoryTests
         "AddCounterpartyWriteOffsAndRemainderDiscounts",
         "AddSubscriptionsAndPlanRetirement",
         "AdoptSubscriptionCategories",
-        "AddRecurringStars"
+        "AddRecurringStars",
+        "AddCreditAndAdvanceMarks"
     ];
 
     [Fact]
@@ -1426,6 +1427,41 @@ public sealed class MigrationHistoryTests
             var sql = Assert.IsType<SqlOperation>(up[2]).Sql;
             Assert.Contains("[IsStarredInRecurring] = 0", sql, StringComparison.Ordinal);
             Assert.Contains("[IsStarredInSubscriptions] = 0", sql, StringComparison.Ordinal);
+        }
+    }
+
+    /// <summary>
+    /// Kredi işareti, açılış masrafı ve avans işareti eski kayıtta bilinmez:
+    /// dört kolon da boş olabilir ve varsayılansız eklenir (geçmiş uydurulmaz),
+    /// kısıtlar kolonlardan sonra gelir; işaretli kayıt varken geri dönüş durur.
+    /// </summary>
+    [Fact]
+    public void AddCreditAndAdvanceMarks_AddsNullableColumnsBeforeConstraints()
+    {
+        var migration = LoadMigrations(out var context).Single(entry =>
+            entry.Id.EndsWith("_AddCreditAndAdvanceMarks", StringComparison.Ordinal));
+        using (context)
+        {
+            var up = migration.Migration.UpOperations.ToList();
+            var columns = up.OfType<AddColumnOperation>().ToList();
+            Assert.Equal(
+                ["IsAdvance", "IsCredit", "OpeningFee", "OpeningFeeCategoryId"],
+                columns.Select(column => column.Name).Order(StringComparer.Ordinal).ToArray());
+            Assert.All(columns, column =>
+            {
+                Assert.True(column.IsNullable, column.Name);
+                Assert.Null(column.DefaultValue);
+            });
+            Assert.Empty(up.OfType<SqlOperation>());
+
+            var lastColumn = columns.Max(column => up.IndexOf(column));
+            Assert.All(up.OfType<AddCheckConstraintOperation>(), check =>
+                Assert.True(lastColumn < up.IndexOf(check), check.Name));
+            Assert.All(up.OfType<AddForeignKeyOperation>(), key =>
+                Assert.True(lastColumn < up.IndexOf(key), key.Name));
+
+            var guard = Assert.IsType<SqlOperation>(migration.Migration.DownOperations[0]);
+            Assert.Contains("THROW 50028", guard.Sql, StringComparison.Ordinal);
         }
     }
 

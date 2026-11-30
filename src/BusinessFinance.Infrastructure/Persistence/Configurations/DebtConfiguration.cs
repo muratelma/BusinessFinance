@@ -38,6 +38,17 @@ internal sealed class DebtConfiguration : IEntityTypeConfiguration<Debt>
                 "([IsCarriedOver] = 0 AND [SourceType] = 1 AND [OpeningAccountId] IS NOT NULL AND [CategoryId] IS NULL) OR " +
                 "([IsCarriedOver] = 0 AND [SourceType] IN (2, 3) AND [OpeningAccountId] IS NULL AND [CategoryId] IS NOT NULL)");
 
+            // Kredi yalnız alınan nakit borçtur; masraf açılışı olan kredide,
+            // çekilen tutardan küçük ve kategorisiyle birliktedir.
+            table.HasCheckConstraint(
+                "CK_Debts_Credit",
+                "[IsCredit] IS NULL OR ([IsCredit] = 1 AND [Direction] = 1 AND [SourceType] = 1)");
+            table.HasCheckConstraint(
+                "CK_Debts_OpeningFee",
+                "([OpeningFee] IS NULL AND [OpeningFeeCategoryId] IS NULL) OR " +
+                "([OpeningFee] > 0 AND [OpeningFee] < [Principal] AND [OpeningFeeCategoryId] IS NOT NULL AND " +
+                "[IsCredit] = 1 AND [IsCarriedOver] = 0)");
+
             // Borç gider, alacak gelir kaynaklı olabilir; tersi değil.
             table.HasCheckConstraint(
                 "CK_Debts_DirectionalSource",
@@ -72,6 +83,8 @@ internal sealed class DebtConfiguration : IEntityTypeConfiguration<Debt>
         builder.Property(debt => debt.CancelledAtUtc).HasColumnType("datetimeoffset");
         builder.Property(debt => debt.IsCarriedOver).IsRequired();
         builder.Property(debt => debt.PlanRevision).IsRequired();
+        builder.Property(debt => debt.IsCredit);
+        builder.Property(debt => debt.OpeningFee).HasPrecision(19, 4);
         // Kalan denetimi ile yazma aynı satırda sınanır (ADR 0021 İ6).
         builder.Property(debt => debt.Revision).IsRequired().IsConcurrencyToken();
         builder.Ignore(debt => debt.CurrentItems);
@@ -113,6 +126,11 @@ internal sealed class DebtConfiguration : IEntityTypeConfiguration<Debt>
             .HasForeignKey(debt => new { debt.UserId, debt.CategoryId })
             .HasPrincipalKey(category => new { category.UserId, category.Id })
             .OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Category>().WithMany()
+            .HasForeignKey(debt => new { debt.UserId, debt.OpeningFeeCategoryId })
+            .HasPrincipalKey(category => new { category.UserId, category.Id })
+            .OnDelete(DeleteBehavior.Restrict)
+            .IsRequired(false);
         builder.HasOne<Counterparty>().WithMany()
             .HasForeignKey(debt => new { debt.UserId, debt.CounterpartyId })
             .HasPrincipalKey(counterparty => new { counterparty.UserId, counterparty.Id })

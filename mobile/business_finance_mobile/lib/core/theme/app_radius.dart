@@ -31,6 +31,14 @@ abstract final class AppSizes {
   /// Düğme ve en küçük dokunma alanı.
   static const double button = 48;
 
+  /// Form alanının boyu (tek satırlı metin, tarih, seçici). Alana benzeyen
+  /// başka bir öğe (kredi türü kutusu, kişi alanı) bu boyda durur ki form
+  /// satırları eşit kalsın (kullanıcı, 30 Kasım 2026).
+  static const double fieldHeight = 56;
+
+  /// Form alanının içindeki simge ya da baş harf (hesap alanı, kişi alanı).
+  static const double fieldMark = 32;
+
   /// Menü ve seçici içindeki düğme (`Yeni ekle`).
   static const double menuButton = 40;
 

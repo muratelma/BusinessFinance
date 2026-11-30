@@ -1082,3 +1082,52 @@ Eksikler:
 - **Formda kredi dili yok:** `Kişi` yerine `Banka` (zorunlu), `Ad` zorunlu (öneri çipleri: İhtiyaç, Taşıt, Konut, İşletme kredisi), `Çekilen tutar`, `Taksit tutarı` ve `Taksit sayısı`, `İlk taksit günü`, `Paranın geçtiği hesap`, `Masraf` (isteğe bağlı); sunucu önizlemesi toplam geri ödemeyi ve `faiz ve masraflar` toplamını gösterir (tutar türetilmez, kullanıcının iki sayısının farkıdır). Form tasarım turunda.
 - **Kapsam dışı (ilk sürüm):** eşit olmayan taksit planı (K17), değişken faiz, KMH ve rotatif (hesabın eksi bakiyesi), kredi kartı nakit avansı (kart), sigortanın ayrı kaydı (taksit tutarına dahilse faiz ve masraflar içinde görünür).
 - **Taksit ödemesinin sırası:** ödeme taksitlere dağıtıldığı için tek taksidi kapatan ödemede `3. taksit` yazılabilir; birden çok ya da yarım taksitte `Taksit ödemesi`; halka o ödemeyle kapanan taksit sayısı kadar dolu.
+
+### 6.47 Uygulandı (28 Kasım 2026; commit yok)
+
+Önceki tur `d9c5692` ile commit edildi (tam testler temiz). Bu turda §6.45–§6.46
+kararları uygulandı; ayrıntı `documentation/financial-activity-api-contract.md`
+"Satır kuralının alanları", `debt-api-contract.md` "Kredi, açılış masrafı ve
+avans", `design-system.md` "Satır kuralı ve kaydın işareti".
+
+- **Sunucu:** akış satırında `counterpartyName`, `installmentCount`,
+  `installmentNumber`, `installmentsClosed`, `serviceKey`, `isAdvance`,
+  `isCredit` (sayfa okunduktan sonra eklenir); açılışın başlığı kaydın adı ve
+  yönü (A1); migration `AddCreditAndAdvanceMarks` (geliştirme ve
+  `BusinessFinanceApiSqlTests` veritabanına uygulandı); kredi işareti ve açılış
+  masrafı (hesap, gelir/gider, akış, kategori parçası, kullanım denetimi);
+  avans işareti; liste satırında `isCredit`, `sourceType`; yedek v17.
+- **İstemci:** `ActivityTile` satır kuralı ve tutar düzeni (A/A2/B/B3/B+),
+  kapsam simgesi (İşlemler), `AppRecordMark` ve `activityMark`; `Ne oldu?`
+  işaretleri (`DebtActionGlyph`; `Borç silindi` el sıkışma değil); kişi sayfası
+  satırı aynı kural ve işaretle (gri kapsül + taraf rozeti); ana listede
+  `Tür • kişi` ve halkanın içinde türün simgesi; `Kredi çektim` `isCredit`,
+  avans formu `isAdvance` gönderir. Tür adları: `Alacağı sildim` / `Borç
+  silindi`, `Avans aldım / verdim`, `Kredi`, `N. taksit`.
+- **Kontroller:** `flutter analyze` temiz; ilgili Flutter testleri geçti (425;
+  yeni 10); sunucu Domain 417, Application 439 geçti; API borç/akış/yedek
+  testleri SQL ile geçti (92 + kredi 3 + yedek). **Bu turun tam koşusu
+  yapılmadı** (commit'ten önce).
+- **Kalan (backlog 25):** Planlananlar'da `Kredi taksidi`; yedek v17 gidiş-dönüş,
+  migration, `MoneyFoundation_*`, Domain red ve `serviceKey` testleri; ayrıntı
+  panelinin başlık işareti; formda kredi masrafı alanı ve A2/A3 (form turu).
+- **Kullanıcı testi bekliyor:** emülatörde İşlemler (360/412 satırları), kişi
+  sayfası, ana liste, `Ne oldu?` simgeleri; yeni bir `Avans verdim` ve `Kredi
+  çektim` kaydı (eski kayıtlarda işaret yok).
+
+### 6.48 Yeni kişi paneli ve kredi formu (panolar 50–51; 30 Kasım 2026, karar bekliyor)
+
+Kullanıcı: kişi ekleme paneli iyi değil; eski kayıtlara kredi işareti konmaz, yeni kayıtlarla test edilir. Üreteç `tasarim-onizleme/borc-alacak-2026-11-30/_uretim/kredi1_test.dart`.
+
+- **Yeni kişi (pano 50):** Y1 (öneri) Tekrarlayanlar panellerinin dili: `AppSheetTitle` (`Yeni kişi` + `Adını kontrol edin ve kapsamını seçin.`), adın yanında baş harf, ad düzeltilebilir alan, kapsam iki `AppRadioCard` (`İşletme · Müşteri, tedarikçi, banka, usta`; `Şahsi · Aile, arkadaş, komşu`), `Kişiyi ekle`. Y2 kapsam parçalı düğme. Bugünkü not (`Tür listeyi böler…`) kalkar; ön değer kuralı değişmez.
+- **Kredi formu (pano 51):** başlık `Kredi çektim`; `Taksitli` anahtarı ve `Açıklama` yok. Sıra: `Banka` (kişi alanı), `Kredinin adı` + çipler (İhtiyaç, Taşıt, Konut, İşletme), `Kapsam`; `Çekilen para` (tutar, giren hesap, gün); `Geri ödeme` (taksit tutarı ve yardım satırı `Bankanın her ay çekeceği tutar; faiz içindedir.`, taksit sayısı, ilk taksit günü, ön değer bir ay sonra); kart: `Masraf kesildi` (masraf + kategori), `Uygulamadan önce oluştu`; özet (sunucu önizlemesi): hesaba geçen, geri ödenecek, faiz ve masraflar, takvimin ilk üç satırı. Banka seçici bugünkü kişi seçicisi, başlık `Banka`.
+
+**Kullanıcı (50–51):** Yeni kişi **Y1**. Kredi: banka seçicide tüm kişiler çıkıyor, yalnız bankalar nasıl gösterilir; tür çipleri iyi değil; kişi alanı büyük duruyor; `Giren hesap` durumu anlatmıyor. İkinci tur (üreteç `kredi2_test.dart`):
+- **Banka seçici (pano 52, B1 öneri):** üstte `Bankalarınız` (kredisi olan ya da adı katalogdaki bir bankayla eşleşen kişiler), altında `Diğer bankalar` (uygulamanın bildiği banka adları; abonelikteki hizmet kataloğu gibi). Katalogdan seçilen banka kişi olarak eklenir, kapsamı `İşletme`. Arama bankaları ve kişileri birlikte süzer; hiçbiri değilse `“…” ekle` → Yeni kişi (Y1).
+- **Kredi formu (pano 53):** T1 (öneri) `Kredi türü` dört kutu (İhtiyaç, Taşıt, Konut, İşletme); seçilince ad `<Tür> kredisi` olarak dolar (değiştirilebilir) ve kapsam türden gelir (İşletme → İşletme, diğerleri → Şahsi; çiple değiştirilebilir, `Kredi türünden geldi; değiştirebilirsiniz.`). T2 tür açılır alan. Banka alanı öbür alanlarla aynı boyda (24 dp baş harf, `AppSizes.infoCapsule`). `Giren hesap` → `Paranın yattığı hesap`.
+
+**Kullanıcı (52–53):** B1 ve T1 kabul; kutular çok büyük, kapsam kötü; kişi alanı 56 dp'den yüksek. Ölçüm: formdaki kişi alanı 80 dp (öbür alanlar 56); içindeki 40 dp daire tek başına alanı 72'ye çıkarıyor. Üçüncü tur (pano 54, `kredi3_test.dart`): tür kutuları alan boyunda (56; uygulamada yeni ad `AppSizes.fieldHeight`), simge 20, ad 12; üst etiket parçalı düğmeninki (13 soluk); kapsam `Kişi oluştur`daki açılır alan, altında `Kredi türünden geldi`; banka alanında 24 dp baş harf (alan 56). Banka listesi (B1) yalnız `Kredi çektim`te; öbür seçicilerde eklenmiş bankalar sıradan kişi gibi görünür.
+
+**Karar ve uygulama (30 Kasım 2026, kullanıcı):** Y1, B1, T1 (alan boyunda), kişi alanı 56 dp bütün formlarda, `Borç aldım` açıklaması `Bir kişiden aldığım para`. Banka listesi yalnız `Kredi çektim`te; eklenmiş bankalar öbür seçicilerde sıradan kişi. **Kapsam türden yalnız İşletme (İşletme) ve Konut (Şahsi) için gelir; İhtiyaç ve Taşıt iki kapsamda da olabilir, kullanıcı seçer** (kullanıcı: diğerleri hem işletme hem şahsi olabilir). Özet bölümü kayıt sayfasının `Taksitler` kartının diliyle yeniden kuruldu (üç sayı + gün yapraklı ilk üç taksit + `N taksit daha`; kullanıcı: "daha iyi yapılabiliyorsa uygula"). Sunucu: önizleme `principal` ve `openingFee` alır, `netToAccount` ve `interestAndFees` döner. Kod: `CreditEntryFormView`, `CreditKindTiles`, `CreditPreviewCard`, `DebtPersonField`, `PersonInitials.small`, `bank_catalog.dart`, `AppSizes.fieldHeight`, `AppTextSizes.glyphRatio`. Commit yok.
+
+**Dördüncü tur (30 Kasım 2026, kullanıcı, emülatör):** banka/kişi alanı hesap alanının ölçüsüne getirildi (32 dp baş harf `AppSizes.fieldMark`, ad 15/600; alan yine 56 dp; kullanıcı: logo öbür logolu satırlardan küçük). `Enpara.com` → `Enpara`. Kapsamın ön değeri: İhtiyaç ve Konut Şahsi (bankanın bireysel ürünleri), İşletme İşletme, Taşıt'ta kullanıcı seçer; `Kredi türünden geldi` satırı kalktı (kullanıcı: alan hemen altta, açıklama gereksiz). Taksit tutarı: boşken etiket `Taksit tutarı (faiz dahil)`, yazılınca `Taksit tutarı`; yardım satırı kalktı (kullanıcı önerisi). Özet "çok beyaz" bulundu: kaydedilince açılacak kayıt sayfasının diliyle yeniden kuruldu (`DebtSummaryCard`: halka + banka, `Geri ödenecek · N taksit`, büyük tutar, gri bölümde `Hesaba geçen` / `Faiz ve masraflar`; altında `Taksitler` kartı). `İşlem ekle → Borç veya alacak` borç-alacağın `Ne oldu?` paneline bağlandı; `Kimden?`/`Kime?` paneline arama ve `Diğer kişiler` geldi (kullanıcı: tam sayfa açılıyor, arama yok). Banka logoları kullanıcıya soruldu (karar bekliyor).

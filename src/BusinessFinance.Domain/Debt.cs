@@ -136,6 +136,22 @@ public sealed class Debt
     public int PlanRevision { get; private set; }
 
     /// <summary>
+    /// Banka kredisi (28 Kasım 2026): `Kredi çektim` işaretler. İşaretlenmemiş
+    /// kayıtta boştur; eski kayıtta uydurulmaz.
+    /// </summary>
+    public bool? IsCredit { get; private set; }
+
+    /// <summary>
+    /// Kredinin açılışında bankanın kestiği masraf (dosya, tahsis ücreti).
+    /// Hesaba çekilen tutar eksi masraf geçer; masraf açılış günü gider olarak
+    /// tanınır ve kaydın parçasıdır (transfer masrafı gibi). Yoksa boş.
+    /// </summary>
+    public decimal? OpeningFee { get; private set; }
+
+    /// <summary>Açılış masrafının gider kategorisi; masraf varken doludur.</summary>
+    public Guid? OpeningFeeCategoryId { get; private set; }
+
+    /// <summary>
     /// Her değişiklikte artan sürüm. Kalan denetimi ile yazma aynı satırda
     /// sınanır: eşzamanlı iki kapanış kalanı aşamaz (ADR 0021 İ6).
     /// </summary>
@@ -899,6 +915,48 @@ public sealed class Debt
     /// kaydı listede ayırt eden tek şey adı olduğu için orada boş kalamaz
     /// (CB24). Kapanmış kaydın adı da düzeltilebilir.
     /// </summary>
+    /// <summary>
+    /// Kaydı banka kredisi olarak işaretler; varsa açılış masrafını bağlar.
+    /// Yalnız alınan nakit borç kredidir. Masraf çekilen tutardan küçüktür,
+    /// devredilmiş kredide yoktur (açılış yazılmaz) ve gider kategorisi ister.
+    /// </summary>
+    public void MarkAsCredit(decimal? openingFee, Category? feeCategory)
+    {
+        if (IsCancelled) throw new InvalidOperationException("A cancelled debt cannot change.");
+        if (Direction != DebtDirection.Payable || SourceType != DebtSourceType.Cash)
+            throw new InvalidOperationException("Only borrowed money is a credit.");
+        if (openingFee is decimal fee)
+        {
+            if (IsCarriedOver)
+                throw new InvalidOperationException("A carried-over credit records no opening fee.");
+            if (fee <= 0m || decimal.Round(fee, 4) != fee || fee >= Principal.Amount)
+                throw new ArgumentOutOfRangeException(nameof(openingFee), "The fee must be positive and below the principal.");
+            ArgumentNullException.ThrowIfNull(feeCategory);
+            if (feeCategory.UserId != UserId || feeCategory.Type != CategoryType.Expense || !feeCategory.IsActive)
+                throw new ArgumentException("The fee needs an active expense category of the user.", nameof(feeCategory));
+            if (feeCategory.DefaultScope is TransactionScope side && side != Scope)
+                throw new ArgumentException("The fee category belongs to the other side.", nameof(feeCategory));
+            OpeningFee = fee;
+            OpeningFeeCategoryId = feeCategory.Id;
+        }
+        else if (feeCategory is not null)
+        {
+            throw new ArgumentException("A fee category needs a fee.", nameof(feeCategory));
+        }
+
+        IsCredit = true;
+    }
+
+    /// <summary>Yedekten kredinin işaretini ve masrafını aynen geri koyar.</summary>
+    public void RestoreCredit(bool? isCredit, decimal? openingFee, Guid? openingFeeCategoryId)
+    {
+        if ((openingFee is null) != (openingFeeCategoryId is null))
+            throw new ArgumentException("A fee and its category come together.");
+        IsCredit = isCredit;
+        OpeningFee = openingFee;
+        OpeningFeeCategoryId = openingFeeCategoryId;
+    }
+
     public void Rename(string? description)
     {
         if (IsCancelled) throw new InvalidOperationException("A cancelled debt cannot change.");
@@ -1119,6 +1177,16 @@ public sealed class Debt
 
         ApplySplits();
     }
+
+    /// <summary>
+    /// Kredinin açılış özeti (yeni kayıt formunun önizlemesi): hesaba geçen
+    /// çekilen eksi masraftır; faiz ve masraflar geri ödenecek ile çekilenin
+    /// farkı artı masraftır. İkisi de kullanıcının yazdığı sayılardan çıkar;
+    /// oran türetilmez.
+    /// </summary>
+    public static (decimal NetToAccount, decimal InterestAndFees) OpeningSummary(
+        decimal principal, decimal totalRepayment, decimal openingFee) =>
+        (principal - openingFee, totalRepayment - principal + openingFee);
 
     /// <summary>
     /// Planın tek kuralı: toplam taksit sayısına eşit bölünür (dört
