@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../../core/models/transaction_scope.dart';
 import '../../../core/network/api_exception.dart';
+import '../../../core/presentation/cancelled_visibility.dart';
 import '../../../core/presentation/financial_data_changes.dart';
 import '../../../core/presentation/scope_controller.dart';
 import '../data/activity_models.dart';
@@ -12,6 +13,7 @@ class ActivityController extends ChangeNotifier {
     this._repository, {
     this.financialDataChanges,
     this.scopeController,
+    this.cancelledVisibility,
     this.observeChanges = true,
   }) : _seenRevision = financialDataChanges?.activityFeedRevision ?? 0,
        _seenScope = scopeController?.scope {
@@ -19,7 +21,16 @@ class ActivityController extends ChangeNotifier {
       financialDataChanges?.addListener(_handleFinancialDataChanged);
     }
     scopeController?.addListener(_handleScopeChanged);
+    final visibility = cancelledVisibility;
+    if (visibility != null) {
+      filter = filter.copyWith(includeCancelled: visibility.show);
+      visibility.addListener(_handleCancelledVisibility);
+    }
   }
+
+  /// Ortak `İptal edilenleri göster` seçimi; başka bir listede değişirse bu
+  /// liste de yeniden okunur.
+  final CancelledVisibility? cancelledVisibility;
 
   final ActivityRepositoryContract _repository;
   final FinancialDataChanges? financialDataChanges;
@@ -204,7 +215,17 @@ class ActivityController extends ChangeNotifier {
 
   Future<void> applyFilter(ActivityFilter value) async {
     filter = value;
+    // Önce liste, sonra ortak seçim: dinleyici filtrenin zaten güncel
+    // olduğunu görür ve ikinci kez okumaz.
+    await cancelledVisibility?.set(value.includeCancelled);
     await load();
+  }
+
+  void _handleCancelledVisibility() {
+    final show = cancelledVisibility!.show;
+    if (show == filter.includeCancelled) return;
+    filter = filter.copyWith(includeCancelled: show);
+    if (!isLoading) load();
   }
 
   Future<void> selectQuickFilter(ActivityQuickFilter value) =>
@@ -224,7 +245,11 @@ class ActivityController extends ChangeNotifier {
   }
 
   Future<void> clearAdvancedFilters() => applyFilter(
-    ActivityFilter(quickFilter: filter.quickFilter, search: filter.search),
+    ActivityFilter(
+      quickFilter: filter.quickFilter,
+      search: filter.search,
+      includeCancelled: filter.includeCancelled,
+    ),
   );
 
   void _handleScopeChanged() {
@@ -256,6 +281,7 @@ class ActivityController extends ChangeNotifier {
   void dispose() {
     financialDataChanges?.removeListener(_handleFinancialDataChanged);
     scopeController?.removeListener(_handleScopeChanged);
+    cancelledVisibility?.removeListener(_handleCancelledVisibility);
     super.dispose();
   }
 }

@@ -436,7 +436,9 @@ public static class FinancialActivityEndpoints
             activity.InstallmentsClosed,
             activity.ServiceKey,
             activity.IsAdvance,
-            activity.IsCredit);
+            activity.IsCredit,
+            activity.PaidWithTitle,
+            activity.PaidWithDate is DateOnly paidWith ? FinanceContract.Date(paidWith) : null);
     }
 
     private static bool TryParseOptionalDate(string? value, out DateOnly? date)

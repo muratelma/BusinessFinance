@@ -296,7 +296,16 @@ public sealed record FinancialActivityRow(
     bool IsAdvance = false,
 
     /// <summary>Banka kredisinin açılışı ya da taksidi.</summary>
-    bool IsCredit = false);
+    bool IsCredit = false,
+
+    /// <summary>
+    /// Satışla ya da alımla aynı yazmada alınan/ödenen peşin tutarın
+    /// tahsilat/ödeme satırında bağlı olduğu kaydın adı (açıklaması, yoksa
+    /// kategorisi) ve günü. Tür `Tahsilat` / `Ödeme` kalır; bağ ayrıntıda
+    /// yazılır (30 Kasım 2026). Diğer satırlarda <c>null</c>.
+    /// </summary>
+    string? PaidWithTitle = null,
+    DateOnly? PaidWithDate = null);
 
 /// <summary>
 /// Bakiyesi gösterilen yer: bir hesap, bir kredi kartı, bir karşı tarafın

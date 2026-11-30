@@ -119,7 +119,9 @@ void main() {
     expect(find.textContaining('Banka → Nakit'), findsOneWidget);
   });
 
-  testWidgets('marks a cancelled movement in words, not only by fading it', (
+  // İptal edilen satır soluk ve tutarı çizilidir; altına yazı eklenmez,
+  // ekran okuyucu `İptal edildi` der (kullanıcı, 30 Kasım 2026).
+  testWidgets('marks a cancelled movement without an extra line', (
     tester,
   ) async {
     await _pump(
@@ -137,7 +139,18 @@ void main() {
       ),
     );
 
-    expect(find.text('İptal edildi'), findsOneWidget);
+    expect(find.text('İptal edildi'), findsNothing);
+    final struck = tester
+        .widgetList<Text>(find.byType(Text))
+        .where(
+          (text) =>
+              (text.style?.decoration ?? TextDecoration.none).contains(
+                TextDecoration.lineThrough,
+              ) ||
+              (text.textSpan?.style?.decoration ?? TextDecoration.none)
+                  .contains(TextDecoration.lineThrough),
+        );
+    expect(struck, isNotEmpty);
   });
 
   testWidgets('describes a row in one sentence for a screen reader', (

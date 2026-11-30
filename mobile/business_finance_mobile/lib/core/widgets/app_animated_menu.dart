@@ -81,6 +81,12 @@ class _AppAnimatedMenuState extends State<AppAnimatedMenu>
   /// Ekranın kenarına bırakılan pay.
   static const _margin = AppSpacing.medium;
 
+  /// Yukarı açılan menünün alanın üst kenarından ek uzaklığı: çerçeveli
+  /// alanın başlığı kutunun üst çizgisinin üstüne taşar; menü (ve arası)
+  /// onu örtmesin (kullanıcı, 30 Kasım 2026: `Paranın yattığı hesap`
+  /// başlığının üst yarısı kesiliyordu).
+  static const _labelOverhang = AppSpacing.small;
+
   final _portal = OverlayPortalController();
   final _link = LayerLink();
   final _fieldKey = GlobalKey();
@@ -181,7 +187,7 @@ class _AppAnimatedMenuState extends State<AppAnimatedMenu>
     return (
       box: box,
       below: limit - bottom - _gap - _bottomMargin,
-      above: top - media.padding.top - _gap - _margin,
+      above: top - media.padding.top - _gap - _labelOverhang - _margin,
     );
   }
 
@@ -413,29 +419,32 @@ class _AppAnimatedMenuState extends State<AppAnimatedMenu>
         // Alan ile menü arasındaki 8 dp: alanın durduğu yüzeyin rengiyle
         // kapanır. Saydam kalınca alttaki alanın başlığı aradan görünüyordu
         // (kullanıcı, 25 Kasım 2026).
-        CompositedTransformFollower(
-          link: _link,
-          showWhenUnlinked: false,
-          targetAnchor: _below ? Alignment.bottomLeft : Alignment.topLeft,
-          followerAnchor: _below ? Alignment.topLeft : Alignment.bottomLeft,
-          offset: Offset(_dx, _below ? _dy : 0),
-          child: IgnorePointer(
-            child: FadeTransition(
-              opacity: _motion,
-              child: SizedBox(
-                width: _width,
-                height: _gap,
-                child: ColoredBox(color: _surface ?? surfaces.card),
+        // Yalnız aşağı açılışta: yukarıda bu şerit alanın kendi başlığını
+        // örterdi.
+        if (_below)
+          CompositedTransformFollower(
+            link: _link,
+            showWhenUnlinked: false,
+            targetAnchor: Alignment.bottomLeft,
+            followerAnchor: Alignment.topLeft,
+            offset: Offset(_dx, _dy),
+            child: IgnorePointer(
+              child: FadeTransition(
+                opacity: _motion,
+                child: SizedBox(
+                  width: _width,
+                  height: _gap,
+                  child: ColoredBox(color: _surface ?? surfaces.card),
+                ),
               ),
             ),
           ),
-        ),
         CompositedTransformFollower(
           link: _link,
           showWhenUnlinked: false,
           targetAnchor: _below ? Alignment.bottomLeft : Alignment.topLeft,
           followerAnchor: _below ? Alignment.topLeft : Alignment.bottomLeft,
-          offset: Offset(_dx, _below ? _gap + _dy : -_gap),
+          offset: Offset(_dx, _below ? _gap + _dy : -_gap - _labelOverhang),
           child: SizedBox(
             width: _width,
             child: AppMenuFade(

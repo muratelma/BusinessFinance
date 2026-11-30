@@ -36,9 +36,14 @@ kullanıcıya sorulmaz.
 | 6 | Flutter: kişi sayfası, tahsilat ve ödeme | **Bitti** (23 Kasım): kişi sayfası, `Tahsilat` / `Ödeme`, hareket süzgeci, iptal, indirim; borç para ve vazgeçme akış türleri. Faz 5 ile tek commit |
 | 7 | Flutter: yeni kayıt ve kayıt sayfası | **Bitti** (23 Kasım), commit `15b1d09`: `Ne oldu?` → form (kişi seçici, peşin, taksitli + sunucudan önizleme, uygulamadan önce), kayıt sayfası (ödeme, geri alma, plan, indirim, iptal); sunucuda takvim önizlemesi ve taksit tutarı |
 | 8 | Eski yolların kalkması | **Bitti** (23 Kasım): istemci bağlantıları ve eski sayfaların silinmesi, sunucu S9, satış iptalinde peşin sorusu, `MoneyFoundation_*` genişletmesi (net varlık hatası bulundu ve düzeltildi). Tek commit |
-| 9 | Kabul turu ve kapanış | Başlamadı |
+| 9 | Kabul turu ve kapanış | **Bitti** (30 Kasım 2026): §9 senaryoları gerçek API'de (79/79), yedek gidiş-dönüş, okuma taraması; kullanıcı kararları (K15, Faz 8'in iki sapması onaylandı; peşin tahsilat `Tahsilat` kalır, bağlı satış ayrıntıda); belge kapanışı. **Borç-alacak işi kapandı** |
 
 ## Sıradaki tek görev
+
+> **30 Kasım 2026 · Borç-alacak kapandı.** Faz 9 bitti; bu klasörde sıradaki
+> görev yok. Açık kalan fikirler `Sonra` listesinde ve `docs/backlog.md`te.
+> Aşama 06.3'te sıradaki iş Kasa (`stages/06.3-kasa/README.md`). Aşağıdaki
+> notlar geçmiştir.
 
 > **Devir: `research/DEVIR-2026-11-28-borc-alacak.md`** (27 Kasım gecesi →
 > 28 Kasım). Kişi ve kayıt sayfaları, paneller, boş süzgeç yerleşimi, kaydın
@@ -620,3 +625,21 @@ formu turu; §1.5 devir).
 **30 Kasım 2026 (gece) — geçişler, kısayollar, banka logoları; formlar panosu.** Kullanıcı: `+` menüsünden açılan sayfalar "pat diye" geçiyor; kart ve tekrarlayan kısayolları genel sayfayı açıyor. Android sayfa geçişi `FadeForwards`; kart ödemesi ve tekrarlayan kısayolları doğrudan panelleri açar; banka logoları App Store'dan (resmî satıcılar doğrulandı). Formlar panosu 55 (F1 öneri / F2), karar bekliyor.
 
 **30 Kasım 2026 (gece, devam).** F1 formları, tek kartlı özet, kart ödemesi kısayolu (kart seçim paneli, bir kez), `Ne eklemek istiyorsunuz?` paneli panodaki ölçüye. Sıradaki: kullanıcının emülatör testi, sonra Faz 9 kabul turu.
+
+### 30 Kasım 2026 (gece) — Faz 9: kabul senaryoları
+
+Kullanıcı: ekranlar emülatörde test ede ede gidildi; genel senaryolarla para doğrulaması yapılsın, hatalar giderilsin; her düzeltmede yalnız ilgili testler.
+
+- **Senaryolar (`02-TASARIM.md` §9) gerçek API'de**, yeni sentetik hesapta (`faz9-…@example.test`; test hesabına dokunulmadı), her senaryo kendi kişisi ve hesabıyla, gelir/gider öncesi–sonrası farkıyla: 1–11, 13, 14, 16–27, 29–31 → **79 denetimin 79'u doğru** (iki satır yalnız betiğin sayı yazımıydı). Kredi kartıyla taksit ödemesinde gider yalnız faiz payı (12 × 1.000'lik 10.000 kredide ilk taksit 292,29).
+- **Otomatik testlerde olanlar:** 12 (gün sonunda sayılmış satış iptali, `DayCloseDeferredSalesEndpointTests`), 15 (eski yedek, `DebtBackupV13Tests`); tam koşuda geçiyor. 28 (çek) ayrı bir uygulama yolu değil: çekin günü alımın vadesi olarak yazılır.
+- **Yedek gidiş-dönüş:** senaryo hesabının yedeği yeni hesaba geri yüklendi; borç ve alacak toplamları, kayıt sayısı, Kasım geliri ve gideri, hesap ve kart bakiyeleri, kişilerin tutarları birebir aynı.
+- **Okuma taraması:** 27 kişi sayfası ve hareket bakiyeleri, 7 kayıt ayrıntısı, 51 akış satırı ve işlem sonrası bakiyeleri, planlananlar (kişi vadeleri dahil), yaklaşan ödemeler, eski liste ucu, kapananlar — hata yok. Aynı yanıtlar istemci modelleriyle ayrıştırıldı (borç defteri, akış, planlanan, kişi sayfası, kayıt): hata yok; akış ve planlanan türlerinin hepsini istemci tanıyor.
+- **Bulunan hata:** yok (bu turda kod değişmedi). Betikler: oturumun scratchpad'inde `py/faz9.py`, `faz9b.py`, `faz9c.py`.
+- **Kalan (Faz 9 kapanışı):** belge tutarlılık taraması (`architecture.md`, `05-EKRAN-TASARIMI.md` başı, `CLAUDE.md` özeti, durum tablosu, Grup 8 kapanışı) ve kullanıcıya bırakılan kararlar (K15 hareket süzgeci, Faz 8'in iki sapması, peşin tahsilatın akıştaki adı).
+
+### 30 Kasım 2026 (gece) — Faz 9: kararlar ve kapanış
+
+- **Kullanıcı kararları:** (1) kişi hareketleri varsayılan dönem `Tümü`, tür `Hepsi` (zaten böyleydi; K15 sapması onaylandı); panel `Hareketleri filtrele`, işletmesi olmayan kullanıcının liste hapı `Filtrele`. (2) `Kişiyi sil` / `Yeniden etkinleştir`: 27 Kasım'da `Kişi yönetimi` bölümünde onaylanmıştı; sapma kapandı. (3) Hatırlatmalarda kişinin vadeleri ve `Ödenecek borçlar` adı kalır. (4) Satışla alınan peşin: kullanıcı "araştır, en uygun çözümü uygula" dedi. Paraşüt, QuickBooks ve Zoho Books'ta faturayla birlikte alınan para ayrı bir tür adı almıyor, faturaya bağlı tahsilat olarak kalıyor. Uygulanan: satır `Tahsilat` / `Ödeme` kalır, ayrıntıda `Satış` / `Alım` satırı bağlı kaydın adını ve gününü yazar (sunucu `paidWithTitle` / `paidWithDate`, sorgu sayısı değişmedi).
+- **Kontrolde bulunan ve düzeltilen:** satış `Yalnız satışı` ile iptal edilince bırakılan peşin tahsilat hâlâ iptal edilmiş satışa bağlı yazıyordu. Artık bağ yalnız satış duruyorsa gelir (API testi eklendi). İstemcide `Satış` / `Alım` satırı için widget testi eklendi.
+- **Belgeler:** API sözleşmesi, `architecture.md`, `flows.md`, `design-system.md`, `05-EKRAN-TASARIMI.md` başı (güncel hâl §6), Sapmalar tablosu (Faz 8'in iki satırı onaylandı), `CLAUDE.md` özeti, Grup 8 notu, `docs/project-status.md`.
+- **Kullanıcının emülatör turu (aynı gece):** yukarı açılan hesap menüsü alanın başlığını örtüyordu (düzeldi, ortak menü). İşlemler'de iptal edilen satır kişi sayfasındaki gibi soluk ve tutarı çizili, altına `İptal edildi` yazılmaz. Ortak `İptal edilenleri göster` seçimi (kullanıcı kararı): İşlemler ve kişinin hareketleri aynı seçimi okur, telefonda hatırlanır, varsayılanı kapalı, açıklamasız anahtar (`AppFilterSwitchRow`). İşlemler'in filtre paneli `AppFilterSheet`e taşındı (`İşlemleri filtrele`, `Nötr` → `Para hareketi`). Satış ve peşin tahsilatın sırası: aynı anda yazıldıkları için satış üstte, tahsilat altında (değişmedi). Peşin notu kısaldı ve alımda da var: renkli bilgi kutusu (`AppInlineNotice`, teslim simgesi), `Mal henüz teslim edilmediyse bu kayıt yerine **Avans aldım**'ı kullanın.` (alımda `teslim alınmadıysa … **Avans verdim**`). Düğme boşluğu: `Avans aldım / verdim` formunda ve tam genişlik düğmeli panellerde (`Borcu sil` vb.) son alanın alt boşluğu düğmeye eklenmiyor.

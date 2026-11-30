@@ -2285,6 +2285,8 @@ Kararlar `stages/06.3-borc-alacak/05-EKRAN-TASARIMI.md` §6.10–§6.21 (panolar
   (renkli hâli karşılaştırılacak).
 - **`DebtListControl`**: listenin ilk başlığındaki hap; süzgeç simgesi ve seçili
   kapsam. Kapsam `Hepsi` değilse ya da süzgeç açıksa dolu; süzgeçte nokta.
+  Kapsamı görünmeyen kullanıcıda hap `Filtrele` yazar; kişi hareketlerinin
+  paneli `Hareketleri filtrele` (öbür panellerle aynı fiil; 30 Kasım 2026).
 - **Satır** (`DebtBookItemRow`, `DebtPersonRow`): 40 dp renkli baş harf
   (`PersonInitials`, abonelik tonları) ya da ikon kapsülü; ad ve kalan;
   ikinci satırda kapsam simgesi (`DebtScopeIcon`: dükkân İşletme, kişi Şahsi)
@@ -2617,6 +2619,26 @@ Kullanıcının emülatör incelemesinden; panolar ve kareler
   `Kayıt` bölümünde tarih ve karşı taraf; `İndirim yap` ve `İptal et` yan
   yana. İşlemler'deki öbür ayrıntılar değişmedi (ortak panel İşlemler turunda
   ele alınacak).
+- **`AppFilterSwitchRow`** (`app_filter_sheet.dart`): filtre panelinin
+  sonundaki görünüm anahtarı; bölümlerden ince çizgiyle ayrılır, ad bölüm
+  başlığının yazısıyla ve açıklamasız, satırın tamamı dokunulabilir. İlk
+  kullanımı `İptal edilenleri göster` (İşlemler, kişinin hareketleri; ortak
+  seçim `CancelledVisibility`). İşlemler'in paneli de artık `AppFilterSheet`.
+- **İptal edilen satır** (`ActivityTile`, `DebtLedgerRow`): soluk, tutar
+  üstü çizili; altında `İptal edildi` çipi yoktur (30 Kasım 2026). Ekran
+  okuyucu cümlesi `İptal edildi` der.
+- **Son alan ile düğme** (30 Kasım 2026): tam genişlik düğmeli panelde
+  (`AppFormSheet.fullWidthSubmit`) son alanla düğme arası gövdenin alt payıdır
+  (16); son öğe `AppFormField` ise kendi alt boşluğu düşer. Sayfa formunda
+  son öğe ile `Kaydet` arası `AppGaps.section`; son alan `AppFormField`'a
+  sarılmaz (`Avans aldım / verdim`).
+- **Yukarı açılan menü** (`AppAnimatedMenu`): alanın üst çizgisinin üstüne
+  taşan başlığı örtmemek için 8 dp daha yukarıda biter; alanla menü arasındaki
+  dolgu şeridi yalnız aşağı açılışta çizilir.
+- **Peşin tahsilatın ayrıntısı** (`paidWithTitle` dolu `Tahsilat` / `Ödeme`):
+  `Karşı taraf`ın altında aynı satır dilinde `Satış` (etiket simgesi) ya da
+  `Alım` (çanta simgesi) ve `Koltuk takımı · 30 Kas`. Satırın kendisi
+  değişmez.
 - **Kişi oluştur** (`CounterpartyEditPage.create`): Kişiler başlığındaki
   simgeyle açılır; ad, kapsam, uygulamadan önceki bakiye, `Kişiyi oluştur`.
   Not ve kişi yönetimi yalnız düzenlemededir; not alanı tek satırdır.

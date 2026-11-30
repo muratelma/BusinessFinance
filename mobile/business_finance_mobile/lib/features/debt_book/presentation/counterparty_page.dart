@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/formatters/money_text.dart';
+import '../../../core/presentation/cancelled_visibility.dart';
 import '../../../core/presentation/financial_data_changes.dart';
 import '../../../core/presentation/scope_controller.dart';
 import '../../../core/widgets/app_adaptive_sheet.dart';
@@ -68,6 +69,7 @@ class _CounterpartyPageState extends State<CounterpartyPage> {
         widget.repository,
         counterpartyId: widget.counterpartyId,
         changes: widget.changes,
+        cancelledVisibility: context.read<CancelledVisibility?>(),
       );
 
   /// Ayrıntı paneli ve iptal için; akışı kendisi izlemez.
@@ -220,8 +222,11 @@ class _CounterpartyPageState extends State<CounterpartyPage> {
             filterActive: !_controller.filter.isEmpty,
             filterLabels: () => _controller.filter.labels,
             onFilter: () => _filter(page),
-            onClearFilter: () =>
-                _controller.applyFilter(const PersonMovementFilter()),
+            onClearFilter: () => _controller.applyFilter(
+              PersonMovementFilter(
+                includeCancelled: _controller.filter.includeCancelled,
+              ),
+            ),
             onLoadMore: _controller.loadMore,
             onOpen: _openMovement,
           ),
@@ -480,13 +485,19 @@ class _MovementFilterSheetState extends State<_MovementFilterSheet> {
   late PersonMovementPeriod _period = widget.initial.period;
   late PersonMovementKind _kind = widget.initial.kind;
   late DebtSide? _side = widget.initial.side;
+  late bool _cancelled = widget.initial.includeCancelled;
 
-  PersonMovementFilter get _value =>
-      PersonMovementFilter(period: _period, kind: _kind, side: _side);
+  PersonMovementFilter get _value => PersonMovementFilter(
+    period: _period,
+    kind: _kind,
+    side: _side,
+    includeCancelled: _cancelled,
+  );
 
   @override
   Widget build(BuildContext context) => AppFilterSheet(
-    title: 'Hareketleri süz',
+    // Öbür süzgeç panelleriyle aynı fiil (kullanıcı, 30 Kasım 2026).
+    title: 'Hareketleri filtrele',
     onReset: _value.isEmpty
         ? null
         : () => setState(() {
@@ -531,6 +542,11 @@ class _MovementFilterSheetState extends State<_MovementFilterSheet> {
             semanticLabel: 'Taraf',
           ),
         ),
+      AppFilterSwitchRow(
+        label: 'İptal edilenleri göster',
+        value: _cancelled,
+        onChanged: (value) => setState(() => _cancelled = value),
+      ),
     ],
   );
 }

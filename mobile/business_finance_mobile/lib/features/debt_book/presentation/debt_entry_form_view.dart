@@ -534,13 +534,13 @@ class _DebtEntryFormViewState extends State<DebtEntryFormView> {
             onChanged: (value) => setState(() => _due = value),
           ),
         ),
+      // Avansta son alan budur: alt boşluğu yoktur, düğmeye uzaklığı öbür
+      // formlardaki gibi `AppGaps.section` (kullanıcı, 30 Kasım 2026).
       if (_isAdvance)
-        AppFormField(
-          child: TextFormField(
-            controller: _description,
-            decoration: const InputDecoration(
-              labelText: 'Açıklama (isteğe bağlı)',
-            ),
+        TextFormField(
+          controller: _description,
+          decoration: const InputDecoration(
+            labelText: 'Açıklama (isteğe bağlı)',
           ),
         ),
       if (!_isAdvance) ...[
@@ -709,13 +709,22 @@ class _DebtEntryFormViewState extends State<DebtEntryFormView> {
               value: _upfrontAccount,
               onChanged: (value) => setState(() => _upfrontAccount = value),
             ),
-            if (_kind == DebtEntryKind.sale) ...[
-              const SizedBox(height: AppGaps.notice),
-              const DebtFieldNote(
-                'Satış bugünün geliri olur. İş bitince yazmak isterseniz '
-                'yalnız avansı kaydedin.',
-              ),
-            ],
+            // Teslim sonraysa doğru kayıt avanstır. Kısa ve renkli kutu
+            // (kullanıcı, 30 Kasım 2026: düz gri not uzun ve sönük
+            // kalıyordu; "bugünün geliri sayılır" cümlesi çıkarıldı).
+            const SizedBox(height: AppGaps.notice),
+            AppInlineNotice(
+              margin: EdgeInsets.zero,
+              icon: Icons.local_shipping_outlined,
+              message: _kind == DebtEntryKind.sale
+                  ? "Mal henüz teslim edilmediyse bu kayıt yerine Avans aldım'ı "
+                        'kullanın.'
+                  : 'Mal henüz teslim alınmadıysa bu kayıt yerine Avans '
+                        "verdim'i kullanın.",
+              emphasis: _kind == DebtEntryKind.sale
+                  ? 'Avans aldım'
+                  : 'Avans verdim',
+            ),
           ],
         ),
       DebtOptionBlock(

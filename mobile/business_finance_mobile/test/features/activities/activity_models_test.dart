@@ -225,9 +225,10 @@ void main() {
             .hasAdvancedFilters,
         isTrue,
       );
+      // `İptal edilenleri göster` ortak görünüm seçimidir, filtre değil.
       expect(
         plain.copyWith(includeCancelled: false).hasAdvancedFilters,
-        isTrue,
+        isFalse,
       );
     });
 

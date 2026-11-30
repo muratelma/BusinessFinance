@@ -1415,6 +1415,8 @@ sayıda sorguyla eklenir (`EfFinancialActivityRepository.EnrichAsync`).
 | `serviceKey` | string? | Tekrarlayan abonelik planından gelen gelir/gider ve kart harcamasında hizmetin anahtarı (logo). Kökeni artık `recurring` olmayan (planı silinmiş) kayıtta yok. |
 | `isAdvance` | bool | Avans olarak yazılmış tahsilat ya da ödeme (`counterparty-settlement`). |
 | `isCredit` | bool | Banka kredisinin açılışı ve taksidi. |
+| `paidWithTitle` | string? | 30 Kasım 2026. Satış ya da alımla aynı yazmada alınan/ödenen peşin tutarın tahsilat/ödeme satırında (`counterparty-settlement`) bağlı olduğu kaydın adı: açıklaması, yoksa kategorisi. Satış iptal edildiyse (peşin bırakıldıysa) `null`; o para artık kişinin hesabında sıradan bir tahsilattır. |
+| `paidWithDate` | date? | Aynı bağlı kaydın günü; `paidWithTitle` ile birlikte dolu ya da boştur. |
 
 Değişen değerler:
 
@@ -1428,6 +1430,12 @@ Değişen değerler:
   hesaba çekilen − masraf geçer.
 - Akışın referans çıktısı (`DebtMergeBaselineTests`, `Golden/debt-merge-baseline.json`)
   bu iki değişiklik için güncellendi (26 değer: başlık ve yön).
+- **Peşin tahsilatın türü değişmez** (kullanıcı kararı, 30 Kasım 2026): satışla
+  birlikte alınan peşin `counterparty-settlement` kalır (istemci `Tahsilat` /
+  `Ödeme` yazar); bağ yalnız `paidWithTitle` / `paidWithDate` ile gelir ve
+  ayrıntıda okunur. İki alan aynı ek okumada (avans işaretiyle birlikte)
+  doldurulur; sorgu sayısı değişmedi, referans çıktı da değişmedi (alanlar
+  referansta yok).
 
 İstemci (Flutter) kuralı: `activity_tile.dart` — başlık kaydın adı, yoksa kişi
 (kişi sayfasında tür); alt satır `Tür • kişi • hesap`; ödeme, tahsilat ve

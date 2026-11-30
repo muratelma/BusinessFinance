@@ -104,7 +104,11 @@ public sealed record FinancialActivityResponse(
     bool IsAdvance = false,
 
     /// <summary>Banka kredisinin açılışı ya da taksidi.</summary>
-    bool IsCredit = false);
+    bool IsCredit = false,
+
+    /// <summary>Peşin tahsilat/ödemenin bağlı olduğu satış ya da alım: adı ve günü.</summary>
+    string? PaidWithTitle = null,
+    string? PaidWithDate = null);
 
 /// <summary>
 /// Bir hareketten hemen sonra hesabın bakiyesi ya da kartın borcu.

@@ -7,7 +7,9 @@ import 'package:http/http.dart' as http;
 import '../core/config/api_config.dart';
 import '../core/network/api_client.dart';
 import '../core/presentation/financial_data_changes.dart';
+import '../core/presentation/cancelled_visibility.dart';
 import '../core/presentation/scope_controller.dart';
+import '../core/storage/cancelled_visibility_preferences.dart';
 import '../core/storage/secure_session_store.dart';
 import '../features/auth/data/google_id_token_source.dart';
 import '../features/auth/data/auth_repository.dart';
@@ -70,6 +72,7 @@ class AppDependencies {
     this.receiptImageNormalizer,
     this.receiptPreferences,
     this.reminderController,
+    this.cancelledVisibility,
     this._httpClient,
   );
 
@@ -155,6 +158,7 @@ class AppDependencies {
       const ReceiptImageNormalizer(),
       ReceiptPreferences(),
       reminderController,
+      CancelledVisibility(store: CancelledVisibilityPreferences()),
       httpClient,
     );
     // Girişte Özet tam hâliyle açılsın: önce "işletmem var" bilgisi (alt
@@ -218,6 +222,10 @@ class AppDependencies {
   /// kapalıyken de (veri değiştiğinde) zamanlayıcıyı yeniden kurması gerekir.
   final ReminderController reminderController;
 
+  /// `İptal edilenleri göster`: İşlemler ve kişinin hareketleri aynı seçimi
+  /// okur, telefonda hatırlanır.
+  final CancelledVisibility cancelledVisibility;
+
   /// Hesap seçicilerin ortak satır bilgisi (tür, kapsam, bakiye, kart borcu).
   late final AccountDirectory accountDirectory = AccountDirectory.fromApi(
     apiClient,
@@ -250,6 +258,7 @@ class AppDependencies {
     financialDataChanges.dispose();
     scopeController.dispose();
     reminderController.dispose();
+    cancelledVisibility.dispose();
     accountDirectory.dispose();
     recentCategories.dispose();
     homePrefetch.dispose();

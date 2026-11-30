@@ -199,6 +199,40 @@ void main() {
     expect(answers, [false, true]);
   });
 
+  // Satışla birlikte alınan peşin `Tahsilat` kalır; bağlı olduğu satış
+  // ayrıntıda yazılır (alımda `Alım`). Bağ yoksa satır çizilmez.
+  testWidgets('a paid-now settlement names the sale or purchase it came with', (
+    tester,
+  ) async {
+    for (final (direction, label) in [
+      (ActivityDirection.receivable, 'Satış'),
+      (ActivityDirection.payable, 'Alım'),
+    ]) {
+      await _pump(
+        tester,
+        _activity(
+          kind: ActivityKind.counterpartySettlement,
+          effect: ActivityEffect.neutral,
+          direction: direction,
+          paidWithTitle: 'Koltuk takımı',
+          paidWithDate: '2026-11-30',
+        ),
+      );
+      expect(find.text(label), findsOneWidget);
+      expect(find.textContaining('Koltuk takımı ·'), findsOneWidget);
+    }
+
+    await _pump(
+      tester,
+      _activity(
+        kind: ActivityKind.counterpartySettlement,
+        effect: ActivityEffect.neutral,
+        direction: ActivityDirection.receivable,
+      ),
+    );
+    expect(find.text('Satış'), findsNothing);
+  });
+
   testWidgets('cancels once the confirmation is accepted', (tester) async {
     var calls = 0;
     await _pump(
@@ -388,6 +422,8 @@ FinancialActivity _activity({
   String? dayCloseId,
   String? paidNowAmount,
   ActivityDirection? direction,
+  String? paidWithTitle,
+  String? paidWithDate,
 }) => FinancialActivity(
   activityId: 'a',
   kind: kind,
@@ -408,4 +444,6 @@ FinancialActivity _activity({
   dayCloseId: dayCloseId,
   paidNowAmount: paidNowAmount,
   direction: direction,
+  paidWithTitle: paidWithTitle,
+  paidWithDate: paidWithDate,
 );

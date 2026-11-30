@@ -106,6 +106,9 @@ class ActivityTile extends StatelessWidget {
         ),
       );
     }
+    // İptal edilen satır soluk ve tutarı çizili; altına `İptal edildi`
+    // yazılmaz, satır uzamaz (kullanıcı, 30 Kasım 2026: kişi sayfasındaki
+    // satırla aynı). Ekran okuyucu yine `İptal edildi` der.
     final cancelled = activity.isCancelled;
     final dim = cancelled ? 0.55 : 1.0;
     final nudge = alignTop ? _nudge : 0.0;
@@ -183,14 +186,6 @@ class ActivityTile extends StatelessWidget {
                                       ),
                                 ),
                               ),
-                            if (cancelled) ...[
-                              const SizedBox(height: AppSpacing.xSmall),
-                              const AppStatusChip(
-                                label: 'İptal edildi',
-                                icon: Icons.block,
-                                tone: AppStatusTone.cancelled,
-                              ),
-                            ],
                             if (context.usesLargeText) ...[
                               const SizedBox(height: AppSpacing.xSmall),
                               Align(
@@ -547,16 +542,6 @@ class ActivityTile extends StatelessWidget {
     }
 
     Widget gap() => const SizedBox(height: AppSpacing.xxSmall);
-    final chip = cancelled
-        ? const [
-            SizedBox(height: AppSpacing.xSmall),
-            AppStatusChip(
-              label: 'İptal edildi',
-              icon: Icons.block,
-              tone: AppStatusTone.cancelled,
-            ),
-          ]
-        : const <Widget>[];
     final titleWidget = Opacity(opacity: dim, child: _titleText(context));
     final money = Opacity(opacity: dim, child: _amount);
 
@@ -578,7 +563,6 @@ class ActivityTile extends StatelessWidget {
             ],
           ),
           for (var i = 1; i < lines.length; i++) ...[gap(), line(i)],
-          ...chip,
         ],
       );
     } else if (amountOnTitle) {
@@ -594,7 +578,6 @@ class ActivityTile extends StatelessWidget {
             ],
           ),
           for (var i = 0; i < lines.length; i++) ...[gap(), line(i)],
-          ...chip,
         ],
       );
     } else {
@@ -609,7 +592,6 @@ class ActivityTile extends StatelessWidget {
               children: [
                 titleWidget,
                 for (var i = 0; i < lines.length; i++) ...[gap(), line(i)],
-                ...chip,
               ],
             ),
           ),

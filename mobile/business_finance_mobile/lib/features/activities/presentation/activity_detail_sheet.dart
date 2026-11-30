@@ -737,6 +737,22 @@ class ActivityDetailSheet extends StatelessWidget {
             row(Icons.account_balance_outlined, 'Hesap', source),
           if (destination != null)
             row(Icons.group_outlined, 'Karşı taraf', destination),
+          // Satışla birlikte alınan peşin tahsilat (ya da alımla ödenen
+          // peşin): tür aynı kalır, bağlı olduğu kayıt burada yazar.
+          if (activity.paidWithTitle != null)
+            row(
+              activity.direction == ActivityDirection.payable
+                  ? Icons.shopping_bag_outlined
+                  : Icons.sell_outlined,
+              activity.direction == ActivityDirection.payable
+                  ? 'Alım'
+                  : 'Satış',
+              [
+                activity.paidWithTitle!,
+                if (activity.paidWithDate != null)
+                  DateText.dayMonth(activity.paidWithDate!),
+              ].join(' · '),
+            ),
         ],
         // POS satışı tek kayıttır: brüt gelir başlıktaki tutardır, komisyon
         // ve hesaba geçecek net onun parçalarıdır ve burada okunur.

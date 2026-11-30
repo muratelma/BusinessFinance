@@ -2437,6 +2437,27 @@ kapatmak da budur) peşin parayı kişinin hesabında bırakır; `İkisini de ip
 et` yanlış girilmiş kaydı peşin tutarıyla birlikte kaldırır
 (`?withPaidNow=true`).
 
+**İptal edilenleri göster (kullanıcı kararı, 30 Kasım 2026):** iptal
+edilmiş satır gösterebilen iki liste (İşlemler ve kişinin hareketleri) tek
+ortak seçimi okur; filtre panellerinin sonunda aynı anahtar durur, birinde
+değiştirmek öbürünü de değiştirir ve listeyi yeniden okutur. Seçim telefonda
+hatırlanır (`CancelledVisibility`, cihaz deposu), oturum kapanınca silinir;
+varsayılanı kapalıdır. Filtre sayılmaz: `Sıfırla` ve filtreyi temizlemek onu
+değiştirmez, boş sonuç cümlesine girmez. Kart, hesap ve kategori sayfaları
+iptal edileni hiç göstermez; anahtar orada yoktur. İptal edilen satır soluk ve
+tutarı üstü çizilidir; altına `İptal edildi` yazılmaz.
+
+İşlemler'in filtre paneli öbür panellerin düzenine taşındı (`İşlemleri
+filtrele`: `Dönem` · `Tür` = `Tümü · Gelir · Gider · Para hareketi`, `Sıfırla`,
+`Sonuçları göster`); eski `Gelişmiş filtre` ve `Nötr` kalktı.
+
+**Peşin tahsilatın adı (kullanıcı kararı, 30 Kasım 2026):** İşlemler'de ve
+kişinin hareketlerinde satır `Tahsilat` (alımda `Ödeme`) kalır; ayrı bir tür
+adı yoktur ("Avans aldım" kaydıyla karışırdı). Ayrıntı panelinde `Karşı
+taraf`ın altında bağlı kayıt yazılır: `Satış · Koltuk takımı · 30 Kas` (alımda
+`Alım`). Satış `Yalnız satışı` ile iptal edildiyse bu satır çıkmaz: para kişinin
+hesabında sıradan bir tahsilat olarak kalır.
+
 ## Planlananlar'dan ödeme ve yeni liste · 24 Kasım 2026
 
 Satıra (ya da kısa eylemine) dokunmak ödemeyi **ait olduğu özelliğin kendi

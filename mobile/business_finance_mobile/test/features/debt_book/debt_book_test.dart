@@ -1,5 +1,6 @@
 import 'package:business_finance_mobile/core/models/transaction_scope.dart';
 import 'package:business_finance_mobile/core/network/api_exception.dart';
+import 'package:business_finance_mobile/core/presentation/cancelled_visibility.dart';
 import 'package:business_finance_mobile/core/presentation/scope_controller.dart';
 import 'package:business_finance_mobile/core/theme/app_theme.dart';
 import 'package:business_finance_mobile/features/debt_book/data/debt_book_models.dart';
@@ -188,6 +189,36 @@ void main() {
           counterpartyId: 'cp-hasan',
           now: () => DateTime(2026, 11, 23),
         );
+
+    // Ortak `İptal edilenleri göster` (30 Kasım 2026): kişinin hareketleri
+    // İşlemler'le aynı seçimi okur ve değiştirir; süzgeç sayılmaz.
+    test('iptal edilenler ortak seçime uyar, süzgeç sayılmaz', () async {
+      final repository = _Repository();
+      final visibility = CancelledVisibility();
+      final page = CounterpartyPageController(
+        repository,
+        counterpartyId: 'cp-hasan',
+        cancelledVisibility: visibility,
+        now: () => DateTime(2026, 11, 23),
+      );
+      await page.load();
+      expect(repository.movementCalls.last.filter.includeCancelled, isFalse);
+      expect(page.filter.isEmpty, isTrue);
+
+      await page.applyFilter(page.filter.withCancelled(true));
+      expect(visibility.show, isTrue);
+      expect(repository.movementCalls.last.filter.includeCancelled, isTrue);
+      expect(page.filter.isEmpty, isTrue);
+      expect(page.filter.labels, isEmpty);
+
+      // İşlemler'de kapatıldı: kişinin hareketleri de yeniden okunur.
+      final calls = repository.movementCalls.length;
+      await visibility.set(false);
+      await Future<void>.delayed(Duration.zero);
+      expect(repository.movementCalls.length, calls + 1);
+      expect(repository.movementCalls.last.filter.includeCancelled, isFalse);
+      page.dispose();
+    });
 
     test(
       'özet ve hareketler; sayfa sayfa yüklenir, süzgeç sunucuya gider',
@@ -940,7 +971,7 @@ void main() {
 
     testWidgets('süzgeçte Göster yalnız o bölümü bırakır', (tester) async {
       await tester.pumpWidget(_host(DebtBookView(book: _book)));
-      await tester.tap(find.text('Süzgeç'));
+      await tester.tap(find.text('Filtrele'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Vadesi gelmemiş').last);
       await tester.pump();

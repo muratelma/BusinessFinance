@@ -2435,8 +2435,9 @@ Satış ya da alımla birlikte o gün alınan ya da verilen peşin veya avans tu
 (`paidNow`) sıradan bir `CounterpartyPayment`tır; satışla tek `SaveChanges`te
 yazılır ve `PaidWithChargeId` ile ona bağlanır. Bağ hiçbir okumayı değiştirmez
 (ödeme kişinin hesabına yazılır, en eski kalemden düşer); yalnız satışın
-iptalinde "avans da iptal olsun mu" sorusunu ve ileride gün sonunun ortak
-tutarını mümkün kılar. Satış iptali bağlı tahsilatı varsayılan olarak
+iptalinde "avans da iptal olsun mu" sorusunu, akıştaki tahsilatın
+ayrıntısında bağlı satışın adını (`paidWithTitle` / `paidWithDate`; satış
+iptal edildiyse yazılmaz) ve ileride gün sonunun ortak tutarını mümkün kılar. Satış iptali bağlı tahsilatı varsayılan olarak
 **iptal etmez**: para gerçekten alındıysa kişinin hesabında kalır.
 
 Kişiye kredi kartıyla ödeme (`CounterpartyPayment.CreditCardId`; hesap o zaman

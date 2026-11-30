@@ -459,6 +459,13 @@ public sealed class CounterpartyLoanEndpointTests
         Assert.Equal("4000.0000", afterKeep.OwedByYou);
         Assert.Equal("0.0000", afterKeep.OwedToYou);
         Assert.Equal("4000.0000", Assert.Single((await ReportAsync(owner)).AccountBalances).Balance);
+        // Bırakılan peşin artık iptal edilmiş satışa bağlı yazılmaz.
+        var keptRow = Assert.Single(
+            (await owner.GetFromJsonAsync<FinancialActivityListResponse>(
+                $"/api/v1/financial-activities?pageSize=50&counterpartyId={customer.Id}"))!.Items,
+            item => item.ActivityId == dealCancelled.PaidNowPaymentId);
+        Assert.Null(keptRow.PaidWithTitle);
+        Assert.Null(keptRow.PaidWithDate);
 
         // Yanlış girildi: ikisi birlikte gider. Akış satırı satışa bağlı peşin
         // tutarı taşır; istemci iptalde soruyu bundan kurar.
@@ -467,7 +474,13 @@ public sealed class CounterpartyLoanEndpointTests
             $"/api/v1/financial-activities?pageSize=50&counterpartyId={customer.Id}");
         var saleRow = Assert.Single(feed!.Items, item => item.ActivityId == mistake.Id);
         Assert.Equal("4000.0000", saleRow.PaidNowAmount);
-        Assert.Null(Assert.Single(feed.Items, item => item.ActivityId == mistake.PaidNowPaymentId).PaidNowAmount);
+        var paidNowRow = Assert.Single(feed.Items, item => item.ActivityId == mistake.PaidNowPaymentId);
+        Assert.Null(paidNowRow.PaidNowAmount);
+        // Peşin tahsilat `Tahsilat` kalır; bağlı olduğu satışın adı ve günü
+        // ayrıntıda yazılır (adı yoksa kategorisi). Satış satırı bağ taşımaz.
+        Assert.Equal(saleRow.CategoryName, paidNowRow.PaidWithTitle);
+        Assert.Equal(saleRow.ActivityDate, paidNowRow.PaidWithDate);
+        Assert.Null(saleRow.PaidWithTitle);
         using var both = await owner.DeleteAsync(
             $"/api/v1/counterparty-charges/{mistake.Id}?withPaidNow=true");
         Assert.Equal(HttpStatusCode.OK, both.StatusCode);

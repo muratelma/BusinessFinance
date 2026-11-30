@@ -177,4 +177,29 @@ void main() {
 
     expect(tester.takeException(), isNull);
   });
+
+  // Tam genişlik düğmeli panelde son alanla düğme arası gövdenin alt payıdır
+  // (16): son alanın kendi alt boşluğu eklenmez (30 Kasım 2026).
+  testWidgets('son alan ile tam genişlik düğme arası 16 dp', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: Scaffold(
+          body: AppFormSheet<String>(
+            title: 'Sentetik panel',
+            submitLabel: 'Sil',
+            fullWidthSubmit: true,
+            onSubmit: () async => 'ok',
+            children: const [
+              AppFormField(child: SizedBox(key: Key('son'), height: 56)),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final field = tester.getBottomLeft(find.byKey(const Key('son'))).dy;
+    final button = tester.getTopLeft(find.byType(FilledButton)).dy;
+    expect(button - field, 16);
+  });
 }

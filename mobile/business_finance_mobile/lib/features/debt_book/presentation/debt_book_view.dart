@@ -275,7 +275,7 @@ class _DebtBookViewState extends State<DebtBookView> {
   }
 
   Widget _control() => DebtListControl(
-    label: widget.scopeVisible ? scopeFilterLabel(widget.scope) : 'Süzgeç',
+    label: widget.scopeVisible ? scopeFilterLabel(widget.scope) : 'Filtrele',
     active: _filterActive,
     highlighted: _filterActive || widget.scope != null,
     onTap: _openFilter,

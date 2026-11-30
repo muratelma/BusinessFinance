@@ -164,6 +164,7 @@ class DebtBookRepository implements DebtBookRepositoryContract {
       'activityKind': ?filter.kind.apiValue,
       'dateFrom': ?range?.from,
       'dateTo': ?range?.to,
+      if (!filter.includeCancelled) 'includeCancelled': 'false',
     };
     final response = await _client.get(
       Uri(

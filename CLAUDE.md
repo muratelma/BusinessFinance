@@ -71,8 +71,11 @@ Aktif**; sıradaki iş cari, borç ve alacak. Güncel durum için her zaman
 edildi (kişiyle olan her şey kişinin hesabında, kaydın nereye yazılacağını
 uygulama bilir; cari = `İşletme` kişilerinin hesabı). Bu konuda oturum
 `stages/06.3-borc-alacak/README.md`den başlar (durum, günlük, sıradaki görev).
-Aşağıdaki cari ve yükümlülük kuralları **bugünkü kodu** anlatır; kod fazlar
-ilerledikçe değişir ve bu özet o commit'lerde güncellenir.
+Aşağıdaki cari ve yükümlülük kuralları **bugünkü kodu** anlatır.
+**30 Kasım 2026:** borç-alacak işi (Faz 0–9) kapandı; kabul senaryoları gerçek
+API'de geçti, kullanıcı ekranları emülatörde onayladı. Açık kalanlar
+`stages/06.3-borc-alacak/README.md` `Sonra` listesinde; Aşama 06.3'te sıradaki
+iş Kasa (`stages/06.3-kasa/`).
 
 Flutter istemcisi ve ASP.NET Core backend'iyle çalışan, çok kullanıcılı bir
 işletme finansı uygulaması. Hedef kitle şahıs şirketleri ve esnaf: şirketin
@@ -327,7 +330,9 @@ gerekçesiyle bozulmaz.
   kapsama açıkta seçimden, o da yoksa kişinin türünden gelir; gün sonu yalnız
   `İşletme` kapsamlı veresiye satışı sayar. Satışla birlikte peşin/avans
   tutarı (`paidNow`) tek yazmada tahsilat olarak yazılır ve satışa bağlanır;
-  satış iptali onu varsayılan olarak bırakır. Kişiye kredi kartıyla ödeme
+  satış iptali onu varsayılan olarak bırakır. Akışta türü `Tahsilat` /
+  `Ödeme` kalır; bağlı satış ayrıntıda yazar (`paidWithTitle`), satış iptal
+  edildiyse yazmaz (kullanıcı kararı, 30 Kasım 2026). Kişiye kredi kartıyla ödeme
   (`CounterpartyPayment.CreditCardId`) kart borcudur, gider değildir; `CardDebt`
   okur. **Vazgeçme** (`CounterpartyWriteOff`) tanır — alacaktan vazgeçmek
   gider, bağışlanan borç gelir — ve `RecognizedItems`e girer; bakiyeyi ödeme

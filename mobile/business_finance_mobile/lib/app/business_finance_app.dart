@@ -7,6 +7,7 @@ import '../features/activities/data/activity_repository.dart';
 import '../features/debt_book/data/debt_book_repository.dart';
 import '../core/input/tap_outside_dismisses_keyboard.dart';
 import '../core/localization/app_locale.dart';
+import '../core/presentation/cancelled_visibility.dart';
 import '../core/presentation/financial_data_changes.dart';
 import '../core/presentation/scope_controller.dart';
 import '../core/routing/app_router.dart';
@@ -112,6 +113,7 @@ class BusinessFinanceApp extends StatelessWidget {
         if (dependencies != null) ...[
           Provider.value(value: dependencies.apiClient),
           ChangeNotifierProvider.value(value: dependencies.scopeController),
+          ChangeNotifierProvider.value(value: dependencies.cancelledVisibility),
           ChangeNotifierProvider.value(value: dependencies.accountDirectory),
           ChangeNotifierProvider.value(value: dependencies.recentCategories),
           ChangeNotifierProvider.value(
@@ -134,6 +136,7 @@ class BusinessFinanceApp extends StatelessWidget {
               scopeController: dependencies.scopeController,
               accountStatusController: dependencies.accountStatusController,
               reminderController: dependencies.reminderController,
+              cancelledVisibility: dependencies.cancelledVisibility,
               financialDataChanges: dependencies.financialDataChanges,
               child: app,
             ),
@@ -155,6 +158,7 @@ class _ScopeSessionBinder extends StatefulWidget {
     required this.scopeController,
     required this.accountStatusController,
     required this.reminderController,
+    required this.cancelledVisibility,
     required this.financialDataChanges,
     required this.child,
   });
@@ -166,6 +170,10 @@ class _ScopeSessionBinder extends StatefulWidget {
   /// Hatırlatma listesi burada tazelenir: ayar ekranı kapalıyken de ödenmiş
   /// bir kalemin bildirimi düşmeli.
   final ReminderController reminderController;
+
+  /// `İptal edilenleri göster` de kullanıcınındır; oturumla yüklenir ve
+  /// unutulur.
+  final CancelledVisibility cancelledVisibility;
   final FinancialDataChanges financialDataChanges;
   final Widget child;
 
@@ -191,10 +199,12 @@ class _ScopeSessionBinderState extends State<_ScopeSessionBinder> {
         widget.scopeController.ensureLoaded();
         widget.accountStatusController.ensureLoaded();
         widget.reminderController.ensureLoaded();
+        widget.cancelledVisibility.ensureLoaded();
       case AuthStatus.unauthenticated:
         widget.scopeController.forget();
         widget.accountStatusController.forget();
         widget.reminderController.forget();
+        widget.cancelledVisibility.forget();
       case AuthStatus.restoring:
         break;
     }

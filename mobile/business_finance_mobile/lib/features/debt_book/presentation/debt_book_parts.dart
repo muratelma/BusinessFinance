@@ -916,7 +916,7 @@ class DebtListControl extends StatelessWidget {
     final ink = on ? colors.onNeutralContainer : surfaces.ink;
     return Semantics(
       button: true,
-      label: 'Süzgeç, $label${active ? ', süzgeç açık' : ''}',
+      label: 'Filtre, $label${active ? ', filtre açık' : ''}',
       excludeSemantics: true,
       child: Material(
         color: on ? colors.neutralContainer : surfaces.card,

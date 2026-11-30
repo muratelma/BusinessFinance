@@ -664,13 +664,36 @@ internal sealed class EfFinancialActivityRepository(BusinessFinanceDbContext dbC
         var services = await ReadServiceKeysAsync(userId, rows, cancellationToken);
         var settlementIds = rows.Where(row => row.ActivityKind == (int)FinancialActivityKind.CounterpartySettlement)
             .Select(row => row.ActivityId).ToArray();
-        var advances = settlementIds.Length == 0
+        // Avans işareti ve peşin tutarın bağlı olduğu satış ya da alım (adı
+        // açıklaması, yoksa kategorisi) tek okumada. Satış iptal edildiyse bağ
+        // yazılmaz: bırakılan peşin artık kişinin hesabındaki bir tahsilattır.
+        var settlements = settlementIds.Length == 0
             ? []
-            : (await dbContext.CounterpartyPayments.AsNoTracking()
-                .Where(payment => payment.UserId == userId && settlementIds.Contains(payment.Id) &&
-                                  payment.IsAdvance == true)
-                .Select(payment => payment.Id)
-                .ToArrayAsync(cancellationToken)).ToHashSet();
+            : await (
+                    from payment in dbContext.CounterpartyPayments.AsNoTracking()
+                    join charge in dbContext.CounterpartyCharges.AsNoTracking()
+                        on new { payment.UserId, Id = payment.PaidWithChargeId }
+                        equals new { charge.UserId, Id = (Guid?)charge.Id }
+                        into charges
+                    from charge in charges.DefaultIfEmpty()
+                    join category in dbContext.Categories.AsNoTracking()
+                        on new { UserId = (Guid?)charge.UserId, Id = (Guid?)charge.CategoryId }
+                        equals new { UserId = (Guid?)category.UserId, Id = (Guid?)category.Id }
+                        into categories
+                    from category in categories.DefaultIfEmpty()
+                    where payment.UserId == userId && settlementIds.Contains(payment.Id) &&
+                          (payment.IsAdvance == true || payment.PaidWithChargeId != null)
+                    select new
+                    {
+                        payment.Id,
+                        Advance = payment.IsAdvance == true,
+                        Title = charge == null || charge.IsCancelled ? null : charge.Description ?? category!.Name,
+                        Date = charge == null || charge.IsCancelled ? (DateOnly?)null : charge.ChargeDate,
+                    })
+                .ToArrayAsync(cancellationToken);
+        var advances = settlements.Where(item => item.Advance).Select(item => item.Id).ToHashSet();
+        var paidWith = settlements.Where(item => item.Title != null)
+            .ToDictionary(item => item.Id, item => (item.Title, item.Date));
 
         for (var i = 0; i < rows.Length; i++)
         {
@@ -688,6 +711,8 @@ internal sealed class EfFinancialActivityRepository(BusinessFinanceDbContext dbC
                 ServiceKey = services.GetValueOrDefault(row.ActivityId),
                 IsAdvance = advances.Contains(row.ActivityId),
                 IsCredit = plan.Credit,
+                PaidWithTitle = paidWith.TryGetValue(row.ActivityId, out var link) ? link.Title : null,
+                PaidWithDate = paidWith.TryGetValue(row.ActivityId, out var day) ? day.Date : null,
             };
         }
 
@@ -1589,7 +1614,7 @@ internal sealed class EfFinancialActivityRepository(BusinessFinanceDbContext dbC
 
         var obligations =
             from obligation in dbContext.Obligations.AsNoTracking()
-                // Fatura satırı tanımadır: devredilmiş borcun satırı yoktur.
+            // Fatura satırı tanımadır: devredilmiş borcun satırı yoktur.
             join category in dbContext.Categories.AsNoTracking()
                 on new { obligation.UserId, Id = obligation.CategoryId }
                 equals new { category.UserId, Id = (Guid?)category.Id }

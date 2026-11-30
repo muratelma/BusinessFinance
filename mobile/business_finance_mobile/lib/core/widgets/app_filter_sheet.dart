@@ -427,3 +427,60 @@ class AppFilterRangeRow extends StatelessWidget {
     );
   }
 }
+
+/// Filtre panelinin sonundaki görünüm anahtarı (`İptal edilenleri göster`).
+///
+/// Bölümlerden ince bir çizgiyle ayrılır: bir filtre değil, listenin nasıl
+/// gösterileceğidir ve `Sıfırla` onu değiştirmez. Ad bölüm başlığının
+/// yazısıyla, açıklamasız (kullanıcı, 30 Kasım 2026: adı ne olduğunu
+/// söylüyor); satırın tamamı dokunulabilir.
+class AppFilterSwitchRow extends StatelessWidget {
+  const AppFilterSwitchRow({
+    required this.label,
+    required this.value,
+    required this.onChanged,
+    super.key,
+  });
+
+  final String label;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final surfaces = AppSurfaces.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Divider(height: 1, thickness: 1, color: surfaces.border),
+        const SizedBox(height: AppSpacing.small),
+        MergeSemantics(
+          child: InkWell(
+            onTap: () => onChanged(!value),
+            borderRadius: BorderRadius.circular(AppRadius.small),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      label,
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontSize: AppTextSizes.compact,
+                        height: 1.3,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.medium),
+                  Switch(value: value, onChanged: onChanged),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}

@@ -1,5 +1,6 @@
 import '../../../core/models/transaction_scope.dart';
 import '../../../core/network/api_exception.dart';
+import '../../../core/presentation/cancelled_visibility.dart';
 import '../../../core/presentation/financial_data_changes.dart';
 import '../../../core/presentation/loadable_view_model.dart';
 import '../../activities/data/activity_models.dart';
@@ -14,13 +15,22 @@ class CounterpartyPageController extends LoadableViewModel {
     this._repository, {
     required this.counterpartyId,
     FinancialDataChanges? changes,
+    this.cancelledVisibility,
     DateTime Function()? now,
   }) : _changes = changes,
        _now = now ?? DateTime.now {
     _seenCounterparties = changes?.counterpartiesRevision ?? 0;
     _seenFeed = changes?.activityFeedRevision ?? 0;
     _changes?.addListener(_handleChanges);
+    final visibility = cancelledVisibility;
+    if (visibility != null) {
+      filter = filter.withCancelled(visibility.show);
+      visibility.addListener(_handleCancelledVisibility);
+    }
   }
+
+  /// Ortak `İptal edilenleri göster` seçimi (İşlemler ile aynı).
+  final CancelledVisibility? cancelledVisibility;
 
   static const int pageSize = 20;
 
@@ -98,9 +108,18 @@ class CounterpartyPageController extends LoadableViewModel {
   }
 
   /// Süzgeç yalnız hareketleri değiştirir; özet güncel kalır.
-  Future<void> applyFilter(PersonMovementFilter value) {
+  Future<void> applyFilter(PersonMovementFilter value) async {
     filter = value;
+    // Önce süzgeç, sonra ortak seçim: dinleyici ikinci kez okumaz.
+    await cancelledVisibility?.set(value.includeCancelled);
     return load();
+  }
+
+  void _handleCancelledVisibility() {
+    final show = cancelledVisibility!.show;
+    if (show == filter.includeCancelled) return;
+    filter = filter.withCancelled(show);
+    load();
   }
 
   Future<void> loadMore() async {
@@ -283,6 +302,7 @@ class CounterpartyPageController extends LoadableViewModel {
   @override
   void dispose() {
     _changes?.removeListener(_handleChanges);
+    cancelledVisibility?.removeListener(_handleCancelledVisibility);
     super.dispose();
   }
 }

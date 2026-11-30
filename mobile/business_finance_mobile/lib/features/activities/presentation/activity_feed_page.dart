@@ -3,6 +3,9 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../../core/formatters/date_text.dart';
+import 'package:provider/provider.dart';
+
+import '../../../core/presentation/cancelled_visibility.dart';
 import '../../../core/presentation/financial_data_changes.dart';
 import '../../../core/presentation/scope_controller.dart';
 import '../../../core/theme/app_finance_colors.dart';
@@ -88,6 +91,7 @@ class _ActivityFeedPageState extends State<ActivityFeedPage> {
       widget.repository,
       financialDataChanges: widget.changes,
       scopeController: widget.scopeController,
+      cancelledVisibility: context.read<CancelledVisibility?>(),
     );
     _scrollController.addListener(_handleScroll);
     _controller.load();
@@ -241,12 +245,11 @@ class _ActivityFeedPageState extends State<ActivityFeedPage> {
         switch (effect) {
           ActivityEffect.income => 'Gelir',
           ActivityEffect.expense => 'Gider',
-          ActivityEffect.neutral => 'Nötr',
+          ActivityEffect.neutral => 'Para hareketi',
         },
       if (filter.accountId != null) 'Hesap',
       if (filter.creditCardId != null) 'Kart',
       if (filter.categoryId != null) 'Kategori',
-      if (!filter.includeCancelled) 'İptaller gizli',
     ];
   }
 
@@ -313,7 +316,11 @@ class _ActivityFeedPageState extends State<ActivityFeedPage> {
                 title: 'Bu filtreye uyan işlem yok',
                 message: AppNoResultsView.filterSentence(_filterNames),
                 actionLabel: 'Filtreyi temizle',
-                onAction: () => _controller.applyFilter(const ActivityFilter()),
+                onAction: () => _controller.applyFilter(
+                  ActivityFilter(
+                    includeCancelled: _controller.filter.includeCancelled,
+                  ),
+                ),
               ),
       );
     }

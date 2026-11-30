@@ -873,11 +873,24 @@ class PersonMovementFilter {
     this.period = PersonMovementPeriod.all,
     this.kind = PersonMovementKind.all,
     this.side,
+    this.includeCancelled = true,
   });
 
   final PersonMovementPeriod period;
   final PersonMovementKind kind;
   final DebtSide? side;
+
+  /// İptal edilenler listede mi. Süzgeç değildir ([isEmpty] ve [labels]
+  /// saymaz): ortak `İptal edilenleri göster` seçimidir
+  /// (`CancelledVisibility`).
+  final bool includeCancelled;
+
+  PersonMovementFilter withCancelled(bool value) => PersonMovementFilter(
+    period: period,
+    kind: kind,
+    side: side,
+    includeCancelled: value,
+  );
 
   bool get isEmpty =>
       period == PersonMovementPeriod.all &&

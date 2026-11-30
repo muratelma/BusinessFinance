@@ -1,5 +1,11 @@
 # Borç, alacak ve cari — ekran tasarımı (Faz 4, 23 Kasım 2026)
 
+> **Güncel hâl §6'dadır** (30 Kasım 2026, Faz 9 kapanışı). §1–§5 Faz 4'ün ilk
+> tarifidir; 27–30 Kasım tasarım turunda (panolar
+> `tasarim-onizleme/borc-alacak-2026-11-27/` ve `-11-30/`) liste, kişi sayfası,
+> kayıt sayfası, paneller ve formlar yeniden tasarlandı. İkisi ayrıştığında §6
+> ve uygulama geçerlidir; ilk tarif gerekçe olarak kalır.
+
 İçerik ve davranış `02-TASARIM.md` §6'dadır; bu belge **nasıl göründüğünü**
 söyler: bilgi hiyerarşisi, yerleşim, ortak bileşen ve ölçü adları, durumlar,
 erişilebilirlik. Ölçüler ortak kuraldan gelir (`documentation/design-system.md`);
@@ -217,7 +223,9 @@ Hareketler                      Filtre
 
 **Sapma:** K15 "ay seçici" diyordu; hareketler varsayılan olarak **tüm
 zamanları** gösterir, ay filtrenin bir seçeneğidir. Gerekçe: kişide hareket
-seyrek; ay seçiciyle açılan sayfa çoğu zaman boş ay gösterir.
+seyrek; ay seçiciyle açılan sayfa çoğu zaman boş ay gösterir. **Onaylandı**
+(kullanıcı, 30 Kasım 2026): varsayılan dönem `Tümü`, tür `Hepsi`; panelin adı
+`Hareketleri filtrele`.
 
 **Durumlar:** yükleniyor (kart yerinde iskelet yok, `AppLoadingView`); hata;
 hareket yok (`AppSectionEmpty`: `Henüz hareket yok.`); filtre boş
@@ -607,7 +615,7 @@ Kullanıcı bağlamdan koptuğunu söyledi; takip burada tutulur. ✔ karar veri
 **Açık kararlar**
 - ◐ Üstteki `Alacağınız` / `Borcunuz` koyu mu, renkli mi (§6.21).
 - ◐ Planlananlar'ın renk kuralı ana kuraldan ayrı (§6.21, ayrı konu).
-- ○ Faz 9 kabul maddeleri: K15 sapması, Faz 8'in iki sapması, peşin tahsilat etiketi.
+- ✔ Faz 9 kabul maddeleri (30 Kasım): K15 sapması onaylandı; Faz 8'in iki sapması onaylandı; peşin tahsilat `Tahsilat` kalır, bağlı satış ayrıntıda yazar.
 
 **Sunucu ekleri (uygulamada)**
 - ✔ Kişi satırının türü / kayıt sayısı, Göster/Tür/Sıra, açık kalemler, yürüyen bakiye, satışın durumu. ○ Kredi alanı, kayıt adı değiştirme, vadesizlerin en eski kalemden sıralanması.

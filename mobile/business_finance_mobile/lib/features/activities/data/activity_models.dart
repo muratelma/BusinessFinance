@@ -259,6 +259,8 @@ class FinancialActivity {
     this.serviceKey,
     this.isAdvance = false,
     this.isCredit = false,
+    this.paidWithTitle,
+    this.paidWithDate,
   });
 
   factory FinancialActivity.fromJson(Map<String, dynamic> json) =>
@@ -304,6 +306,8 @@ class FinancialActivity {
         serviceKey: json['serviceKey'] as String?,
         isAdvance: json['isAdvance'] as bool? ?? false,
         isCredit: json['isCredit'] as bool? ?? false,
+        paidWithTitle: json['paidWithTitle'] as String?,
+        paidWithDate: json['paidWithDate'] as String?,
         direction: switch (json['direction']) {
           null => null,
           'receivable' => ActivityDirection.receivable,
@@ -405,6 +409,12 @@ class FinancialActivity {
 
   /// Banka kredisinin açılışı ya da taksidi (`Kredi çektim`).
   final bool isCredit;
+
+  /// Satışla ya da alımla birlikte alınan/ödenen peşin tutarın tahsilat ya da
+  /// ödeme satırında: bağlı olduğu kaydın adı ve günü (30 Kasım 2026). Tür
+  /// `Tahsilat` / `Ödeme` kalır; bağ ayrıntıda yazılır.
+  final String? paidWithTitle;
+  final String? paidWithDate;
 
   /// Gün sonunun yazdığı kayıt (nakit satış ya da POS satışı).
   bool get isWrittenByDayClose => origin == ActivityOrigin.dayClose;
@@ -695,6 +705,10 @@ class ActivityFilter {
   final String? accountId;
   final String? creditCardId;
   final String? categoryId;
+
+  /// İptal edilenler listede mi. Bir filtre değildir ([hasAdvancedFilters]
+  /// saymaz): ortak `İptal edilenleri göster` seçimidir
+  /// (`CancelledVisibility`).
   final bool includeCancelled;
 
   bool get hasAdvancedFilters =>
@@ -702,8 +716,7 @@ class ActivityFilter {
       effect != null ||
       accountId != null ||
       creditCardId != null ||
-      categoryId != null ||
-      !includeCancelled;
+      categoryId != null;
 
   ActivityFilter copyWith({
     ActivityQuickFilter? quickFilter,

@@ -87,6 +87,16 @@ class AppFormSheet<T> extends StatelessWidget {
 
   final List<Widget> children;
 
+  /// Tam genişlik düğmeli panelde son alanla düğme arası gövdenin alt payıdır
+  /// (16). Son öğe bir [AppFormField] ise kendi alt boşluğu düşer; yoksa
+  /// aralık 32 olur (kullanıcı, 30 Kasım 2026: `Borcu sil` panelinde düğme
+  /// öbür panellerden uzaktı).
+  List<Widget> get _withoutTrailingGap {
+    final last = children.isEmpty ? null : children.last;
+    if (last is! AppFormField) return children;
+    return [...children.take(children.length - 1), last.child];
+  }
+
   final String submitLabel;
   final String cancelLabel;
 
@@ -178,7 +188,7 @@ class AppFormSheet<T> extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 mainAxisSize: MainAxisSize.min,
-                children: children,
+                children: fullWidthSubmit ? _withoutTrailingGap : children,
               ),
             ),
           ),

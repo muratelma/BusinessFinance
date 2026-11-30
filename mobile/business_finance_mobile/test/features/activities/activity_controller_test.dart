@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:business_finance_mobile/core/network/api_exception.dart';
+import 'package:business_finance_mobile/core/presentation/cancelled_visibility.dart';
 import 'package:business_finance_mobile/core/presentation/financial_data_changes.dart';
 import 'package:business_finance_mobile/features/activities/data/activity_models.dart';
 import 'package:business_finance_mobile/features/activities/data/activity_repository.dart';
@@ -8,6 +9,80 @@ import 'package:business_finance_mobile/features/activities/presentation/activit
 import 'package:business_finance_mobile/core/models/transaction_scope.dart';
 
 void main() {
+  // Ortak `İptal edilenleri göster` seçimi (kullanıcı, 30 Kasım 2026).
+  group('İptal edilenleri göster', () {
+    test(
+      'kayıtlı seçimi okur, değiştirince yazar, oturum kapanınca siler',
+      () async {
+        final store = _MemoryStore(saved: true);
+        final visibility = CancelledVisibility(store: store);
+        expect(visibility.show, isFalse, reason: 'varsayılan kapalı');
+
+        await visibility.ensureLoaded();
+        expect(visibility.show, isTrue);
+
+        await visibility.set(false);
+        expect(store.saved, isFalse);
+
+        await visibility.forget();
+        expect(store.saved, isNull);
+        expect(visibility.show, isFalse);
+      },
+    );
+
+    test('liste seçimi okur; başka listede değişince yeniden okur', () async {
+      final repository = _FakeRepository(
+        pages: [
+          _page(['a']),
+        ],
+      );
+      final visibility = CancelledVisibility();
+      final controller = ActivityController(
+        repository,
+        cancelledVisibility: visibility,
+      );
+
+      await controller.load();
+      expect(repository.requestedFilters.last.includeCancelled, isFalse);
+
+      // Kişinin hareketlerinde açıldı: İşlemler de iptal edilenleri okur.
+      await visibility.set(true);
+      await Future<void>.delayed(Duration.zero);
+      expect(repository.requestedFilters, hasLength(2));
+      expect(repository.requestedFilters.last.includeCancelled, isTrue);
+      controller.dispose();
+    });
+
+    test(
+      'panelden gelen seçim ortak seçime yazılır, liste bir kez okunur',
+      () async {
+        final repository = _FakeRepository(
+          pages: [
+            _page(['a']),
+          ],
+        );
+        final visibility = CancelledVisibility();
+        final controller = ActivityController(
+          repository,
+          cancelledVisibility: visibility,
+        );
+
+        await controller.applyFilter(
+          controller.filter.copyWith(includeCancelled: true),
+        );
+
+        expect(visibility.show, isTrue);
+        expect(repository.requestedFilters, hasLength(1));
+
+        // Filtreleri temizlemek görünüm seçimini değiştirmez.
+        await controller.clearAdvancedFilters();
+        expect(visibility.show, isTrue);
+        expect(repository.requestedFilters.last.includeCancelled, isTrue);
+        controller.dispose();
+      },
+    );
+  });
+
   test('load fills the list and clears the stale marker', () async {
     final repository = _FakeRepository(
       pages: [
@@ -378,4 +453,19 @@ class _FakeRepository implements ActivityRepositoryContract {
     String? creditCardId,
     bool allowEarlierPending = false,
   }) => throw UnimplementedError();
+}
+
+class _MemoryStore implements CancelledVisibilityStore {
+  _MemoryStore({this.saved});
+
+  bool? saved;
+
+  @override
+  Future<bool?> read() async => saved;
+
+  @override
+  Future<void> write(bool value) async => saved = value;
+
+  @override
+  Future<void> clear() async => saved = null;
 }
