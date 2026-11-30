@@ -830,6 +830,7 @@ GoRouter createAppRouter({
               : RecurringPlansPage(
                   repository: planningRepository,
                   financialDataChanges: financialDataChanges,
+                  openAdd: state.uri.queryParameters['add'] == '1',
                 ),
           authController,
         ),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/routing/app_locations.dart';
+import '../../cards/presentation/transfer_prefill.dart';
 import 'quick_add_launcher.dart';
 import 'quick_add_models.dart';
 
@@ -43,9 +44,13 @@ Future<void> openQuickAdd(BuildContext context) async {
     // second copy of forms that already exist.
     case QuickAddOption.transfer:
       context.push(transferLocation);
+    // Kart ödemesi kartın kendi ödeme panelini açar (30 Kasım 2026): tek
+    // kartta doğrudan, birden çok kartta önce karta dokunulur.
     case QuickAddOption.cardPayment:
-      context.push('/more/cards');
+      context.push('/more/cards', extra: const CardPaymentPrefill.open());
+    // Tekrarlayanlar açılır ve `Tekrarlayan plan / Abonelik` sorusunu kendisi
+    // sorar; seçimsiz kapanırsa sayfa da kapanır.
     case QuickAddOption.recurringPlan:
-      context.push(recurringLocation);
+      context.push('$recurringLocation?add=1');
   }
 }

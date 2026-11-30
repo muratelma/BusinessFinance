@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
 
 import 'app_finance_colors.dart';
@@ -80,6 +81,19 @@ abstract final class AppTheme {
       textTheme: textTheme,
       extensions: [financeColors, surfaces],
       scaffoldBackgroundColor: surfaces.canvas,
+      // Sayfa geçişi (kullanıcı, 30 Kasım 2026: "pat diye geçiyor"): Android'de
+      // varsayılan kısa yakınlaştırma yerine Android 14'ün geçişi — yeni sayfa
+      // yandan kayarak ve solarak gelir, arkası zemin renginde kalır. iPhone'da
+      // sağdan kayan ve kenardan çekince kapanan geçiş aynen sürer.
+      pageTransitionsTheme: PageTransitionsTheme(
+        builders: {
+          TargetPlatform.android: FadeForwardsPageTransitionsBuilder(
+            backgroundColor: surfaces.canvas,
+          ),
+          TargetPlatform.iOS: const CupertinoPageTransitionsBuilder(),
+          TargetPlatform.macOS: const CupertinoPageTransitionsBuilder(),
+        },
+      ),
       dividerTheme: DividerThemeData(
         color: surfaces.border,
         thickness: 1,

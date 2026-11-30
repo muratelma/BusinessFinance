@@ -49,7 +49,20 @@ class CardPaymentPrefill {
     this.description,
     this.feeAmount,
     this.feeDescription,
-  });
+  }) : open = false;
+
+  /// `İşlem ekle → Kart ödemesi` (30 Kasım 2026): öneri yok; seçilen kartın
+  /// olağan ödeme paneli (ekstre borcu, asgari) açılır. Tek kart varsa kart
+  /// kendiliğinden seçilir.
+  const CardPaymentPrefill.open()
+    : amount = null,
+      date = null,
+      description = null,
+      feeAmount = null,
+      feeDescription = null,
+      open = true;
+
+  final bool open;
 
   /// Ödenen tutar; dört ondalıklı string.
   final String? amount;
@@ -72,7 +85,7 @@ class CardPaymentPrefill {
   /// Ücret kaydının adı.
   final String? feeDescription;
 
-  bool get isEmpty => amount == null && date == null;
+  bool get isEmpty => !open && amount == null && date == null;
 }
 
 /// Taksitli bir fişten gelen plan önerileri.

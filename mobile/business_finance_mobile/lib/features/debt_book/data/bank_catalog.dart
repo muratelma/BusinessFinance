@@ -1,26 +1,44 @@
-/// Uygulamanın bildiği banka adları (`Kredi çektim` → `Banka` seçicisi;
+/// Uygulamanın bildiği bankalar (`Kredi çektim` → `Banka` seçicisi;
 /// `05-EKRAN-TASARIMI.md` §6.48, pano 52 B1). Abonelikteki hizmet listesi
 /// gibi yalnız bir öneridir: seçilen banka sıradan bir kişi olarak eklenir;
 /// listede olmayan banka adıyla yazılır.
-const bankCatalog = [
-  'Akbank',
-  'Albaraka Türk',
-  'DenizBank',
-  'Enpara',
-  'Garanti BBVA',
-  'Halkbank',
-  'HSBC',
-  'ING',
-  'İş Bankası',
-  'Kuveyt Türk',
-  'QNB',
-  'Şekerbank',
-  'TEB',
-  'Türkiye Finans',
-  'VakıfBank',
-  'Yapı Kredi',
-  'Ziraat Bankası',
+///
+/// Logolar bankaların App Store'daki resmî uygulamalarının simgeleridir
+/// (100×100, `assets/banks/`; 30 Kasım 2026). Abonelik logolarıyla aynı not
+/// geçerli: lisansa yayından önce bakılacak.
+class BankEntry {
+  const BankEntry(this.name, this.key);
+
+  final String name;
+
+  /// Logo dosyasının adı (`assets/banks/<key>.png`).
+  final String key;
+
+  String get asset => 'assets/banks/$key.png';
+}
+
+const bankEntries = [
+  BankEntry('Akbank', 'akbank'),
+  BankEntry('Albaraka Türk', 'albaraka'),
+  BankEntry('DenizBank', 'denizbank'),
+  BankEntry('Enpara', 'enpara'),
+  BankEntry('Garanti BBVA', 'garanti'),
+  BankEntry('Halkbank', 'halkbank'),
+  BankEntry('HSBC', 'hsbc'),
+  BankEntry('ING', 'ing'),
+  BankEntry('İş Bankası', 'isbank'),
+  BankEntry('Kuveyt Türk', 'kuveyt'),
+  BankEntry('QNB', 'qnb'),
+  BankEntry('Şekerbank', 'sekerbank'),
+  BankEntry('TEB', 'teb'),
+  BankEntry('Türkiye Finans', 'turkiyefinans'),
+  BankEntry('VakıfBank', 'vakifbank'),
+  BankEntry('Yapı Kredi', 'yapikredi'),
+  BankEntry('Ziraat Bankası', 'ziraat'),
 ];
+
+/// Bankaların adları (seçicinin `Diğer bankalar` listesi).
+final bankCatalog = [for (final bank in bankEntries) bank.name];
 
 /// Adın karşılaştırma anahtarı: yalnız harf ve rakam, küçük harf; dört i
 /// tek harftir (sunucudaki `NameKeys` kuralının istemcideki karşılığı;
@@ -40,17 +58,24 @@ String bankNameKey(String name) {
   return buffer.toString();
 }
 
-/// Kişinin adı bilinen bir bankanınki mi: anahtarlar aynı ya da biri
-/// öbürüyle başlıyor (`Garanti` ↔ `Garanti BBVA`, `Ziraat Bankası Şube` ↔
-/// `Ziraat Bankası`). Kısa adlar (dört harften az) eşleşmez.
-String? catalogBankOf(String name) {
+/// Kişinin adı bilinen bir bankanınki mi: anahtarlar aynı (`TEB`), ad en az
+/// beş harflik bir banka adıyla başlıyor (`Ziraat Bankası Kadıköy`) ya da
+/// bankanın adı en az altı harflik bu adla başlıyor (`Garanti`, `Ziraat`).
+/// Kısa kişi adları (`Deniz`, `Halk`) ve kısa banka adlarıyla başlayan
+/// kişi adları (`Ingrid`, `Tebessüm`) bankaya bağlanmaz.
+BankEntry? bankEntryOf(String name) {
   final key = bankNameKey(name);
-  if (key.length < 4) return null;
-  for (final bank in bankCatalog) {
-    final bankKey = bankNameKey(bank);
-    if (key == bankKey || bankKey.startsWith(key) || key.startsWith(bankKey)) {
+  if (key.isEmpty) return null;
+  for (final bank in bankEntries) {
+    final bankKey = bankNameKey(bank.name);
+    if (key == bankKey ||
+        key.startsWith(bankKey) && bankKey.length >= 5 ||
+        key.length >= 6 && bankKey.startsWith(key)) {
       return bank;
     }
   }
   return null;
 }
+
+/// [bankEntryOf]'un adı.
+String? catalogBankOf(String name) => bankEntryOf(name)?.name;

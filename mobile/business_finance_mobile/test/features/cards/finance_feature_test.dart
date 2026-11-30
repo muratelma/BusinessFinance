@@ -1009,6 +1009,37 @@ void main() {
     expect(find.text('Eski dönem kategorisi'), findsOneWidget);
   });
 
+  // `İşlem ekle → Kart ödemesi` (30 Kasım 2026): kartın olağan ödeme
+  // paneli (ödeme tutarı seçimi) kendiliğinden açılır.
+  testWidgets('işlem ekleden gelen kart ödemesi ödeme panelini açar', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1200, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    final repository = _FakeFinanceRepository(
+      cards: [_card()],
+      accounts: const [FinanceChoice(id: 'acc-1', name: 'Banka')],
+    );
+    final controller = FinanceController(repository);
+    await controller.load();
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: CreditCardDetailPage(
+          cardId: 'card-1',
+          controller: controller,
+          paymentPrefill: const CardPaymentPrefill.open(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Ödeme tutarı'), findsOneWidget);
+  });
+
   // Dekonttan gelen öneri formu kendiliğinden açıyor. Ödeme kaydedilince liste
   // tazeleniyor ve tazeleme aynı öneriyi yeniden kullanıyordu: form kendini
   // yeniden açıyor, ücret de her açılışta yeniden yazılırdı.

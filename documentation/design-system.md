@@ -2720,3 +2720,20 @@ Kararlar `stages/06.3-borc-alacak/05-EKRAN-TASARIMI.md` §6.48 (panolar
   `Size borcu olanlar` / `Borçlu olduklarınız` tutarlarıyla büyükten küçüğe,
   aranınca `Diğer kişiler` (tahsilat ve ödemede; silmede yok). Bölüm adları
   `DebtGroupLabel`.
+
+## Sayfa geçişi ve banka logoları · 30 Kasım 2026
+
+- **Sayfa geçişi (`AppTheme.pageTransitionsTheme`):** Android'de
+  `FadeForwardsPageTransitionsBuilder` (Android 14'ün geçişi: yeni sayfa yandan
+  kayarak ve solarak gelir, 450 ms, arkası `surfaces.canvas`); varsayılan kısa
+  yakınlaştırma "pat diye" geçiyordu (kullanıcı). iPhone'da
+  `CupertinoPageTransitionsBuilder` (sağdan kayar, kenardan çekince kapanır).
+  Sekme kökleri geçişsiz kalır (`_sessionPage`).
+- **Banka logosu (`PersonInitials`):** adı bilinen bir banka olan kişi
+  (`bankEntryOf`, `features/debt_book/data/bank_catalog.dart`) baş harf
+  dairesi yerine bankanın logosuyla çizilir — seçici, kişi alanı, Kişiler ve
+  kişi sayfası aynı yerden okur. Logolar bankaların App Store'daki resmî
+  uygulamalarının simgeleri (100×100, `assets/banks/`, abonelik logoları gibi
+  yuvarlatılmış kare; lisansa yayından önce bakılacak). Eşleşme: aynı ad, en
+  az beş harflik banka adıyla başlayan ad, ya da en az altı harflik adla
+  başlayan banka adı; `Deniz`, `Ingrid` gibi kişi adları bankaya bağlanmaz.

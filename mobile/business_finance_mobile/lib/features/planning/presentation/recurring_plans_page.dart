@@ -38,8 +38,14 @@ class RecurringPlansPage extends StatefulWidget {
   const RecurringPlansPage({
     required this.repository,
     this.financialDataChanges,
+    this.openAdd = false,
     super.key,
   });
+
+  /// `İşlem ekle → Tekrarlayan plan` (30 Kasım 2026): sayfa açılınca `+`'nın
+  /// `Ne eklemek istiyorsunuz?` paneli de açılır; seçimsiz kapanırsa sayfa
+  /// da kapanır, kullanıcı geldiği yere döner.
+  final bool openAdd;
 
   final PlanningRepositoryContract repository;
   final FinancialDataChanges? financialDataChanges;
@@ -57,7 +63,20 @@ class _RecurringPlansPageState extends State<RecurringPlansPage> {
   @override
   void initState() {
     super.initState();
-    _controller.load();
+    final loading = _controller.load();
+    if (widget.openAdd) {
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        await loading;
+        final snapshot = _controller.snapshot;
+        if (!mounted || snapshot == null) return;
+        final chosen = await chooseRecurringAdd(
+          context,
+          snapshot: snapshot,
+          controller: _controller,
+        );
+        if (!chosen && mounted) Navigator.of(context).maybePop();
+      });
+    }
   }
 
   @override
@@ -819,7 +838,8 @@ class _StoppedPlansPage extends StatelessWidget {
 }
 
 /// `+`: önce ne ekleneceği sorulur (24 Kasım 2026 panosu `tur-3/04a`).
-Future<void> chooseRecurringAdd(
+/// Bir seçenek seçildiyse `true`.
+Future<bool> chooseRecurringAdd(
   BuildContext context, {
   required PlanningSnapshot snapshot,
   required PlanningController controller,
@@ -828,7 +848,7 @@ Future<void> chooseRecurringAdd(
     context: context,
     builder: (context) => const _AddChoiceSheet(),
   );
-  if (choice == null || !context.mounted) return;
+  if (choice == null || !context.mounted) return false;
   if (choice == 'subscription') {
     await openSubscriptionForm(
       context,
@@ -842,6 +862,7 @@ Future<void> chooseRecurringAdd(
       controller: controller,
     );
   }
+  return true;
 }
 
 class _AddChoiceSheet extends StatelessWidget {

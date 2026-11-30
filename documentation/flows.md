@@ -2616,6 +2616,13 @@ ritmin devamından son vadeyi sordurur. Aboneliğin `Yenilenme` ve
   et` ve `Kişiyi düzenle`deki `Kişiyi pasife al` / `Kişiyi sil` onay panelini
   düzenle sayfasının üstünde açar; sayfa yalnız onaylanınca kapanır (önceden
   önce kapanıyor, panel arkadaki sayfada açılıyordu).
+- **`İşlem ekle → Kart ödemesi`** (30 Kasım 2026): `Kredi kartları` sayfası
+  `CardPaymentPrefill.open()` ile açılır; tek kartta kartın ödeme paneli
+  (`Ödeme tutarı`) kendiliğinden açılır, birden çok kartta `Ödeme yapacağınız
+  karta dokunun.` yazar ve dokunulan kartta açılır.
+- **`İşlem ekle → Tekrarlayan plan`** (30 Kasım 2026): `Tekrarlayanlar`
+  `?add=1` ile açılır ve `Ne eklemek istiyorsunuz?` (Tekrarlayan plan /
+  Abonelik) panelini kendisi açar; seçimsiz kapanırsa sayfa da kapanır.
 - **`İşlem ekle → Borç veya alacak`** (30 Kasım 2026): `Borç ve alacak`
   sayfası `?add=1` ile açılır ve `+`'nın `Ne oldu?` panelini kendisi açar;
   panel seçimsiz kapanırsa sayfa da kapanır. Tahsilat, ödeme ve silmede

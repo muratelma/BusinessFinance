@@ -13,6 +13,7 @@ import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/app_icon_capsule.dart';
 import '../../../core/widgets/app_money_text.dart';
 import '../../planning/subscriptions/service_catalog.dart';
+import '../data/bank_catalog.dart';
 import '../data/debt_book_models.dart';
 import 'debt_person_parts.dart';
 
@@ -110,6 +111,25 @@ class PersonInitials extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final size = small ? AppSizes.fieldMark : AppSizes.menuButton;
+    // Adı bilinen bir banka olan kişi bankanın logosuyla çizilir (30 Kasım
+    // 2026; abonelik logoları gibi yuvarlatılmış kare).
+    final bank = bankEntryOf(name);
+    if (bank != null) {
+      return ExcludeSemantics(
+        child: Opacity(
+          opacity: muted ? 0.5 : 1,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(size * AppRadius.logoRatio),
+            child: Image.asset(
+              bank.asset,
+              width: size,
+              height: size,
+              fit: BoxFit.cover,
+            ),
+          ),
+        ),
+      );
+    }
     return ExcludeSemantics(
       child: Opacity(
         opacity: muted ? 0.5 : 1,

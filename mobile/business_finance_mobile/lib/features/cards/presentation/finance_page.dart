@@ -237,6 +237,12 @@ class _FinancePageState extends State<FinancePage> {
     final hasPrefill =
         widget.installmentPrefill?.isEmpty == false ||
         widget.cardPaymentPrefill?.isEmpty == false;
+    // Tek kart varken seçtirilecek bir şey yok: ödeme paneli doğrudan açılır.
+    if (widget.cardPaymentPrefill?.open == true &&
+        cards.length == 1 &&
+        _chosenCardId == null) {
+      _chosenCardId = cards.single.id;
+    }
     Widget padded(Widget child) => Padding(
       padding: const EdgeInsets.symmetric(horizontal: AppPageInsets.edge),
       child: child,
@@ -274,13 +280,16 @@ class _FinancePageState extends State<FinancePage> {
                 ),
               ),
             ),
-          if (widget.cardPaymentPrefill?.isEmpty == false)
+          if (widget.cardPaymentPrefill?.isEmpty == false &&
+              !(widget.cardPaymentPrefill!.open && cards.length == 1))
             padded(
               Padding(
                 padding: const EdgeInsets.only(bottom: AppGaps.notice),
                 child: AppInlineNotice(
                   icon: Icons.credit_card,
-                  message: widget.cardPaymentPrefill!.amount == null
+                  message: widget.cardPaymentPrefill!.open
+                      ? 'Ödeme yapacağınız karta dokunun.'
+                      : widget.cardPaymentPrefill!.amount == null
                       ? 'Dekonttaki ödeme için karta dokunun.'
                       : 'Dekonttaki '
                             '${MoneyText.format(widget.cardPaymentPrefill!.amount!, 'TRY')} '
@@ -518,6 +527,10 @@ class _CreditCardDetailPageState extends State<CreditCardDetailPage> {
           .firstOrNull;
       if (card == null || !mounted || _prefillUsed) return;
       _prefillUsed = true;
+      if (prefill.open) {
+        _choosePayment(card);
+        return;
+      }
       _addPayment(
         card,
         presetAmount: prefill.amount,
