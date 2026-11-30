@@ -162,7 +162,9 @@ class _DebtEntryPageState extends State<DebtEntryPage> {
                   AppPageHeader(
                     title: widget.credit
                         ? 'Kredi çektim'
-                        : widget.kind.formTitle,
+                        : widget.kind.titleFor(
+                            installments: widget.installments,
+                          ),
                     onBack: back,
                   ),
                   Expanded(

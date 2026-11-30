@@ -50,6 +50,15 @@ enum DebtEntryKind {
   /// Formun başlığı.
   final String formTitle;
 
+  /// Taksitli seçiliyken başlık (`Ne oldu?` panelinin adları, 30 Kasım
+  /// 2026): satış ve alım `Taksitli satış` / `Taksitli alım` olur; borç para
+  /// ve avansın başlığı değişmez.
+  String titleFor({required bool installments}) => switch (this) {
+    sale when installments => 'Taksitli satış',
+    purchase when installments => 'Taksitli alım',
+    _ => formTitle,
+  };
+
   /// Kişinin hesabında açtığı taraf; avansta formda seçilir.
   DebtSide? get side => switch (this) {
     sale || lend => DebtSide.receivable,

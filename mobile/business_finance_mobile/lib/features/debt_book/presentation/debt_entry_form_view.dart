@@ -298,9 +298,13 @@ class _DebtEntryFormViewState extends State<DebtEntryFormView> {
     });
   }
 
-  /// Kişi zorunlu mu: kişisiz kayıt yalnız taksitli ya da vadeli alımda
-  /// (fatura) olur (`02-TASARIM.md` §5).
-  bool get _personRequired => !_installments && _kind != DebtEntryKind.purchase;
+  /// Kişi zorunlu mu: kişisiz kayıt yalnız alımda (fatura) ve taksitli borç
+  /// parada olur (`02-TASARIM.md` §5). Taksitli satış bir müşteriden
+  /// taksitle alınacak paradır, kişisiz anlamı yoktur (§6.44 önerisi,
+  /// kullanıcı onayı 30 Kasım 2026).
+  bool get _personRequired =>
+      _kind == DebtEntryKind.sale ||
+      (!_installments && _kind != DebtEntryKind.purchase);
 
   String? _validate() {
     final amount = MoneyText.normalizeInput(_amount.text);
@@ -568,7 +572,9 @@ class _DebtEntryFormViewState extends State<DebtEntryFormView> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         AppPageHeader(
-          title: widget.credit ? 'Kredi çektim' : _kind.formTitle,
+          title: widget.credit
+              ? 'Kredi çektim'
+              : _kind.titleFor(installments: _installments),
           onBack: widget.onBack,
         ),
         Expanded(

@@ -648,6 +648,8 @@ void main() {
         installments: true,
       );
       expect(find.text('Ne sattınız?'), findsOneWidget);
+      // Taksitli seçiliyken başlık `Ne oldu?` panelinin adıdır.
+      expect(find.text('Taksitli satış'), findsWidgets);
       await tester.tap(find.text('Kaydet'));
       await tester.pumpAndSettle();
       expect(sent, isEmpty);
@@ -661,6 +663,46 @@ void main() {
       await tester.pumpAndSettle();
       expect(sent.single.description, 'Mobilya takımı');
       expect(sent.single.installmentCount, 5);
+    });
+
+    // Taksitli satış kişisiz yazılmaz (müşteriden taksitle alınacak para);
+    // kişisiz kayıt yalnız alımda ve taksitli borç parada kalır.
+    testWidgets('taksitli satışta kişi zorunlu', (tester) async {
+      tester.view.physicalSize = const Size(1080, 6000);
+      tester.view.devicePixelRatio = 2.625;
+      addTearDown(tester.view.reset);
+      final sent = <DebtEntryDraft>[];
+      await tester.pumpWidget(
+        _host(
+          DebtEntryFormView(
+            kind: DebtEntryKind.sale,
+            today: DateTime(2026, 11, 30),
+            initialAmount: '6000.0000',
+            initialCategoryId: 'c1',
+            categoryOptions: const [AppCategoryOption(id: 'c1', name: 'Satış')],
+            initialInstallments: true,
+            initialInstallmentCount: 5,
+            initialDescription: 'Mobilya takımı',
+            preview: const [
+              DebtPreviewInstallment(
+                sequence: 1,
+                dueDate: '2026-12-30',
+                amount: '1200.0000',
+              ),
+            ],
+            onSubmit: (draft) async {
+              sent.add(draft);
+              return null;
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Kişi (isteğe bağlı)'), findsNothing);
+      await tester.tap(find.text('Kaydet'));
+      await tester.pumpAndSettle();
+      expect(sent, isEmpty);
+      expect(find.text('Kişiyi seçin.'), findsOneWidget);
     });
 
     testWidgets('borç verdimde soru ve hesap etiketi', (tester) async {

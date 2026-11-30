@@ -2746,7 +2746,9 @@ Kararlar `stages/06.3-borc-alacak/05-EKRAN-TASARIMI.md` §6.48 (panolar
   taksitli ya da kişisiz kayıtta zorunlu; `Açıklama` alanı yalnız avansta
   kalır. Kategori; `Tutar` bölümü (tutar, borç parada `Paranın çıktığı /
   yattığı hesap`, gün, vade); seçenek kartı; taksitlide özet. Taksit tutarı
-  etiketi kredideki gibi boşken `(faiz dahil)`.
+  etiketi kredideki gibi boşken `(faiz dahil)`. Başlık taksitli seçiliyken
+  `Taksitli satış` / `Taksitli alım` (`DebtEntryKind.titleFor`). Taksitli
+  satışta kişi zorunlu; kişisiz kayıt alımda ve taksitli borç parada kalır.
 - **Tek kartlı özet (`DebtSummaryCard.rows` / `footer`):** yeni kaydın özeti
   (kredi ve taksitli kayıt) tek kart: işaret, tür · taksit sayısı, büyük
   tutar; gri bant (iki hücre) doğal ayırıcı; altında ilk üç taksit gün
