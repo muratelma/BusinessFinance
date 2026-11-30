@@ -6,6 +6,7 @@ import 'package:business_finance_mobile/features/debt_book/data/debt_book_models
 import 'package:business_finance_mobile/features/debt_book/data/debt_book_repository.dart';
 import 'package:business_finance_mobile/features/activities/data/activity_models.dart';
 import 'package:business_finance_mobile/core/theme/app_radius.dart';
+import 'package:business_finance_mobile/core/widgets/app_category_field.dart';
 import 'package:business_finance_mobile/features/debt_book/presentation/counterparty_page_controller.dart';
 import 'package:business_finance_mobile/features/debt_book/presentation/credit_entry_form_view.dart';
 import 'package:business_finance_mobile/features/debt_book/presentation/debt_actions.dart';
@@ -585,6 +586,87 @@ void main() {
       );
       expect(field.height, AppSizes.fieldHeight);
       expect(amount.height, AppSizes.fieldHeight);
+    });
+  });
+
+  group('Kayıt formu (F1, §6.49)', () {
+    Future<List<DebtEntryDraft>> pumpForm(
+      WidgetTester tester,
+      DebtEntryKind kind, {
+      bool installments = false,
+    }) async {
+      tester.view.physicalSize = const Size(1080, 6000);
+      tester.view.devicePixelRatio = 2.625;
+      addTearDown(tester.view.reset);
+      final sent = <DebtEntryDraft>[];
+      await tester.pumpWidget(
+        _host(
+          DebtEntryFormView(
+            kind: kind,
+            today: DateTime(2026, 11, 30),
+            personName: 'Ayşe Terzi',
+            initialAmount: '6000.0000',
+            initialAccountId: 'a1',
+            initialCategoryId: 'c1',
+            categoryOptions: const [AppCategoryOption(id: 'c1', name: 'Satış')],
+            initialInstallments: installments,
+            initialInstallmentCount: installments ? 5 : null,
+            preview: installments
+                ? const [
+                    DebtPreviewInstallment(
+                      sequence: 1,
+                      dueDate: '2026-12-30',
+                      amount: '1200.0000',
+                    ),
+                  ]
+                : const [],
+            onSubmit: (draft) async {
+              sent.add(draft);
+              return null;
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      return sent;
+    }
+
+    // Soru kişinin altında; kişinin hesabında isteğe bağlı, taksitli ayrı
+    // kayıtta zorunlu (A2/A3). Açıklama alanı yok.
+    testWidgets('satışta soru taksitlide zorunlu, adı kaydın adı olur', (
+      tester,
+    ) async {
+      await pumpForm(tester, DebtEntryKind.sale);
+      expect(find.text('Ne sattınız? (isteğe bağlı)'), findsOneWidget);
+      expect(find.text('Açıklama (isteğe bağlı)'), findsNothing);
+    });
+
+    testWidgets('taksitli satışta soru yazılmadan kaydedilmez', (tester) async {
+      final sent = await pumpForm(
+        tester,
+        DebtEntryKind.sale,
+        installments: true,
+      );
+      expect(find.text('Ne sattınız?'), findsOneWidget);
+      await tester.tap(find.text('Kaydet'));
+      await tester.pumpAndSettle();
+      expect(sent, isEmpty);
+      expect(find.text('Ne sattığınızı yazın.'), findsOneWidget);
+
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Ne sattınız?'),
+        'Mobilya takımı',
+      );
+      await tester.tap(find.text('Kaydet'));
+      await tester.pumpAndSettle();
+      expect(sent.single.description, 'Mobilya takımı');
+      expect(sent.single.installmentCount, 5);
+    });
+
+    testWidgets('borç verdimde soru ve hesap etiketi', (tester) async {
+      await pumpForm(tester, DebtEntryKind.lend);
+      expect(find.text('Ne için? (isteğe bağlı)'), findsOneWidget);
+      expect(find.text('Paranın çıktığı hesap'), findsWidgets);
     });
   });
 

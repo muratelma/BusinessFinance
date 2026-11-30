@@ -115,6 +115,8 @@ class DebtInfoCell {
 
 /// Kişinin ya da kaydın özet kartı: üst katta işaret, küçük etiket (ve
 /// isteğe bağlı kişi bağlantısı), büyük tutar; gri alt katta iki hücre.
+/// [rows] verilirse kart gri katın altında satırlarla sürer (yeni kaydın
+/// özeti: taksitler aynı kartta, 30 Kasım 2026); [footer] en alttaki satır.
 class DebtSummaryCard extends StatelessWidget {
   const DebtSummaryCard({
     required this.leading,
@@ -124,7 +126,12 @@ class DebtSummaryCard extends StatelessWidget {
     super.key,
     this.link,
     this.onLink,
+    this.rows = const [],
+    this.footer,
   });
+
+  final List<Widget> rows;
+  final Widget? footer;
 
   final Widget leading;
   final String kind;
@@ -299,6 +306,16 @@ class DebtSummaryCard extends StatelessWidget {
                       ],
                     ),
             ),
+          for (final (index, row) in rows.indexed) ...[
+            if (index > 0)
+              const Divider(
+                height: 1,
+                indent: debtRowTextInset,
+                endIndent: AppSpacing.medium,
+              ),
+            row,
+          ],
+          if (footer != null) ...[const Divider(height: 1), footer!],
         ],
       ),
     );

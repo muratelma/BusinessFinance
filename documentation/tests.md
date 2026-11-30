@@ -2772,7 +2772,8 @@ yükseltildi): sonuç `stages/06.3-borc-alacak/README.md` günlüğünde.
 | Kredi masrafı her okumada aynı sayı (rapor, kapsam, bütçe, bakiye) | `MoneyFoundation_*` (iş kredisinde 50 masraf) | SQL |
 | Aboneliğin gerçekleşen ödemesi akışta `serviceKey` taşır | `RecurringEndpointTests.RealizedSubscription_CarriesItsServiceKeyInTheFeed` | |
 | Banka adı eşleşir, kişi adı (`Deniz`, `Ingrid`) eşleşmez; her bankanın logo dosyası var | `bank_catalog_test.dart` | 30 Kasım 2026 |
-| `İşlem ekle → Kart ödemesi` kartın ödeme panelini açar | `finance_feature_test.dart` `işlem ekleden gelen kart ödemesi ödeme panelini açar` | |
+| `İşlem ekle → Kart ödemesi`: tek kartta ödeme paneli; birden çok kartta önce kart sorulur, bir kez çalışır (karta dokunmak paneli yeniden açmaz) | `finance_feature_test.dart` `işlem ekleden gelen kart ödemesi …` (2 test) | |
+| Formlar F1: satışta soru isteğe bağlı, taksitlide zorunlu ve kaydın adı olur; borç verdimde soru ve `Paranın çıktığı hesap` | `debt_book_test.dart` `Kayıt formu (F1, §6.49)` (3 test) | |
 | Akış ve hesap sayfasının sorgu sayısı: sayfa + sayaç + satırları zenginleştiren sabit sayıda okuma (kişi, taksit, abonelik, avans); geçmiş büyüdükçe artmaz | `FinancialActivityFeed_MergesAndPagesInsideSqlAsHistoryGrows` (2–8), `FinancePages_UseTheCanonicalSourcesAndKeepEveryTotalExplainable` (1–25) | 28 Kasım'daki zenginleştirme sınırları aşmıştı; Infrastructure testleri o tur koşulmamıştı |
 | Kayıt sayfasında ödeme yere göre, iptal sayfayı kapatır | aynı dosya `DebtRecordController` | |
 | Emülatör (gerçek API): kayıt sayfası, `Tamamı` ile ödeme (kayıt kapandı) ve geri alma (eski hâline döndü); `+` → `Veresiye sattım` → kişi seçici → 100 TL satış (alacak 6.850 → 6.950) ve kişi sayfasından iptali | Elle, 23 Kasım 2026 | Kullanıcının verisi eski hâline döndü |

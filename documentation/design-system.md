@@ -2737,3 +2737,24 @@ Kararlar `stages/06.3-borc-alacak/05-EKRAN-TASARIMI.md` §6.48 (panolar
   yuvarlatılmış kare; lisansa yayından önce bakılacak). Eşleşme: aynı ad, en
   az beş harflik banka adıyla başlayan ad, ya da en az altı harflik adla
   başlayan banka adı; `Deniz`, `Ingrid` gibi kişi adları bankaya bağlanmaz.
+
+## Formlar F1, tek kartlı özet, seçim panelleri · 30 Kasım 2026 (gece)
+
+- **Satış, alım, borç para formu (F1, §6.49):** kişi alanı; hemen altında
+  türe göre soru (`Ne sattınız?` · `Koltuk takımı`, `Ne aldınız?` · `10 koli
+  ambalaj`, `Ne için?` · `Araba tamiri`) — kişinin hesabında `(isteğe bağlı)`,
+  taksitli ya da kişisiz kayıtta zorunlu; `Açıklama` alanı yalnız avansta
+  kalır. Kategori; `Tutar` bölümü (tutar, borç parada `Paranın çıktığı /
+  yattığı hesap`, gün, vade); seçenek kartı; taksitlide özet. Taksit tutarı
+  etiketi kredideki gibi boşken `(faiz dahil)`.
+- **Tek kartlı özet (`DebtSummaryCard.rows` / `footer`):** yeni kaydın özeti
+  (kredi ve taksitli kayıt) tek kart: işaret, tür · taksit sayısı, büyük
+  tutar; gri bant (iki hücre) doğal ayırıcı; altında ilk üç taksit gün
+  yaprağıyla ve `N taksit daha`. İki ayrı kart kopuk görünüyordu (kullanıcı).
+  Özet sunucunun önizlemesi gelince çizilir.
+- **Seçim panelleri** (`Ne eklemek istiyorsunuz?`, `Hangi kartı
+  ödüyorsunuz?`): pano tur-3/04a'nın ölçüsü — başlık 22/700 tutamacın hemen
+  altında, seçenekler `AppCard` (16/14 iç boşluk, simge, ad, alt yazı, ok),
+  arası 8; gövde `AppSheetInsets.detail`, panel `SafeArea(bottom: false)`.
+  `Ne eklemek istiyorsunuz?` önce başlığın üstüne ve altına fazladan boşluk
+  taşıyordu (25 Kasım'daki ilk uygulamadan; 30 Kasım'da düzeltildi).

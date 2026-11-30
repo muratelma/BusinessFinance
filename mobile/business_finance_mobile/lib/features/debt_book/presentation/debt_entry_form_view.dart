@@ -14,14 +14,17 @@ import '../../../core/widgets/app_category_field.dart';
 import '../../../core/models/transaction_scope.dart';
 import '../../../core/network/client_request_id.dart';
 import '../../../core/widgets/app_date_field.dart';
+import '../../../core/widgets/app_date_leaf.dart';
 import '../../../core/widgets/app_form_error.dart';
 import '../../../core/widgets/app_form_sheet.dart';
 import '../../../core/widgets/app_inline_notice.dart';
 import '../../../core/widgets/app_page_header.dart';
+import '../../../core/widgets/app_section_header.dart';
 import '../../../core/widgets/app_segment_rail.dart';
 import '../data/debt_book_models.dart';
 import 'debt_book_parts.dart';
 import 'debt_entry_sheet.dart';
+import 'debt_person_parts.dart';
 
 /// Takvim önizlemesinin bir satırı; tutar ve gün sunucudandır.
 class DebtPreviewInstallment {
@@ -228,10 +231,21 @@ class _DebtEntryFormViewState extends State<DebtEntryFormView> {
   late List<DebtPreviewInstallment> _preview = widget.preview;
   late int? _previewCount = widget.previewTotalCount;
   late String? _previewLast = widget.previewLastDate;
+  String? _previewTotal;
   int _previewGeneration = 0;
   final String _requestId = newClientRequestId();
   bool _saving = false;
   String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    // Taksitli açılan formun özeti ilk açılışta da sunucudan gelir
+    // (`Taksitli satış` / `Taksitli alım` ve belge önerileri).
+    if (_installments) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _refreshPreview());
+    }
+  }
 
   Future<void> _pickPerson() async {
     final picked = await widget.onPickPerson?.call();
@@ -280,6 +294,7 @@ class _DebtEntryFormViewState extends State<DebtEntryFormView> {
       ];
       _previewCount = result?.items.length;
       _previewLast = result?.items.lastOrNull?.dueDate;
+      _previewTotal = result?.totalRepayment;
     });
   }
 
@@ -320,11 +335,30 @@ class _DebtEntryFormViewState extends State<DebtEntryFormView> {
       }
       if (_upfrontAccount == null) return 'Peşin tutarın hesabını seçin.';
     }
-    if (_person == null && _description.text.trim().isEmpty) {
+    // F1 (§6.49): taksitli ya da kişisiz kayıt ayrı kayıttır ve adı
+    // listede onu ayırt eden tek şeydir; soru zorunlu olur (A2).
+    if (!_isAdvance && _nameRequired && _description.text.trim().isEmpty) {
+      return switch (_kind) {
+        DebtEntryKind.sale => 'Ne sattığınızı yazın.',
+        DebtEntryKind.purchase => 'Ne aldığınızı yazın.',
+        _ => 'Ne için olduğunu yazın.',
+      };
+    }
+    if (_isAdvance && _person == null && _description.text.trim().isEmpty) {
       return 'Kişisiz kayıtta açıklama yazın.';
     }
     return null;
   }
+
+  /// Ayrı kayıt (taksitli ya da kişisiz): adı zorunlu (A2).
+  bool get _nameRequired => _installments || _person == null;
+
+  /// Türe göre soru ve örnek (A3, §6.49).
+  (String, String) get _question => switch (_kind) {
+    DebtEntryKind.sale => ('Ne sattınız?', 'Koltuk takımı'),
+    DebtEntryKind.purchase => ('Ne aldınız?', '10 koli ambalaj'),
+    _ => ('Ne için?', 'Araba tamiri'),
+  };
 
   Future<void> _submit() async {
     final submit = widget.onSubmit;
@@ -430,6 +464,34 @@ class _DebtEntryFormViewState extends State<DebtEntryFormView> {
           optional: !_personRequired,
         ),
       ),
+      // F1 (§6.49): soru kişinin hemen altında (kredideki `Kredinin adı`
+      // gibi); ayrı kayıtta zorunlu, kişinin hesabında isteğe bağlı.
+      if (!_isAdvance)
+        AppFormField(
+          child: TextFormField(
+            controller: _description,
+            textCapitalization: TextCapitalization.sentences,
+            onChanged: (_) => setState(() {}),
+            decoration: InputDecoration(
+              labelText: _nameRequired
+                  ? _question.$1
+                  : '${_question.$1} (isteğe bağlı)',
+              hintText: _question.$2,
+            ),
+          ),
+        ),
+      if (_isTrade && !_carriedOver)
+        AppFormField(
+          child: AppCategoryField(
+            options: widget.categoryOptions,
+            value: _category,
+            onChanged: (value) => setState(() => _category = value),
+          ),
+        ),
+      if (!_isAdvance) ...[
+        const AppSectionHeader.form(title: 'Tutar'),
+        const SizedBox(height: AppGaps.sectionTitle),
+      ],
       AppFormField(
         child: TextFormField(
           controller: _amount,
@@ -442,22 +504,6 @@ class _DebtEntryFormViewState extends State<DebtEntryFormView> {
           ),
         ),
       ),
-      AppFormField(
-        child: AppDateField(
-          label: _carriedOver ? 'İtibarıyla' : 'Gün',
-          value: _date,
-          lastDate: widget.today,
-          onChanged: (value) => setState(() => _date = value),
-        ),
-      ),
-      if (_isTrade && !_carriedOver)
-        AppFormField(
-          child: AppCategoryField(
-            options: widget.categoryOptions,
-            value: _category,
-            onChanged: (value) => setState(() => _category = value),
-          ),
-        ),
       if (!_isTrade && !_carriedOver)
         AppFormField(
           child: AppAccountField(
@@ -467,6 +513,14 @@ class _DebtEntryFormViewState extends State<DebtEntryFormView> {
             onChanged: (value) => setState(() => _account = value),
           ),
         ),
+      AppFormField(
+        child: AppDateField(
+          label: _carriedOver ? 'İtibarıyla' : 'Gün',
+          value: _date,
+          lastDate: widget.today,
+          onChanged: (value) => setState(() => _date = value),
+        ),
+      ),
       if (!_installments && !_isAdvance)
         AppFormField(
           child: AppDateField(
@@ -476,14 +530,15 @@ class _DebtEntryFormViewState extends State<DebtEntryFormView> {
             onChanged: (value) => setState(() => _due = value),
           ),
         ),
-      AppFormField(
-        child: TextFormField(
-          controller: _description,
-          decoration: const InputDecoration(
-            labelText: 'Açıklama (isteğe bağlı)',
+      if (_isAdvance)
+        AppFormField(
+          child: TextFormField(
+            controller: _description,
+            decoration: const InputDecoration(
+              labelText: 'Açıklama (isteğe bağlı)',
+            ),
           ),
         ),
-      ),
       if (!_isAdvance) ...[
         const SizedBox(height: AppSpacing.xSmall),
         AppCard(
@@ -493,6 +548,11 @@ class _DebtEntryFormViewState extends State<DebtEntryFormView> {
             children: _optionBlocks(context),
           ),
         ),
+      ],
+      // Özet yalnız sunucunun önizlemesi gelince (toplam ve günler ondan).
+      if (_installments && _preview.isNotEmpty && _previewTotal != null) ...[
+        const SizedBox(height: AppGaps.section),
+        _summary(),
       ],
       const SizedBox(height: AppGaps.section),
       if (_error != null) ...[
@@ -518,11 +578,94 @@ class _DebtEntryFormViewState extends State<DebtEntryFormView> {
     );
   }
 
+  // Kredideki `Paranın yattığı hesap` dili (30 Kasım 2026).
   String get _accountLabel => switch (_kind) {
-    DebtEntryKind.lend => 'Çıkan hesap',
-    DebtEntryKind.borrow => 'Giren hesap',
-    _ => _advanceSide == DebtSide.payable ? 'Giren hesap' : 'Çıkan hesap',
+    DebtEntryKind.lend => 'Paranın çıktığı hesap',
+    DebtEntryKind.borrow => 'Paranın yattığı hesap',
+    _ =>
+      _advanceSide == DebtSide.payable
+          ? 'Paranın yattığı hesap'
+          : 'Paranın çıktığı hesap',
   };
+
+  /// Taksitli kaydın özeti (§6.49): kayıt sayfasının özet kartı, taksitler
+  /// aynı kartta (kredi formundaki gibi). Toplam ve günler sunucunun
+  /// önizlemesinden; peşin tutar kullanıcının yazdığıdır.
+  Widget _summary() {
+    final items = _preview;
+    final side = _kind.side ?? _advanceSide;
+    final sourceType = switch (_kind) {
+      DebtEntryKind.sale => 'income',
+      DebtEntryKind.purchase => 'expense',
+      _ => 'cash',
+    };
+    final count = _previewCount ?? items.length;
+    final last = _previewLast ?? items.last.dueDate;
+    final upfront = _upfront && _isTrade && !_carriedOver
+        ? MoneyMath.fromInput(_upfrontAmount.text)
+        : null;
+    final rest = count - items.length.clamp(0, 3);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const AppSectionHeader.form(title: 'Özet'),
+        DebtSummaryCard(
+          leading: DebtSideMark(
+            icon: debtRecordIcon(isCredit: false, sourceType: sourceType),
+            side: side,
+            count: count,
+          ),
+          kind:
+              '${debtRecordKind(isCredit: false, sourceType: sourceType, side: side, isInstallment: true)}'
+              ' · $count taksit',
+          amount: _previewTotal ?? '0',
+          cells: [
+            if (upfront != null && isPositiveAmount(upfront))
+              DebtInfoCell(
+                icon: side == DebtSide.receivable
+                    ? Icons.south_west
+                    : Icons.north_east,
+                label: side == DebtSide.receivable
+                    ? 'Peşin alınan'
+                    : 'Peşin ödenen',
+                value: MoneyText.format(upfront, 'TRY'),
+              )
+            else
+              DebtInfoCell(
+                icon: Icons.event_outlined,
+                label: 'İlk taksit',
+                value: DateText.dayMonthYear(items.first.dueDate),
+              ),
+            DebtInfoCell(
+              icon: Icons.event_available_outlined,
+              label: 'Son taksit',
+              value: DateText.dayMonthYear(last),
+            ),
+          ],
+          footer: rest > 0
+              ? DebtMoreRow(
+                  label: '$rest taksit daha',
+                  detail: 'son taksit ${DateText.dayMonthYear(last)}',
+                  onTap: null,
+                )
+              : null,
+          rows: [
+            for (final item in items.take(3))
+              DebtRowFrame(
+                leading: AppDateLeaf.fromDate(DateTime.parse(item.dueDate)),
+                title: '${item.sequence}. taksit',
+                trailing: DebtRowAmount(item.amount),
+                semanticLabel: [
+                  DateText.dayMonthYear(item.dueDate),
+                  '${item.sequence}. taksit',
+                  MoneyText.format(item.amount, 'TRY'),
+                ].join('. '),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
 
   List<Widget> _optionBlocks(BuildContext context) {
     final blocks = <Widget>[
@@ -554,8 +697,8 @@ class _DebtEntryFormViewState extends State<DebtEntryFormView> {
             ),
             AppAccountField(
               label: _kind == DebtEntryKind.sale
-                  ? 'Giren hesap'
-                  : 'Çıkan hesap',
+                  ? 'Paranın yattığı hesap'
+                  : 'Paranın çıktığı hesap',
               options: widget.accountOptions,
               value: _upfrontAccount,
               onChanged: (value) => setState(() => _upfrontAccount = value),
@@ -592,13 +735,18 @@ class _DebtEntryFormViewState extends State<DebtEntryFormView> {
             AppFormField(
               child: TextFormField(
                 controller: _installmentAmount,
-                onChanged: (_) => _refreshPreview(),
+                onChanged: (_) {
+                  setState(() {});
+                  _refreshPreview();
+                },
                 keyboardType: const TextInputType.numberWithOptions(
                   decimal: true,
                 ),
                 inputFormatters: const [TurkishAmountInputFormatter()],
-                decoration: const InputDecoration(
-                  labelText: 'Taksit tutarı',
+                decoration: InputDecoration(
+                  labelText: _installmentAmount.text.trim().isEmpty
+                      ? 'Taksit tutarı (faiz dahil)'
+                      : 'Taksit tutarı',
                   prefixText: '₺',
                 ),
               ),
@@ -611,14 +759,6 @@ class _DebtEntryFormViewState extends State<DebtEntryFormView> {
               _refreshPreview();
             },
           ),
-          if (_preview.isNotEmpty) ...[
-            const SizedBox(height: AppGaps.field),
-            _SchedulePreview(
-              items: _preview,
-              totalCount: _previewCount,
-              lastDate: _previewLast,
-            ),
-          ],
         ],
       ),
       DebtOptionBlock(
@@ -835,69 +975,6 @@ class DebtOptionBlock extends StatelessWidget {
             ),
           ),
       ],
-    );
-  }
-}
-
-/// Sunucunun takvim önizlemesi: ilk üç taksit ve toplam.
-class _SchedulePreview extends StatelessWidget {
-  const _SchedulePreview({
-    required this.items,
-    required this.totalCount,
-    required this.lastDate,
-  });
-
-  final List<DebtPreviewInstallment> items;
-  final int? totalCount;
-  final String? lastDate;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final surfaces = AppSurfaces.of(context);
-    final small = theme.textTheme.bodySmall?.copyWith(color: surfaces.inkMuted);
-    final total = totalCount;
-    final last = lastDate;
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.compact),
-      decoration: BoxDecoration(
-        color: surfaces.cardMuted,
-        borderRadius: BorderRadius.circular(AppRadius.inner),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text('Takvim', style: small?.copyWith(fontWeight: FontWeight.w600)),
-          const SizedBox(height: AppSpacing.small),
-          for (final item in items.take(3))
-            Padding(
-              padding: const EdgeInsets.only(bottom: AppSpacing.xSmall),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      '${item.sequence}. taksit · '
-                      '${DateText.dayMonthYear(item.dueDate)}',
-                      style: theme.textTheme.bodyMedium,
-                    ),
-                  ),
-                  Text(
-                    MoneyText.format(item.amount, 'TRY'),
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                      fontFeatures: AppTypography.tabularFigures,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          if (total != null && last != null)
-            Text(
-              '$total taksit · son taksit ${DateText.dayMonthYear(last)}',
-              style: small,
-            ),
-        ],
-      ),
     );
   }
 }

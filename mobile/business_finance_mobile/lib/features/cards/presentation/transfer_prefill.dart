@@ -51,9 +51,10 @@ class CardPaymentPrefill {
     this.feeDescription,
   }) : open = false;
 
-  /// `İşlem ekle → Kart ödemesi` (30 Kasım 2026): öneri yok; seçilen kartın
-  /// olağan ödeme paneli (ekstre borcu, asgari) açılır. Tek kart varsa kart
-  /// kendiliğinden seçilir.
+  /// `İşlem ekle → Kart ödemesi` (30 Kasım 2026): öneri yok; kartın olağan
+  /// ödeme paneli bir kez açılır — tek kartta doğrudan, birden çok kartta
+  /// `Hangi kartı ödüyorsunuz?` panelinden sonra. Sayfanın kart dokunuşu ve
+  /// uyarısı bu yolda kullanılmaz ([isEmpty] `true` kalır).
   const CardPaymentPrefill.open()
     : amount = null,
       date = null,
@@ -85,7 +86,7 @@ class CardPaymentPrefill {
   /// Ücret kaydının adı.
   final String? feeDescription;
 
-  bool get isEmpty => !open && amount == null && date == null;
+  bool get isEmpty => amount == null && date == null;
 }
 
 /// Taksitli bir fişten gelen plan önerileri.

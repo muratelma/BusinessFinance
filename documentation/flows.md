@@ -2618,8 +2618,10 @@ ritmin devamından son vadeyi sordurur. Aboneliğin `Yenilenme` ve
   önce kapanıyor, panel arkadaki sayfada açılıyordu).
 - **`İşlem ekle → Kart ödemesi`** (30 Kasım 2026): `Kredi kartları` sayfası
   `CardPaymentPrefill.open()` ile açılır; tek kartta kartın ödeme paneli
-  (`Ödeme tutarı`) kendiliğinden açılır, birden çok kartta `Ödeme yapacağınız
-  karta dokunun.` yazar ve dokunulan kartta açılır.
+  (`Ödeme tutarı`) kendiliğinden açılır, birden çok kartta önce `Hangi kartı
+  ödüyorsunuz?` paneli (kart ve borcu). Bir kez çalışır; sonra sayfa olağan
+  hâlidir, başka kart için alttaki `Ödeme` kullanılır. Uyarı ve kart dokunuşu
+  yalnız dekont yolundadır.
 - **`İşlem ekle → Tekrarlayan plan`** (30 Kasım 2026): `Tekrarlayanlar`
   `?add=1` ile açılır ve `Ne eklemek istiyorsunuz?` (Tekrarlayan plan /
   Abonelik) panelini kendisi açar; seçimsiz kapanırsa sayfa da kapanır.

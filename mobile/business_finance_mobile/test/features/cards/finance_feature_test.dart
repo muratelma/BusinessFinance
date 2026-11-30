@@ -1009,35 +1009,70 @@ void main() {
     expect(find.text('Eski dönem kategorisi'), findsOneWidget);
   });
 
-  // `İşlem ekle → Kart ödemesi` (30 Kasım 2026): kartın olağan ödeme
-  // paneli (ödeme tutarı seçimi) kendiliğinden açılır.
-  testWidgets('işlem ekleden gelen kart ödemesi ödeme panelini açar', (
+  // `İşlem ekle → Kart ödemesi` (30 Kasım 2026): tek kartta ödeme paneli
+  // doğrudan, birden çok kartta `Hangi kartı ödüyorsunuz?` panelinden sonra
+  // açılır; bir kez çalışır, kart dokunuşu ve uyarı yoktur.
+  testWidgets('işlem ekleden gelen kart ödemesi tek kartta paneli açar', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(1200, 2400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-
-    final repository = _FakeFinanceRepository(
-      cards: [_card()],
-      accounts: const [FinanceChoice(id: 'acc-1', name: 'Banka')],
-    );
-    final controller = FinanceController(repository);
-    await controller.load();
-
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.light(),
-        home: CreditCardDetailPage(
-          cardId: 'card-1',
-          controller: controller,
-          paymentPrefill: const CardPaymentPrefill.open(),
+        home: FinancePage(
+          repository: _FakeFinanceRepository(cards: [_card()]),
+          cardPaymentPrefill: const CardPaymentPrefill.open(),
         ),
       ),
     );
     await tester.pumpAndSettle();
-
     expect(find.text('Ödeme tutarı'), findsOneWidget);
+    expect(find.textContaining('karta dokunun'), findsNothing);
+  });
+
+  testWidgets('işlem ekleden gelen kart ödemesi önce kartı sorar, bir kez', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1200, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final second = CreditCardItem(
+      id: 'card-2',
+      name: 'İkinci Kart',
+      limit: '5000.0000',
+      currentDebt: '1200.0000',
+      availableLimit: '3800.0000',
+      currency: 'TRY',
+      statementClosingDay: 5,
+      paymentDueDay: 15,
+      minimumPaymentRate: '20.0000',
+      isActive: true,
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: FinancePage(
+          repository: _FakeFinanceRepository(cards: [_card(), second]),
+          cardPaymentPrefill: const CardPaymentPrefill.open(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Hangi kartı ödüyorsunuz?'), findsOneWidget);
+    await tester.tap(find.text('İkinci Kart').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Ödeme tutarı'), findsOneWidget);
+
+    // Panel kapanınca sayfa olağan hâlidir: karta dokunmak paneli açmaz.
+    Navigator.of(tester.element(find.text('Ödeme tutarı'))).pop();
+    await tester.pumpAndSettle();
+    expect(find.text('Ödeme tutarı'), findsNothing);
+    await tester.tap(find.text('Test Kart').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Ödeme tutarı'), findsNothing);
+    expect(find.text('Hangi kartı ödüyorsunuz?'), findsNothing);
   });
 
   // Dekonttan gelen öneri formu kendiliğinden açıyor. Ödeme kaydedilince liste

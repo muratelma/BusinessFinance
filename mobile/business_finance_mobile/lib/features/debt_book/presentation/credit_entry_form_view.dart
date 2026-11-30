@@ -600,9 +600,8 @@ class CreditPreviewCard extends StatelessWidget {
               : 'Geri ödenecek · ${items.length} taksit',
           amount: preview.totalRepayment,
           cells: cells,
-        ),
-        const SizedBox(height: AppGaps.block),
-        DebtSectionCard(
+          // Tek kart (kullanıcı, 30 Kasım 2026): taksitler gri bandın altında
+          // aynı kartta sürer; iki ayrı kart kopuk görünüyordu.
           footer: rest > 0
               ? DebtMoreRow(
                   label: '$rest taksit daha',
@@ -611,7 +610,7 @@ class CreditPreviewCard extends StatelessWidget {
                   onTap: null,
                 )
               : null,
-          children: [
+          rows: [
             for (final item in items.take(_shown))
               DebtRowFrame(
                 leading: AppDateLeaf.fromDate(DateTime.parse(item.dueDate)),

@@ -18,6 +18,7 @@ import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_surfaces.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/widgets/app_card.dart';
+import '../../../core/widgets/app_icon_capsule.dart';
 import '../../../core/widgets/app_category_field.dart';
 import '../../../core/widgets/app_first_use_view.dart';
 import '../../../core/widgets/app_page_bar.dart';
@@ -158,6 +159,44 @@ class _FinancePageState extends State<FinancePage> {
     if (!mounted) return;
     _showSuccess(context, controller);
     setState(() {});
+    _maybeQuickPay();
+  }
+
+  /// `İşlem ekle → Kart ödemesi` bir kez çalışır; sonra sayfa olağan hâlidir
+  /// ve başka kart için alttaki `Ödeme` kullanılır (kullanıcı, 30 Kasım 2026).
+  bool _quickPayHandled = false;
+
+  void _maybeQuickPay() {
+    if (widget.cardPaymentPrefill?.open != true || _quickPayHandled) return;
+    final cards = controller.snapshot?.cards;
+    if (cards == null || controller.isLoading) return;
+    _quickPayHandled = true;
+    if (cards.isEmpty) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _quickPay(cards));
+  }
+
+  Future<void> _quickPay(List<CreditCardItem> cards) async {
+    if (!mounted) return;
+    final card = cards.length == 1
+        ? cards.single
+        : await AppAdaptiveSheet.show<CreditCardItem>(
+            context: context,
+            builder: (_) =>
+                CardPickSheet(cards: cards, statements: controller.statements),
+          );
+    if (card == null || !mounted) return;
+    final index = cards.indexOf(card);
+    if (index >= 0 && index != _index) {
+      _pages.jumpToPage(index);
+      setState(() => _index = index);
+    }
+    final saved = await runCardStatementPayment(
+      context,
+      controller: controller,
+      card: card,
+      statement: controller.statements[card.id],
+    );
+    if (saved && mounted) setState(() => _revision++);
   }
 
   /// Kartlar yan yana kayar; komşu kartın kenarı görünür.
@@ -237,12 +276,6 @@ class _FinancePageState extends State<FinancePage> {
     final hasPrefill =
         widget.installmentPrefill?.isEmpty == false ||
         widget.cardPaymentPrefill?.isEmpty == false;
-    // Tek kart varken seçtirilecek bir şey yok: ödeme paneli doğrudan açılır.
-    if (widget.cardPaymentPrefill?.open == true &&
-        cards.length == 1 &&
-        _chosenCardId == null) {
-      _chosenCardId = cards.single.id;
-    }
     Widget padded(Widget child) => Padding(
       padding: const EdgeInsets.symmetric(horizontal: AppPageInsets.edge),
       child: child,
@@ -280,16 +313,13 @@ class _FinancePageState extends State<FinancePage> {
                 ),
               ),
             ),
-          if (widget.cardPaymentPrefill?.isEmpty == false &&
-              !(widget.cardPaymentPrefill!.open && cards.length == 1))
+          if (widget.cardPaymentPrefill?.isEmpty == false)
             padded(
               Padding(
                 padding: const EdgeInsets.only(bottom: AppGaps.notice),
                 child: AppInlineNotice(
                   icon: Icons.credit_card,
-                  message: widget.cardPaymentPrefill!.open
-                      ? 'Ödeme yapacağınız karta dokunun.'
-                      : widget.cardPaymentPrefill!.amount == null
+                  message: widget.cardPaymentPrefill!.amount == null
                       ? 'Dekonttaki ödeme için karta dokunun.'
                       : 'Dekonttaki '
                             '${MoneyText.format(widget.cardPaymentPrefill!.amount!, 'TRY')} '
@@ -527,10 +557,6 @@ class _CreditCardDetailPageState extends State<CreditCardDetailPage> {
           .firstOrNull;
       if (card == null || !mounted || _prefillUsed) return;
       _prefillUsed = true;
-      if (prefill.open) {
-        _choosePayment(card);
-        return;
-      }
       _addPayment(
         card,
         presetAmount: prefill.amount,
@@ -2619,4 +2645,83 @@ Future<void> openCardInstallmentPlan(
       impact: FinanceMutationImpact.installmentRealized,
     ),
   );
+}
+
+/// `İşlem ekle → Kart ödemesi`te birden çok kart varken: hangi kartın
+/// ödeneceği (`Ne eklemek istiyorsunuz?` panelinin dili; kart, ekstre borcu
+/// ya da güncel borç).
+class CardPickSheet extends StatelessWidget {
+  const CardPickSheet({
+    required this.cards,
+    required this.statements,
+    super.key,
+  });
+
+  final List<CreditCardItem> cards;
+  final Map<String, CardStatement?> statements;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final surfaces = AppSurfaces.of(context);
+    Widget option(CreditCardItem card) {
+      final statement = statements[card.id]?.remainingBalance;
+      final detail = statement != null && (double.tryParse(statement) ?? 0) > 0
+          ? 'Ekstre borcu ${MoneyText.format(statement, card.currency)}'
+          : 'Borç ${MoneyText.format(card.currentDebt, card.currency)}';
+      return AppCard(
+        padding: EdgeInsets.zero,
+        child: InkWell(
+          onTap: () => Navigator.of(context).pop(card),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.medium,
+              vertical: AppSpacing.step14,
+            ),
+            child: Row(
+              children: [
+                const AppIconCapsule(icon: Icons.credit_card),
+                const SizedBox(width: AppSpacing.step14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(card.name, style: theme.textTheme.titleSmall),
+                      const SizedBox(height: AppSpacing.xxSmall),
+                      Text(detail, style: theme.textTheme.bodySmall),
+                    ],
+                  ),
+                ),
+                Icon(Icons.chevron_right, color: surfaces.inkMuted),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    return SafeArea(
+      bottom: false,
+      child: Padding(
+        padding: AppSheetInsets.detail(context),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'Hangi kartı ödüyorsunuz?',
+              style: theme.textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.medium),
+            for (final (index, card) in cards.indexed) ...[
+              if (index > 0) const SizedBox(height: AppSpacing.small),
+              option(card),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
 }

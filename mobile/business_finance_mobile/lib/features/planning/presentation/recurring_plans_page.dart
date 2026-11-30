@@ -902,19 +902,24 @@ class _AddChoiceSheet extends StatelessWidget {
             ),
           ),
         );
+    // Pano tur-3/04a'nın ölçüsü (30 Kasım 2026 düzeltmesi): başlık tutamacın
+    // hemen altında, alt boşluk öbür paneller gibi sistem payının kendisi
+    // (`AppSheetInsets.detail`). Önce başlığın üstüne gövde payı ve 16 dp,
+    // altına `SafeArea` ve 16 dp daha biniyordu.
     return SafeArea(
+      bottom: false,
       child: Padding(
-        padding: AppSheetInsets.body.add(
-          const EdgeInsets.only(
-            top: AppSpacing.medium,
-            bottom: AppSpacing.medium,
-          ),
-        ),
+        padding: AppSheetInsets.detail(context),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('Ne eklemek istiyorsunuz?', style: theme.textTheme.titleLarge),
+            Text(
+              'Ne eklemek istiyorsunuz?',
+              style: theme.textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
             const SizedBox(height: AppSpacing.medium),
             option(
               const AppIconCapsule(icon: Icons.event_repeat),
