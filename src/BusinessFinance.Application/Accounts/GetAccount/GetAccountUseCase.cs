@@ -53,6 +53,7 @@ public sealed class GetAccountUseCase
                 account.IsActive,
                 account.OpeningBalance,
                 balance,
-                account.DefaultScope));
+                account.DefaultScope,
+                account.IsCashRegister));
     }
 }

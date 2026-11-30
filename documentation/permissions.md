@@ -281,11 +281,12 @@ kullanıcının yatışına tahsilat bağlanamaz. Kimlik taşıyan iki uç ve ö
 `PosDepositEndpointTests` içinde ölçülür.
 
 Gün sonunun beş ucu (Aşama 06.3 Grup 5) aynı sınırı taşır.
-`POST /api/v1/day-closes` ve `POST /api/v1/day-closes/preview` POS, kasa ve
+`POST /api/v1/day-closes` ve `POST /api/v1/day-closes/preview` POS ve
 kategori kimliklerini gövdede alır; hepsi yalnız current user'ın satırları
 arasından çözülür. Başkasının POS'u ile var olmayan POS aynı
-`404 day_closes.pos_unavailable`, başkasının kasası ile var olmayan kasa aynı
-`404 day_closes.cash_account_unavailable` cevabını alır. "Zaten girilmiş
+`404 day_closes.pos_unavailable` cevabını alır. Kasa gövdeden **okunmaz**
+(Kasa D4, 1 Aralık 2026): nakit satış current user'ın kasa olarak işaretli
+hesabına yazılır; işaret yoksa `409 day_closes.cash_register_missing`. "Zaten girilmiş
 kayıtlar" listesi ve "bu gün kapatıldı" bilgisi yalnız o kullanıcının
 kayıtlarından kurulur; başka kullanıcının aynı günü kapatmış olması görünmez.
 `GET /api/v1/day-closes?from=&to=` ve `GET /api/v1/day-closes/day?date=`
@@ -313,7 +314,22 @@ uçları 2 Ekim 2026'da **kalktı**: para hesaba yalnız yatışla geçer.
 `GET /api/v1/pos-settlements` yalnız current user satırlarını döndürür — yoldaki
 toplam da öyle; tahsilatı sayan gün sonunun kimliği (`countedInDayCloseId`) de
 `DayCloseCountedRecords`'tan aynı `UserId` süzgeciyle okunur. `Kendime aldım` yeni uç açmaz: var olan transfer ve gider uçlarını kullanır ve onların
-sahiplik kapılarından geçer. `today` cevabındaki son sayım, onun kaydedilmemiş farkı ve bugünkü nakit giriş/çıkış da
+sahiplik kapılarından geçer.
+
+Kasa uçları (Aşama 06.3 Kasa K1, 1 Aralık 2026). `PUT` ve
+`DELETE /api/v1/accounts/{id}/cash-register` hesabı `(UserId, kayıt ID)` ile
+çözer; başkasının hesabı ile var olmayan hesap aynı `404 accounts.not_found`'a
+gider (`OwnershipIsolationTests` prob tablosunda). Kasa değişince önceki
+kasanın işareti aynı işlemde kalkar; önceki kasa yalnız current user'ın
+satırları arasında aranır. SQL'de kullanıcı başına tek kasayı süzgeçli tekil
+indeks `UX_Accounts_UserId_CashRegister` (`UserId` ile başlar), kasanın etkin
+ve şahsi olmayan nakit hesap olmasını `CK_Accounts_CashRegister` korur.
+`POST /api/v1/cash-register` (kurulum) gövdedeki `accountId`'yi aynı kapıdan
+çözer; yabancı ve olmayan hesap aynı `404` (`CashRegisterEndpointTests`).
+`GET /api/v1/cash-register/overview` ve `GET /api/v1/cash-register/days`
+kimlik almaz: kasa, adaylar, sayımlar, gün sonları, yoldaki tahsilatlar ve son
+yatış yalnız current user'ın satırlarından okunur; yabancı kullanıcı boş özet
+görür. `today` cevabındaki son sayım, onun kaydedilmemiş farkı ve bugünkü nakit giriş/çıkış da
 aynı `(UserId, AccountId)` süzgeciyle okunur; hesap önce sahiplikle çözülür. API entegrasyon testleri iki ucun da yabancı okumasının boş ve
 yabancı yazmasının reddedildiğini kanıtlar.
 

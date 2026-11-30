@@ -21,12 +21,15 @@ public sealed class EfDataPortabilityRepository(
     IAttachmentFileInspector? attachmentInspector = null)
     : IDataPortabilityRepository
 {
-    internal const int SchemaVersion = 17;
+    internal const int SchemaVersion = 18;
 
     /// <summary>
     /// Versions this build can restore. Only <see cref="SchemaVersion"/> is written.
     /// </summary>
     /// <remarks>
+    /// v18 hesabın kasa işaretini ve POS'un bankasını taşır; v17 dosyasında
+    /// yoktur ve boş okunur: o sürümde kasa işaretlenmemişti, POS'un bankası
+    /// bilinmiyordu (uydurulmaz).
     /// v17 borcun kredi işaretini ve açılış masrafını, kişiye ödemenin avans
     /// işaretini taşır; v16 dosyasında yoktur ve boş okunur (uydurulmaz).
     /// v16 planın iki özet şeridindeki yıldızını taşır; v15 dosyasında yoktur
@@ -52,7 +55,7 @@ public sealed class EfDataPortabilityRepository(
     /// boyutundan yoksundu (ADR 0013). Bu yüzden eski yedekler yükseltilmez,
     /// <c>restore.unsupported_version</c> ile reddedilir.
     /// </remarks>
-    private static readonly int[] SupportedSchemaVersions = [11, 12, 13, 14, 15, 16, 17];
+    private static readonly int[] SupportedSchemaVersions = [11, 12, 13, 14, 15, 16, 17, 18];
 
     internal const int MaximumPayloadBytes = 10 * 1024 * 1024;
     internal const int MaximumEntities = 50_000;
@@ -513,7 +516,7 @@ public sealed class EfDataPortabilityRepository(
 
         var snapshot = new FinancialSnapshot(
             accounts.Select(x => new AccountBackup(x.Id, x.Name, x.Type, x.Currency, x.OpeningBalance,
-                x.IsActive, x.DefaultScope)).ToArray(),
+                x.IsActive, x.DefaultScope, x.IsCashRegister)).ToArray(),
             categories.Select(x => new CategoryBackup(x.Id, x.Name, x.Type, x.IsActive,
                 x.DefaultScope, x.IsTax, x.Role)).ToArray(),
             transactions.Select(x => new TransactionBackup(x.Id, x.AccountId, x.CategoryId, x.Amount.Amount,
@@ -578,7 +581,7 @@ public sealed class EfDataPortabilityRepository(
             posDefinitions.Select(x => new PosDefinitionBackup(
                 x.Id, x.Name, x.AccountId, x.SalesCategoryId, x.CommissionCategoryId,
                 x.CommissionRate, x.TransferDays, x.BusinessDaysOnly, x.IsActive,
-                x.CreatedAtUtc, x.IsDefault)).ToArray(),
+                x.CreatedAtUtc, x.IsDefault, x.BankKey)).ToArray(),
             posSettlements.Select(x => new PosSettlementBackup(
                 x.Id, x.AccountId, x.CategoryId, x.CommissionCategoryId,
                 x.GrossAmount.Amount, x.CommissionAmount, x.Currency, x.Scope,
@@ -676,6 +679,19 @@ public sealed class EfDataPortabilityRepository(
                 x => x.Id,
                 x => new Account(Guid.NewGuid(), userId, x.Name, x.Type, x.Currency, x.OpeningBalance,
                     x.DefaultScope));
+            // Kasa işareti (v18) pasifleştirmeden önce konur; pasif hesap
+            // kasa olamaz ve işaret onunla birlikte düşer. Elle düzenlenmiş
+            // dosyada birden çok kasa ya da kasa olamayacak hesap reddedilir.
+            var registers = snapshot.Accounts.Where(x => x.IsCashRegister).ToArray();
+            if (registers.Length > 1)
+            {
+                throw Invalid("Backup marks more than one cash register.");
+            }
+
+            foreach (var source in registers.Where(x => x.IsActive))
+            {
+                accountMap[source.Id].MarkAsCashRegister();
+            }
             // v12 rolleri taşır; abonelik rolü v15'te geldi, ondan önceki
             // dosyada "Abonelikler" adıyla tanınır (göçteki eşlemenin aynısı).
             CategoryRole? Legacy(CategoryBackup c)
@@ -1083,6 +1099,7 @@ public sealed class EfDataPortabilityRepository(
                             "pos definition commission category")
                         : null,
                     item.TransferDays, item.BusinessDaysOnly, item.CreatedAtUtc);
+                entity.SetBankKey(item.BankKey);
                 // Ana POS işareti pasifleştirmeden önce konur; pasif POS zaten
                 // varsayılan olamaz ve işaret onunla birlikte düşer.
                 if (item.IsDefault && item.IsActive) entity.SetDefault(true);
@@ -1968,7 +1985,7 @@ internal sealed record FinancialSnapshot(
 }
 
 internal sealed record AccountBackup(Guid Id, string Name, AccountType Type, CurrencyCode Currency, decimal OpeningBalance,
-    bool IsActive, TransactionScope? DefaultScope);
+    bool IsActive, TransactionScope? DefaultScope, bool IsCashRegister = false);
 internal sealed record CategoryBackup(Guid Id, string Name, CategoryType Type, bool IsActive,
     TransactionScope? DefaultScope, bool IsTax = false, CategoryRole? Role = null);
 internal sealed record TransactionBackup(Guid Id, Guid AccountId, Guid CategoryId, decimal Amount, CurrencyCode Currency,
@@ -2184,7 +2201,7 @@ internal sealed record PosDepositBackup(
 internal sealed record PosDefinitionBackup(
     Guid Id, string Name, Guid AccountId, Guid SalesCategoryId, Guid? CommissionCategoryId,
     decimal CommissionRate, int TransferDays, bool BusinessDaysOnly, bool IsActive,
-    DateTimeOffset CreatedAtUtc, bool IsDefault = false);
+    DateTimeOffset CreatedAtUtc, bool IsDefault = false, string? BankKey = null);
 
 /// <remarks>
 /// <see cref="AnnualInterestRate"/> hâlâ yazılıyor ama geri yüklerken

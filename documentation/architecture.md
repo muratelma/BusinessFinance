@@ -1022,6 +1022,40 @@ günü; sunucunun gününden en çok bir gün gerideyse kullanılır, ilerideyse
 daha gerideyse sunucunun günü). Uygulama başka bir saat dilimine açılırsa
 değişecek tek yer `LocalDay`'dir.
 
+### Kasa (Aşama 06.3 Kasa K1, 1 Aralık 2026)
+
+Kasa ayrı bir kayıt türü değildir, **hesaptaki bir işarettir**
+(`Account.IsCashRegister`; Kasa D1-a): kullanıcı başına en çok bir tane, yalnız
+etkin ve şahsi olmayan nakit hesap (Domain invariant'ı, SQL'de
+`CK_Accounts_CashRegister` ve süzgeçli tekil indeks). Başkası işaretlenince
+eskisinin işareti aynı işlemde önce kalkar (`ICashRegisterRepository.RunInTransactionAsync`;
+tekil indeks sırayı zorunlu kılar); pasife alınan hesabın işareti düşer;
+kasa şahsi yapılamaz (`cash_register.personal_account`). Kurulum (KY2)
+`POST /api/v1/cash-register`: var olan hesabı işaretler ya da `Kasa` adlı
+nakit hesabı açılış tutarıyla açıp işaretler (işletmesi olanda `İşletme`).
+
+Kasanın sayımı kapsam sormaz (D3): işletmesi olan kullanıcıda `İşletme`,
+olmayanda `Şahsi`; çelişen açık seçim `cash_counts.scope_conflict`. Başka nakit
+hesabın sayımı eski zinciri (istek → hesabın etiketi) izler, işletmesi
+olmayanda `Şahsi`ye düşer. Fark kaydının kapsamı kategoriden, iki kapsama
+açıkta sayımdan gelir (D5).
+
+İki okuma projection'dır, kalıcı tablo yoktur ve istemci tutar hesaplamaz:
+
+- `GET /api/v1/cash-register/overview` — kasada olması gereken ve bugünün
+  sayım kartı (`GetCashCountTodayUseCase`'in aynısı), son yedi günün kapanış
+  bakiyeleri (`AccountMovements`'tan günlere bölünmüş tek sorgu), günlerin gün
+  sonu ve sayım durumu, bugünün gün sonu adımı (yazılan + sayılan),
+  bankadan gelecek para (yoldaki tahsilatlar POS adı, bankası ve ödeyen
+  kişiyle; son yatış). Kasa yoksa kurulumun adayları döner.
+- `GET /api/v1/cash-register/days?month=yyyy-MM` — ayın gün sonları kapattığı
+  güne göre toplanmış ve kartlı tarafı POS'lara bölünmüş, kasanın sayımları
+  (fark sayım anının gözleminden; farkı açıklayan kaydın türü: gelir, gider,
+  `Kendime aldım`) ve ayın kutuları.
+
+POS'un bankası (`PosDefinition.BankKey`, nullable) uygulamanın banka
+listesindeki anahtardır; yalnız logo içindir, paraya dokunmaz.
+
 **Kayıt ileri güne yazılmaz** (kullanıcı kararı, 12 Ekim 2026): olmuş olan
 kayıt, olacak olan plandır. Kayıt üreten her yol günü bugünden ileri olan
 isteği reddeder: gelir/gider, kart harcaması ve ödemesi, transfer, cari
@@ -1332,9 +1366,14 @@ tutar taşımayan kimlik o reddin dışındadır (kullanıcı kararı, 4 Ekim 20
   (`day_closes.existing_exceeds_cash` / `_card`). Yazılacak tutar sıfırsa o
   taraf için kayıt üretilmez; **hiç kayıt üretmeyen gün sonu meşrudur** ve günü
   kapatır.
-- **Kasa ve satış kategorisi**: açık seçim → son gün sonununki → tek (şahsi
-  etiketli olmayan) nakit hesap ve ana POS'un satış kategorisi. Sunucu birden
-  çok aday arasından seçmez. Kapsam sorulmaz: gün sonu işletme satışıdır ve
+- **Kasa ve satış kategorisi**: nakit satış her zaman **kasa olarak işaretli
+  hesaba** yazılır (Kasa D4, 1 Aralık 2026; istekte hesap alanı yoktur), kasa
+  yoksa `day_closes.cash_register_missing`. Kategori açık seçim → son gün
+  sonununki → ana POS'un satış kategorisi. "Zaten girilmiş" okumaları (nakit
+  gelir, nakit tahsilat, tek seferlik alacağın nakit tahsili) türü nakit olan
+  her hesabı değil **yalnız kasayı** okur (D6): cüzdana işletme geliri olarak
+  yazılan para kasanın satışından düşülmez. Bilinen sınır: kasa değiştirildikten
+  sonra geçmiş bir güne girilen ek gün sonu yeni kasayı okur. Kapsam sorulmaz: gün sonu işletme satışıdır ve
   işletme yazılır; şahsi kategori `day_closes.scope_conflict` ile engellenir
   (ADR 0020 T2). POS satırı hesabı, kategorileri, oranı ve
   beklenen günü POS'tan alır.

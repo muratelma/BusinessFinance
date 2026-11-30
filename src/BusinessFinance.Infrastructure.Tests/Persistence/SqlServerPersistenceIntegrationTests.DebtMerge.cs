@@ -34,9 +34,17 @@ public sealed partial class SqlServerPersistenceIntegrationTests
             null, new DateOnly(2026, 8, 12), new DateOnly(2026, 8, 14), createdAt.AddDays(2));
         var dayClose = DayClose.Record(
             Guid.NewGuid(), user.Id, new DateOnly(2026, 8, 12), createdAt.AddDays(2), [], []);
+        // Hesap o şemanın kolonlarıyla yazılır: kasa işareti
+        // (`AddCashRegisterAndPosBank`) bu noktada yoktur.
+        await database.ExecuteAsync(
+            "INSERT INTO [Accounts] ([Id], [UserId], [Name], [NameKey], [Type], [Currency], " +
+            "[OpeningBalance], [IsActive], [DefaultScope]) " +
+            "VALUES ({0}, {1}, {2}, {3}, {4}, {5}, 0, 1, NULL)",
+            bank.Id, user.Id, bank.Name, bank.NameKey, (byte)AccountType.Bank, (byte)CurrencyCode.TRY);
         await using (var seed = database.CreateContext())
         {
-            seed.AddRange(bank, bills, sales, card, dayClose);
+            seed.Attach(bank);
+            seed.AddRange(bills, sales, card, dayClose);
             await seed.SaveChangesAsync();
         }
 

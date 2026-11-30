@@ -44,6 +44,15 @@ public static class CashCountErrors
         "An active owned personal account other than the counted one is required.",
         ApplicationErrorType.Validation);
 
+    /// <summary>
+    /// Kasanın sayımı kapsam sormaz (Kasa D3); çelişen açık seçim sessizce
+    /// düzeltilmez, reddedilir.
+    /// </summary>
+    public static readonly ApplicationError RegisterScopeConflict = new(
+        "cash_counts.scope_conflict",
+        "The cash register is counted on the business side when the user has a business, otherwise on the personal side.",
+        ApplicationErrorType.Validation);
+
     public static readonly ApplicationError ScopeConflict = new(
         "cash_counts.scope_conflict",
         "Money the owner took is a personal expense; the category belongs to the business.",

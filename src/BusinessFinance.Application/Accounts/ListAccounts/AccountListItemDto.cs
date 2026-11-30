@@ -10,4 +10,5 @@ public sealed record AccountListItemDto(
     bool IsActive,
     decimal OpeningBalance,
     decimal Balance,
-    TransactionScope? DefaultScope);
+    TransactionScope? DefaultScope,
+    bool IsCashRegister = false);

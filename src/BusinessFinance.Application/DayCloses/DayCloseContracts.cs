@@ -47,13 +47,15 @@ public sealed record DayCloseOverlap(Guid GroupId, decimal Amount);
 /// kayıt üretmez ve eksik tarafı hesaplamak için kullanılmaz; raporun toplamı
 /// başka ödeme türlerini de (kredili satış, yemek kartı) içerebilir. Verildiyse
 /// yalnız farkı gösterir.
+///
+/// Nakit satışın hesabı istenmez: her zaman kasa olarak işaretli hesaba
+/// yazılır (Kasa D4, ADR 0020 T7).
 /// </remarks>
 public sealed record DayCloseInput(
     DateOnly Date,
     decimal? CashAmount,
     IReadOnlyList<DayClosePosAmount> PosAmounts,
     decimal? TotalAmount,
-    Guid? CashAccountId,
     Guid? CashCategoryId,
     IReadOnlyList<DayCloseRecordOverride> RecordOverrides,
     bool IsAdditional,
@@ -323,11 +325,10 @@ public interface IDayCloseCountReader
 
 /// <summary>Kasanın ve satış kategorisinin seçili gelecek değerleri.</summary>
 public sealed record DayCloseDefaults(
-    // Son gün sonunun nakit gelirini yazdığı hesap ve kategori.
-    Guid? LastCashAccountId,
+    // Son gün sonunun nakit gelirini yazdığı kategori.
     Guid? LastCashCategoryId,
-    // Şahsi etiketli olmayan aktif nakit hesaplar.
-    IReadOnlyList<Guid> CashAccountIds);
+    // Kasa olarak işaretli hesap (Kasa D1-a); yoksa boş.
+    Guid? CashRegisterId);
 
 public interface IDayCloseRepository
 {
@@ -501,16 +502,14 @@ public static class DayCloseErrors
         "The records already entered exceed the card amount of the day close.",
         ApplicationErrorType.Validation);
 
-    /// <summary>Nakit satış yazılacak ama kasa bilinmiyor; sunucu hesap uydurmaz.</summary>
-    public static readonly ApplicationError CashAccountRequired = new(
-        "day_closes.cash_account_required",
-        "Choose the cash account the sales are written to.",
-        ApplicationErrorType.Validation);
-
-    public static readonly ApplicationError CashAccountUnavailable = new(
-        "day_closes.cash_account_unavailable",
-        "An active owned cash account is required.",
-        ApplicationErrorType.NotFound);
+    /// <summary>
+    /// Nakit satış yazılacak ama kasa olarak işaretli hesap yok; sunucu hesap
+    /// uydurmaz. Panel kasa kurulumunu açar (KY2).
+    /// </summary>
+    public static readonly ApplicationError CashRegisterMissing = new(
+        "day_closes.cash_register_missing",
+        "No account is marked as the cash register; set up the cash register first.",
+        ApplicationErrorType.Conflict);
 
     public static readonly ApplicationError CashCategoryRequired = new(
         "day_closes.cash_category_required",

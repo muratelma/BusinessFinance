@@ -55,7 +55,8 @@ public sealed class ListAccountsUseCase
                 account.IsActive,
                 account.OpeningBalance,
                 balance,
-                account.DefaultScope));
+                account.DefaultScope,
+                account.IsCashRegister));
         }
 
         return ApplicationResult<ListAccountsResponse>.Success(

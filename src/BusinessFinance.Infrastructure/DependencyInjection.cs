@@ -62,6 +62,8 @@ using BusinessFinance.Application.Receipts;
 using BusinessFinance.Infrastructure.Receipts;
 using BusinessFinance.Application.Cash;
 using BusinessFinance.Infrastructure.Cash;
+using BusinessFinance.Application.CashRegister;
+using BusinessFinance.Infrastructure.CashRegister;
 using BusinessFinance.Application.Taxes;
 using BusinessFinance.Infrastructure.Taxes;
 
@@ -151,6 +153,7 @@ public static class DependencyInjection
         services.AddScoped<ICounterpartyLoanRepository, EfCounterpartyLoanRepository>();
         services.AddScoped<ICounterpartyWriteOffRepository, EfCounterpartyWriteOffRepository>();
         services.AddScoped<ICashCountRepository, EfCashCountRepository>();
+        services.AddScoped<ICashRegisterRepository, EfCashRegisterRepository>();
         services.AddScoped<IPosSettlementRepository, EfPosSettlementRepository>();
         services.AddScoped<IPosDefinitionRepository, EfPosDefinitionRepository>();
         services.AddScoped<IPosDepositRepository, EfPosDepositRepository>();

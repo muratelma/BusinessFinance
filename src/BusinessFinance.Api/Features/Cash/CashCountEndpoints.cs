@@ -108,8 +108,12 @@ public static class CashCountEndpoints
             return result.Error.ToProblemResult(httpContext);
         }
 
-        var today = result.Value;
-        return Results.Ok(new CashCountTodayResponse(
+        return Results.Ok(ToTodayResponse(result.Value));
+    }
+
+    /// <summary>Sayım kartının cevabı; Kasa özeti de aynı biçimi taşır.</summary>
+    internal static CashCountTodayResponse ToTodayResponse(CashCountTodayDto today) =>
+        new(
             today.AccountId,
             today.AccountName,
             FinanceContract.Money(today.ExpectedBalance),
@@ -123,8 +127,7 @@ public static class CashCountEndpoints
                 ? FinanceContract.Money(carried)
                 : null,
             today.DifferenceSameAsPrevious,
-            today.RequiresRecount));
-    }
+            today.RequiresRecount);
 
     private static async Task<IResult> CreateAsync(
         CreateCashCountRequest request,
@@ -190,6 +193,14 @@ public static class CashCountEndpoints
             : result.Error.ToProblemResult(httpContext);
     }
 
+    internal static string AdjustmentStatusValue(CashCountAdjustmentStatus status) =>
+        status switch
+        {
+            CashCountAdjustmentStatus.Recorded => "recorded",
+            CashCountAdjustmentStatus.Cancelled => "cancelled",
+            _ => "none",
+        };
+
     private static CashCountResponse ToResponse(CashCountDto count) => new(
         count.Id,
         count.AccountId,
@@ -204,10 +215,5 @@ public static class CashCountEndpoints
         count.ExpectedBalance is decimal expected ? FinanceContract.Money(expected) : null,
         count.Difference is decimal difference ? FinanceContract.Money(difference) : null,
         count.AdjustmentTransferId,
-        count.AdjustmentStatus switch
-        {
-            CashCountAdjustmentStatus.Recorded => "recorded",
-            CashCountAdjustmentStatus.Cancelled => "cancelled",
-            _ => "none",
-        });
+        AdjustmentStatusValue(count.AdjustmentStatus));
 }

@@ -115,6 +115,41 @@ public class AccountTests
         Assert.True(account.IsActive);
     }
 
+    /// <summary>
+    /// Kasa işareti (Kasa D1-a, D1-d): yalnız etkin, şahsi olmayan nakit
+    /// hesap kasa olur; kasa şahsi yapılamaz; pasife alınan kasanın işareti düşer.
+    /// </summary>
+    [Fact]
+    public void CashRegister_IsAnActiveCashAccountThatIsNotPersonal()
+    {
+        var till = CreateAccount();
+        Assert.False(till.IsCashRegister);
+        till.MarkAsCashRegister();
+        Assert.True(till.IsCashRegister);
+
+        Assert.Throws<InvalidOperationException>(
+            () => till.SetDefaultScope(TransactionScope.Personal));
+        till.SetDefaultScope(TransactionScope.Business);
+        Assert.Equal(TransactionScope.Business, till.DefaultScope);
+
+        till.Deactivate();
+        Assert.False(till.IsCashRegister);
+        Assert.Throws<InvalidOperationException>(till.MarkAsCashRegister);
+
+        var bank = CreateAccount(type: AccountType.Bank);
+        Assert.Throws<InvalidOperationException>(bank.MarkAsCashRegister);
+
+        var wallet = CreateAccount();
+        wallet.SetDefaultScope(TransactionScope.Personal);
+        Assert.Throws<InvalidOperationException>(wallet.MarkAsCashRegister);
+
+        var drawer = CreateAccount();
+        drawer.MarkAsCashRegister();
+        drawer.ClearCashRegister();
+        Assert.False(drawer.IsCashRegister);
+        drawer.SetDefaultScope(TransactionScope.Personal);
+    }
+
     private static Account CreateAccount(
         Guid? id = null,
         Guid? userId = null,

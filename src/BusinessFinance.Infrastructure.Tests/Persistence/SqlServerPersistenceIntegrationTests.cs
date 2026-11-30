@@ -4808,6 +4808,7 @@ public sealed partial class SqlServerPersistenceIntegrationTests
         {
             till = new Account(
                 Guid.NewGuid(), owner.Id, "Kasa", AccountType.Cash, CurrencyCode.TRY, 0m);
+            till.MarkAsCashRegister();
             bank = new Account(
                 Guid.NewGuid(), owner.Id, "Banka", AccountType.Bank, CurrencyCode.TRY, 0m);
             var personalTill = new Account(
@@ -4833,6 +4834,11 @@ public sealed partial class SqlServerPersistenceIntegrationTests
             var bankIncome = new BudgetTransaction(
                 Guid.NewGuid(), owner.Id, bank, sales, new Money(90m, CurrencyCode.TRY),
                 TransactionType.Income, TransactionScope.Business, day);
+            // Kasa D6 (Ö2): cüzdana işletme geliri olarak yazılan para kasanın
+            // satışından düşülmez; yalnız kasa okunur.
+            var walletBusinessIncome = new BudgetTransaction(
+                Guid.NewGuid(), owner.Id, personalTill, sales, new Money(300m, CurrencyCode.TRY),
+                TransactionType.Income, TransactionScope.Business, day);
             var manualPosSale = new PosSettlement(
                 Guid.NewGuid(), owner.Id, bank, sales, new Money(800m, CurrencyCode.TRY), 16m,
                 TransactionScope.Business, day, day.AddDays(1), now, commission, null, pos);
@@ -4852,7 +4858,8 @@ public sealed partial class SqlServerPersistenceIntegrationTests
 
             seed.AddRange(
                 till, bank, personalTill, sales, commission, pos, customer, manualSale,
-                personalIncome, bankIncome, manualPosSale, collection, close, income, settlement);
+                personalIncome, bankIncome, walletBusinessIncome, manualPosSale, collection, close,
+                income, settlement);
             await seed.SaveChangesAsync();
             manualSaleId = manualSale.Id;
             manualPosSaleId = manualPosSale.Id;
@@ -4965,19 +4972,19 @@ public sealed partial class SqlServerPersistenceIntegrationTests
             Assert.True(await repository.ZNumberExistsAsync(owner.Id, 3143, CancellationToken.None));
             Assert.False(await repository.ZNumberExistsAsync(owner.Id, 3144, CancellationToken.None));
 
-            // Son gün sonunun kasası ve kategorisi seçili gelir; şahsi etiketli
-            // nakit hesap aday değildir.
+            // Son gün sonunun kategorisi seçili gelir; kasa işaretli hesaptır
+            // (Kasa D4).
             var defaults = await repository.GetDefaultsAsync(owner.Id, CancellationToken.None);
-            Assert.Equal(till.Id, defaults.LastCashAccountId);
             Assert.Equal(sales.Id, defaults.LastCashCategoryId);
-            Assert.Equal([till.Id], defaults.CashAccountIds);
+            Assert.Equal(till.Id, defaults.CashRegisterId);
 
             // Akış: ürettiği gelir ve POS satışı kendi satırlarıdır ve kökenleri
             // gün sonudur; gün sonunun ayrı bir satırı yoktur (İ3).
             var feed = scope.ServiceProvider.GetRequiredService<IFinancialActivityRepository>();
             var page = await feed.ListAsync(owner.Id, AllActivities(), CancellationToken.None);
             var byId = page.Items.ToDictionary(item => item.ActivityId);
-            Assert.Equal(7, page.TotalCount);
+            // Cüzdandaki işletme geliri (Kasa D6) de akışta kendi satırıdır.
+            Assert.Equal(8, page.TotalCount);
             Assert.Equal(FinancialActivityOrigin.DayClose, byId[incomeId].Origin);
             Assert.Equal(FinancialActivityOrigin.DayClose, byId[settlementId].Origin);
             Assert.Equal(FinancialActivityOrigin.Manual, byId[manualSaleId].Origin);

@@ -43,21 +43,29 @@ public sealed class UpdateAccountUseCase(
                     AccountErrors.DuplicateName(account.Name));
             }
 
+            // Pasife alınan hesabın kasa işareti önce düşer (Kasa D1-a); kasa
+            // olarak kalan hesap şahsi yapılamaz (D1-d).
+            if (!command.IsActive)
+            {
+                account.Deactivate();
+            }
+
             account.SetDefaultScope(command.DefaultScope);
 
             if (command.IsActive)
             {
                 account.Activate();
             }
-            else
-            {
-                account.Deactivate();
-            }
         }
         catch (ArgumentException exception)
         {
             return ApplicationResult<UpdateAccountResponse>.Failure(
                 AccountErrors.Validation(exception.Message));
+        }
+        catch (InvalidOperationException)
+        {
+            return ApplicationResult<UpdateAccountResponse>.Failure(
+                CashRegister.CashRegisterErrors.PersonalAccount);
         }
 
         await accountRepository.UpdateOwnedAsync(account, userId, cancellationToken);

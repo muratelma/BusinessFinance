@@ -90,6 +90,11 @@ class _DebtBookPageState extends State<DebtBookPage> {
     super.dispose();
   }
 
+  /// Hesap seçenekleri çizimde okunur (`watch`); `+` → `Tahsilat` / `Ödeme`
+  /// olayın içinde okursa Flutter reddeder ve kişiye dokunmak hiçbir şey
+  /// açmazdı (kullanıcı, 30 Kasım 2026).
+  late AccountChoices _choices;
+
   /// `+` · `Ne oldu?` (§6.40): iki sütun, bütün seçenekler; tahsilat,
   /// ödeme ve silme önce kişiyi sorar.
   /// Bir seçenek seçildiyse `true`.
@@ -133,7 +138,7 @@ class _DebtBookPageState extends State<DebtBookPage> {
             repository: widget.repository,
             counterpartyId: person.counterpartyId,
             side: side,
-            choices: AccountChoices.of(context),
+            choices: _choices,
             changes: widget.changes,
           )
         : await openCounterpartyWriteOff(
@@ -198,7 +203,12 @@ class _DebtBookPageState extends State<DebtBookPage> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) {
+    _choices = AccountChoices.of(context);
+    return _scaffold(context);
+  }
+
+  Widget _scaffold(BuildContext context) => Scaffold(
     body: SafeArea(
       bottom: false,
       child: AnimatedBuilder(

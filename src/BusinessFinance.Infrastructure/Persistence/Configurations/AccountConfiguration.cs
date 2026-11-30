@@ -17,6 +17,11 @@ internal sealed class AccountConfiguration : IEntityTypeConfiguration<Account>
             table.HasCheckConstraint(
                 "CK_Accounts_DefaultScope",
                 "[DefaultScope] IS NULL OR [DefaultScope] IN (1, 2)");
+            // Kasa yalnız etkin, şahsi olmayan nakit hesaptır (Kasa D1-a, D1-d).
+            table.HasCheckConstraint(
+                "CK_Accounts_CashRegister",
+                "[IsCashRegister] = 0 OR ([Type] = 1 AND [IsActive] = 1 AND " +
+                "([DefaultScope] IS NULL OR [DefaultScope] = 1))");
         });
 
         builder.HasKey(account => account.Id);
@@ -30,6 +35,7 @@ internal sealed class AccountConfiguration : IEntityTypeConfiguration<Account>
         builder.Property(account => account.Currency).HasConversion<byte>().HasColumnType("tinyint");
         builder.Property(account => account.OpeningBalance).HasPrecision(19, 4);
         builder.Property(account => account.IsActive).IsRequired();
+        builder.Property(account => account.IsCashRegister).IsRequired();
 
         // Ad anahtarı uygulamada hesaplanır (`NameKeys`) ve ikili
         // karşılaştırılır; veritabanının harf kuralı (Türkçe İ/i ve I/ı
@@ -45,6 +51,12 @@ internal sealed class AccountConfiguration : IEntityTypeConfiguration<Account>
             .HasDatabaseName("UX_Accounts_UserId_NameKey");
         builder.HasIndex(account => new { account.UserId, account.IsActive, account.Type, account.Name })
             .HasDatabaseName("IX_Accounts_UserId_IsActive_Type_Name");
+        // Kullanıcı başına en çok bir kasa: iki istek aynı anda iki hesabı
+        // işaretlerse ikincisi burada reddedilir.
+        builder.HasIndex(account => account.UserId)
+            .IsUnique()
+            .HasFilter("[IsCashRegister] = 1")
+            .HasDatabaseName("UX_Accounts_UserId_CashRegister");
 
         builder.HasOne<ApplicationUser>()
             .WithMany()

@@ -42,6 +42,10 @@ public sealed class LocalDayEndpointTests
         var due = Date(utcToday.AddDays(20));
 
         var till = await CreateAccountAsync(owner, "Kasa", "cash", "1000.0000");
+        using (var mark = await owner.PutAsync($"/api/v1/accounts/{till.Id}/cash-register", null))
+        {
+            mark.EnsureSuccessStatusCode();
+        }
         var bank = await CreateAccountAsync(owner, "Banka", "bank", "10000.0000");
         var sales = await FirstCategoryAsync(owner, "income");
         var costs = await FirstCategoryAsync(owner, "expense");
@@ -125,7 +129,7 @@ public sealed class LocalDayEndpointTests
 
         // Gün sonu: önizleme ve kayıt.
         var dayClose = new DayCloseRequest(
-            night, "500.0000", CashAccountId: till.Id, CashCategoryId: sales.Id);
+            night, "500.0000", CashCategoryId: sales.Id);
         using var preview = await owner.PostAsJsonAsync("/api/v1/day-closes/preview", dayClose);
         Assert.True(preview.StatusCode == HttpStatusCode.OK, await preview.Content.ReadAsStringAsync());
         using var closed = await owner.PostAsJsonAsync(

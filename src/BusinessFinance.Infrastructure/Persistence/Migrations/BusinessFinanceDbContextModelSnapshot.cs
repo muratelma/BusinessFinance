@@ -37,6 +37,9 @@ namespace BusinessFinance.Infrastructure.Persistence.Migrations
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
 
+                    b.Property<bool>("IsCashRegister")
+                        .HasColumnType("bit");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -60,6 +63,11 @@ namespace BusinessFinance.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("UserId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_Accounts_UserId_CashRegister")
+                        .HasFilter("[IsCashRegister] = 1");
+
                     b.HasIndex("UserId", "NameKey")
                         .IsUnique()
                         .HasDatabaseName("UX_Accounts_UserId_NameKey");
@@ -69,6 +77,8 @@ namespace BusinessFinance.Infrastructure.Persistence.Migrations
 
                     b.ToTable("Accounts", null, t =>
                         {
+                            t.HasCheckConstraint("CK_Accounts_CashRegister", "[IsCashRegister] = 0 OR ([Type] = 1 AND [IsActive] = 1 AND ([DefaultScope] IS NULL OR [DefaultScope] = 1))");
+
                             t.HasCheckConstraint("CK_Accounts_Currency", "[Currency] = 1");
 
                             t.HasCheckConstraint("CK_Accounts_DefaultScope", "[DefaultScope] IS NULL OR [DefaultScope] IN (1, 2)");
@@ -1590,6 +1600,11 @@ namespace BusinessFinance.Infrastructure.Persistence.Migrations
 
                     b.Property<Guid>("AccountId")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("BankKey")
+                        .HasMaxLength(32)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(32)");
 
                     b.Property<bool>("BusinessDaysOnly")
                         .HasColumnType("bit");

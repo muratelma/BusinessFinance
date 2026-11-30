@@ -206,6 +206,27 @@ public sealed class PosDefinitionTests
         Assert.Throws<ArgumentException>(() => Settle(NewDefinition(Guid.NewGuid())));
     }
 
+    /// <summary>
+    /// POS'un bankası logo içindir: yalnız küçük harf ve rakam; boş verilince
+    /// kalkar. Eski POS'ta yoktur.
+    /// </summary>
+    [Fact]
+    public void BankKey_IsALowerCaseCatalogKeyOrEmpty()
+    {
+        var definition = NewDefinition();
+        Assert.Null(definition.BankKey);
+
+        definition.SetBankKey(" ziraat ");
+        Assert.Equal("ziraat", definition.BankKey);
+        definition.SetBankKey("  ");
+        Assert.Null(definition.BankKey);
+
+        Assert.Throws<ArgumentException>(() => definition.SetBankKey("Ziraat"));
+        Assert.Throws<ArgumentException>(() => definition.SetBankKey("iş-bank"));
+        Assert.Throws<ArgumentException>(
+            () => definition.SetBankKey(new string('a', PosDefinition.MaximumBankKeyLength + 1)));
+    }
+
     private static PosDefinition NewDefinition(
         Guid? userId = null,
         string name = "Ziraat POS",

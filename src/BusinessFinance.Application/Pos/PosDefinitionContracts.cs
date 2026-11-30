@@ -11,7 +11,9 @@ public sealed record SavePosDefinitionCommand(
     decimal CommissionRate,
     Guid? CommissionCategoryId,
     int TransferDays,
-    bool BusinessDaysOnly);
+    bool BusinessDaysOnly,
+    // Paranın geldiği bankanın anahtarı (logo); boşsa bilinmiyor.
+    string? BankKey = null);
 
 public sealed record PosDefinitionDto(
     Guid Id,
@@ -26,7 +28,8 @@ public sealed record PosDefinitionDto(
     int TransferDays,
     bool BusinessDaysOnly,
     bool IsActive,
-    bool IsDefault = false);
+    bool IsDefault = false,
+    string? BankKey = null);
 
 /// <summary>
 /// Tanımla yazılacak tahsilatın önizlemesi: komisyon, hesaba geçecek net ve

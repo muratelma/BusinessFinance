@@ -73,6 +73,7 @@ public sealed class CreatePosDefinitionUseCase(
                 command.TransferDays,
                 command.BusinessDaysOnly,
                 timeProvider.GetUtcNow().ToUniversalTime());
+            definition.SetBankKey(command.BankKey);
             // İlk POS kendiliğinden ana POS olur; kullanıcı sonra değiştirir.
             if (!await repository.HasDefaultAsync(userId, cancellationToken))
             {
@@ -155,6 +156,7 @@ public sealed class UpdatePosDefinitionUseCase(
                 parts.Value.CommissionCategory,
                 command.TransferDays,
                 command.BusinessDaysOnly);
+            definition.SetBankKey(command.BankKey);
             await repository.SaveAsync(cancellationToken);
             return ApplicationResult<PosDefinitionDto>.Success(
                 PosDefinitionParts.ToDto(definition, parts.Value));
@@ -462,5 +464,6 @@ internal sealed record PosDefinitionParts(
         definition.TransferDays,
         definition.BusinessDaysOnly,
         definition.IsActive,
-        definition.IsDefault);
+        definition.IsDefault,
+        definition.BankKey);
 }

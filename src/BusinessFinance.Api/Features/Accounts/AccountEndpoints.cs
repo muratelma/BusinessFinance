@@ -5,6 +5,7 @@ using BusinessFinance.Application.Accounts.DeleteAccount;
 using BusinessFinance.Application.Accounts.ListAccounts;
 using BusinessFinance.Application.Accounts.GetAccount;
 using BusinessFinance.Application.Accounts.UpdateAccount;
+using BusinessFinance.Application.CashRegister;
 using BusinessFinance.Domain;
 
 namespace BusinessFinance.Api.Features.Accounts;
@@ -42,6 +43,20 @@ public static class AccountEndpoints
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
+        // Kasa işareti (Kasa D1-a): koymak öncekini kaldırır; kaldırmak
+        // kayıtlara dokunmaz.
+        group.MapPut("/{accountId:guid}/cash-register", SetCashRegisterAsync)
+            .WithName("SetCashRegister")
+            .Produces<AccountResponse>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+        group.MapDelete("/{accountId:guid}/cash-register", ClearCashRegisterAsync)
+            .WithName("ClearCashRegister")
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status404NotFound);
         group.MapGet("/{accountId:guid}/usage", UsageAsync)
             .WithName("GetAccountUsage")
             .Produces<UsageResponse>(StatusCodes.Status200OK)
@@ -174,7 +189,8 @@ public static class AccountEndpoints
                 item.IsActive,
                 FinanceContract.Money(item.OpeningBalance),
                 FinanceContract.Money(item.Balance),
-                FinanceContract.OptionalScopeValue(item.DefaultScope)))
+                FinanceContract.OptionalScopeValue(item.DefaultScope),
+                item.IsCashRegister))
             .ToArray();
         var totalPages = result.Value.TotalCount == 0
             ? 0
@@ -210,7 +226,8 @@ public static class AccountEndpoints
             result.Value.IsActive,
             FinanceContract.Money(result.Value.OpeningBalance),
             FinanceContract.Money(result.Value.Balance),
-            FinanceContract.OptionalScopeValue(result.Value.DefaultScope)));
+            FinanceContract.OptionalScopeValue(result.Value.DefaultScope),
+            result.Value.IsCashRegister));
     }
 
     private static async Task<IResult> UpdateAsync(
@@ -238,6 +255,31 @@ public static class AccountEndpoints
         }
 
         return await GetAsync(accountId, getUseCase, httpContext, cancellationToken);
+    }
+
+    private static async Task<IResult> SetCashRegisterAsync(
+        Guid accountId,
+        SetCashRegisterUseCase useCase,
+        GetAccountUseCase getUseCase,
+        HttpContext httpContext,
+        CancellationToken cancellationToken)
+    {
+        var result = await useCase.ExecuteAsync(accountId, cancellationToken);
+        return result.IsSuccess
+            ? await GetAsync(accountId, getUseCase, httpContext, cancellationToken)
+            : result.Error.ToProblemResult(httpContext);
+    }
+
+    private static async Task<IResult> ClearCashRegisterAsync(
+        Guid accountId,
+        ClearCashRegisterUseCase useCase,
+        HttpContext httpContext,
+        CancellationToken cancellationToken)
+    {
+        var result = await useCase.ExecuteAsync(accountId, cancellationToken);
+        return result.IsSuccess
+            ? Results.NoContent()
+            : result.Error.ToProblemResult(httpContext);
     }
 
     private static async Task<IResult> UsageAsync(

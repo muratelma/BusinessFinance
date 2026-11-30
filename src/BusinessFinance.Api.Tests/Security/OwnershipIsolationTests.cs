@@ -319,6 +319,10 @@ public sealed class OwnershipIsolationTests
         yield return Json("hesap güncelleme", HttpMethod.Put,
             "api/v1/accounts/{accountId:guid}",
             new UpdateAccountRequest("Ele geçirilen", true), f.AccountId);
+        yield return Json("kasa yapma", HttpMethod.Put,
+            "api/v1/accounts/{accountId:guid}/cash-register", null, f.AccountId);
+        yield return Json("kasa işaretini kaldırma", HttpMethod.Delete,
+            "api/v1/accounts/{accountId:guid}/cash-register", null, f.AccountId);
         yield return Json("hesap kullanımı", HttpMethod.Get,
             "api/v1/accounts/{accountId:guid}/usage", null, f.AccountId);
         yield return Json("hesap silme", HttpMethod.Delete,
@@ -753,6 +757,10 @@ public sealed class OwnershipIsolationTests
             new CreateAccountRequest("Kasa", "cash", "TRY", "5000.0000", "business"));
         var secondAccount = await CreateAsync<AccountResponse>(owner, "/api/v1/accounts",
             new CreateAccountRequest("Banka", "bank", "TRY", "5000.0000", "business"));
+        using (var mark = await owner.PutAsync($"/api/v1/accounts/{account.Id}/cash-register", null))
+        {
+            mark.EnsureSuccessStatusCode();
+        }
         var expense = await CreateAsync<CategoryResponse>(owner, "/api/v1/categories",
             new CreateCategoryRequest("Gider", "expense", "business"));
         var income = await CreateAsync<CategoryResponse>(owner, "/api/v1/categories",
@@ -887,7 +895,7 @@ public sealed class OwnershipIsolationTests
         // düşülecek bir şey de yok.
         var dayClose = await CreateAsync<DayCloseResponse>(owner, "/api/v1/day-closes",
             new DayCloseRequest(
-                "2026-08-27", CashAmount: "10.0000", CashAccountId: account.Id,
+                "2026-08-27", CashAmount: "10.0000",
                 CashCategoryId: income.Id, ClientRequestId: Guid.NewGuid()));
 
         var cashCount = await CreateAsync<CashCountResponse>(owner, "/api/v1/cash-counts",

@@ -35,14 +35,14 @@ public sealed record DayCloseOverlapRequest(Guid GroupId, string Amount);
 /// sayılır ve nakit tutarı yazıldıysa kayıt reddedilir. <c>Overlaps</c>
 /// önizlemenin <c>overlapGroups</c> ile sorduğu her grubun ortak tutarını
 /// taşır. <c>RangeStart</c> ve <c>ZNumber</c> Z raporu okumasından gelir; elle
-/// girişte boştur.
+/// girişte boştur. Nakit satışın hesabı gönderilmez: kasa olarak işaretli
+/// hesaba yazılır; kasa yoksa <c>day_closes.cash_register_missing</c> (Kasa D4).
 /// </remarks>
 public sealed record DayCloseRequest(
     string Date,
     string? CashAmount = null,
     IReadOnlyList<DayClosePosAmountRequest>? PosAmounts = null,
     string? TotalAmount = null,
-    Guid? CashAccountId = null,
     Guid? CashCategoryId = null,
     IReadOnlyList<DayCloseRecordOverrideRequest>? RecordOverrides = null,
     bool IsAdditional = false,
@@ -505,7 +505,6 @@ public static class DayCloseEndpoints
             cashAmount,
             posAmounts,
             totalAmount,
-            request.CashAccountId,
             request.CashCategoryId,
             overrides,
             request.IsAdditional,

@@ -96,6 +96,7 @@ internal sealed class EfAccountRepository(BusinessFinanceDbContext dbContext)
             dbContext.Attach(account);
             entry.Property(candidate => candidate.IsActive).IsModified = true;
             entry.Property(candidate => candidate.Name).IsModified = true;
+            entry.Property(candidate => candidate.IsCashRegister).IsModified = true;
         }
 
         await dbContext.SaveChangesAsync(cancellationToken);

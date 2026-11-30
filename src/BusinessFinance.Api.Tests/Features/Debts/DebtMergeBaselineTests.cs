@@ -137,6 +137,17 @@ public sealed partial class DebtMergeBaselineTests
         form.Add(file, "file", "debt-merge-backup-v12.json");
         using var restore = await target.PostAsync("/api/v1/backups/restore", form);
         Assert.True(restore.IsSuccessStatusCode, await restore.Content.ReadAsStringAsync());
+
+        // v12 kasa işaretini taşımaz (v18'de geldi; uydurulmaz): kullanıcı
+        // geri yüklemeden sonra kasasını bir kez seçer, kaynaktaki gibi.
+        var restoredAccounts = await target.GetFromJsonAsync<JsonObject>("/api/v1/accounts");
+        var restoredTill = restoredAccounts!["items"]!.AsArray()
+            .Single(item => item!["name"]!.GetValue<string>() == "Kasa")!["id"]!.GetValue<Guid>();
+        using (var mark = await target.PutAsync($"/api/v1/accounts/{restoredTill}/cash-register", null))
+        {
+            mark.EnsureSuccessStatusCode();
+        }
+
         var actual = await ReadWithoutIdentitiesAsync(target);
 
         // Karşılaştırma boş listelerde geçmesin: senaryonun beş borcu iki
@@ -274,6 +285,10 @@ public sealed partial class DebtMergeBaselineTests
         public async Task SeedAsync()
         {
             Kasa = await AccountAsync("Kasa", "cash", "5000.0000", "business");
+            using (var mark = await client.PutAsync($"/api/v1/accounts/{Kasa}/cash-register", null))
+            {
+                mark.EnsureSuccessStatusCode();
+            }
             Banka = await AccountAsync("Banka", "bank", "20000.0000", "business");
             Name(await AccountAsync("Şahsi banka", "bank", "3000.0000", "personal"), "account:sahsi");
 

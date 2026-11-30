@@ -33,6 +33,7 @@ using BusinessFinance.Application.FinancialActivities;
 using BusinessFinance.Application.Imports;
 using BusinessFinance.Application.Receipts;
 using BusinessFinance.Application.Cash;
+using BusinessFinance.Application.CashRegister;
 using BusinessFinance.Application.Pos;
 using BusinessFinance.Application.DayCloses;
 
@@ -182,6 +183,11 @@ public static class ServiceCollectionExtensions
         services.AddTransient<ResolveImportDuplicateUseCase>();
         services.AddTransient<AnalyzeReceiptUseCase>();
         services.AddTransient<GetCashCountTodayUseCase>();
+        services.AddTransient<SetCashRegisterUseCase>();
+        services.AddTransient<ClearCashRegisterUseCase>();
+        services.AddTransient<SetUpCashRegisterUseCase>();
+        services.AddTransient<GetCashRegisterOverviewUseCase>();
+        services.AddTransient<GetCashRegisterMonthUseCase>();
         services.AddTransient<ListCashCountsUseCase>();
         services.AddTransient<CreateCashCountUseCase>();
         services.AddTransient<ConfirmCashCountDifferenceUseCase>();

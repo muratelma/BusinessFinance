@@ -2,6 +2,7 @@ using BusinessFinance.Application.Abstractions.Authentication;
 using BusinessFinance.Application.Abstractions.Results;
 using BusinessFinance.Application.Accounts;
 using BusinessFinance.Application.Categories;
+using BusinessFinance.Application.Profiles;
 using BusinessFinance.Application.Scopes;
 using BusinessFinance.Domain;
 
@@ -178,6 +179,7 @@ public sealed class CreateCashCountUseCase(
     ICurrentUser currentUser,
     ICashCountRepository repository,
     IAccountRepository accountRepository,
+    IUserProfileRepository profileRepository,
     TimeProvider timeProvider)
 {
     public async Task<ApplicationResult<CashCountDto>> ExecuteAsync(
@@ -204,10 +206,33 @@ public sealed class CreateCashCountUseCase(
             return ApplicationResult<CashCountDto>.Failure(CashCountErrors.AccountUnavailable);
         }
 
-        // Kategori yok: sayımın kendisi bir gelir/gider değildir; taraf
-        // istekten, yoksa kasanın etiketinden gelir.
-        if (TransactionScopeResolution.Resolve(command.Scope, null, account.DefaultScope).Scope
-            is not TransactionScope scope)
+        // Kategori yok: sayımın kendisi bir gelir/gider değildir. Kasanın
+        // sayımı kapsam sormaz (Kasa D3): işletmesi olan kullanıcıda
+        // `İşletme`, olmayanda `Şahsi`; çelişen açık seçim reddedilir. Başka
+        // bir nakit hesabın sayımında taraf istekten, yoksa hesabın
+        // etiketinden gelir; ikisi de yoksa işletmesi olmayan kullanıcıda
+        // `Şahsi`dir (ADR 0020).
+        var hasBusiness = (await profileRepository.FindAsync(
+            userId, track: false, cancellationToken))?.HasBusiness ?? false;
+        TransactionScope scope;
+        if (account.IsCashRegister)
+        {
+            scope = hasBusiness ? TransactionScope.Business : TransactionScope.Personal;
+            if (command.Scope is TransactionScope requested && requested != scope)
+            {
+                return ApplicationResult<CashCountDto>.Failure(CashCountErrors.RegisterScopeConflict);
+            }
+        }
+        else if (TransactionScopeResolution.Resolve(command.Scope, null, account.DefaultScope).Scope
+                 is TransactionScope resolved)
+        {
+            scope = resolved;
+        }
+        else if (!hasBusiness)
+        {
+            scope = TransactionScope.Personal;
+        }
+        else
         {
             return ApplicationResult<CashCountDto>.Failure(CashCountErrors.ScopeUnresolved);
         }

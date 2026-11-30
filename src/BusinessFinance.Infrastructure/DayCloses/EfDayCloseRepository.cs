@@ -106,20 +106,16 @@ internal sealed class EfDayCloseRepository(
             .OrderByDescending(transaction => transaction.TransactionDate)
             .ThenByDescending(transaction =>
                 EF.Property<DateTimeOffset?>(transaction, EntryTimestamp.PropertyName))
-            .Select(transaction => new { transaction.AccountId, transaction.CategoryId })
+            .Select(transaction => (Guid?)transaction.CategoryId)
             .FirstOrDefaultAsync(cancellationToken);
 
-        // Kasa: şahsi etiketli olmayan aktif nakit hesaplar (KP15).
-        var cashAccountIds = await dbContext.Accounts.AsNoTracking()
-            .Where(account => account.UserId == userId &&
-                              account.IsActive &&
-                              account.Type == AccountType.Cash &&
-                              account.DefaultScope != TransactionScope.Personal)
-            .OrderBy(account => account.Name)
-            .Select(account => account.Id)
-            .ToArrayAsync(cancellationToken);
+        // Kasa: işaretli hesap (Kasa D1-a, D4); en çok bir tane.
+        var cashRegisterId = await dbContext.Accounts.AsNoTracking()
+            .Where(account => account.UserId == userId && account.IsCashRegister)
+            .Select(account => (Guid?)account.Id)
+            .SingleOrDefaultAsync(cancellationToken);
 
-        return new DayCloseDefaults(last?.AccountId, last?.CategoryId, cashAccountIds);
+        return new DayCloseDefaults(last, cashRegisterId);
     }
 
     public Task<DayClose?> FindOwnedByIdAsync(
@@ -222,9 +218,10 @@ internal sealed class EfDayCloseRepository(
         DateOnly to,
         CancellationToken cancellationToken)
     {
-        // Nakit tarafı: nakit hesaba tek tek girilmiş işletme gelirleri. Banka
-        // hesabına yazılan gelir (havale) Z'de ne NAKİT ne KART'tır; şahsi
-        // nakit gelir satış değildir.
+        // Nakit tarafı: kasaya tek tek girilmiş işletme gelirleri (Kasa D6).
+        // Banka hesabına yazılan gelir (havale) Z'de ne NAKİT ne KART'tır;
+        // kasa olmayan nakit hesaptaki gelir (şahsi cüzdana alınan para)
+        // kasanın satışından düşülmez.
         var incomes = await (
             from transaction in dbContext.Transactions.AsNoTracking()
             join account in dbContext.Accounts.AsNoTracking()
@@ -238,7 +235,7 @@ internal sealed class EfDayCloseRepository(
                   transaction.DayCloseId == null &&
                   transaction.Type == TransactionType.Income &&
                   transaction.Scope == TransactionScope.Business &&
-                  account.Type == AccountType.Cash &&
+                  account.IsCashRegister &&
                   transaction.TransactionDate >= @from &&
                   transaction.TransactionDate <= to
             orderby transaction.TransactionDate
@@ -313,7 +310,7 @@ internal sealed class EfDayCloseRepository(
             where payment.UserId == userId &&
                   !payment.IsCancelled &&
                   payment.Direction == DebtDirection.Receivable &&
-                  account.Type == AccountType.Cash &&
+                  account.IsCashRegister &&
                   payment.PaymentDate >= @from &&
                   payment.PaymentDate <= to
             orderby payment.PaymentDate
@@ -346,7 +343,7 @@ internal sealed class EfDayCloseRepository(
             where settlement.UserId == userId &&
                   !settlement.IsCancelled &&
                   settlement.Direction == DebtDirection.Receivable &&
-                  account.Type == AccountType.Cash &&
+                  account.IsCashRegister &&
                   settlement.SettlementDate >= @from &&
                   settlement.SettlementDate <= to
             orderby settlement.SettlementDate

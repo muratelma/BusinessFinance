@@ -15,7 +15,10 @@ public sealed record SavePosDefinitionRequest(
     string CommissionRate,
     int TransferDays,
     bool BusinessDaysOnly,
-    Guid? CommissionCategoryId = null);
+    Guid? CommissionCategoryId = null,
+    // Paranın geldiği bankanın anahtarı (uygulamanın banka listesi: `ziraat`,
+    // `garanti`); boşsa bilinmiyor. Logo içindir, parayla ilgisi yoktur.
+    string? BankKey = null);
 
 public sealed record SetPosDefinitionActiveRequest(bool IsActive);
 
@@ -32,7 +35,8 @@ public sealed record PosDefinitionResponse(
     int TransferDays,
     bool BusinessDaysOnly,
     bool IsActive,
-    bool IsDefault);
+    bool IsDefault,
+    string? BankKey = null);
 
 public sealed record PosDefinitionListResponse(IReadOnlyList<PosDefinitionResponse> Items);
 
@@ -271,7 +275,8 @@ public static class PosDefinitionEndpoints
             rate,
             request.CommissionCategoryId,
             request.TransferDays,
-            request.BusinessDaysOnly);
+            request.BusinessDaysOnly,
+            request.BankKey);
         return true;
     }
 
@@ -288,5 +293,6 @@ public static class PosDefinitionEndpoints
         definition.TransferDays,
         definition.BusinessDaysOnly,
         definition.IsActive,
-        definition.IsDefault);
+        definition.IsDefault,
+        definition.BankKey);
 }

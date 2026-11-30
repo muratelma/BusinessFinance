@@ -341,9 +341,9 @@ internal sealed class DayClosePlan
     }
 
     /// <summary>
-    /// Nakit satışın yazılacağı kasa ve kategori: açık seçim → son gün
-    /// sonununki → tek nakit hesap / ana POS'un satış kategorisi. Sunucu
-    /// birden çok aday arasından seçmez.
+    /// Nakit satışın yazılacağı kasa ve kategori. Kasa her zaman işaretli
+    /// hesaptır (Kasa D4); kategori açık seçim → son gün sonununki → ana POS'un
+    /// satış kategorisi. Sunucu birden çok aday arasından seçmez.
     /// </summary>
     private static async Task ResolveCashTargetAsync(
         Guid userId,
@@ -358,31 +358,11 @@ internal sealed class DayClosePlan
     {
         var defaults = await repository.GetDefaultsAsync(userId, cancellationToken);
 
-        if (input.CashAccountId is Guid requestedAccountId)
+        if (defaults.CashRegisterId is Guid registerId)
         {
             var account = await accountRepository.FindOwnedByIdAsync(
-                requestedAccountId, userId, cancellationToken);
-            if (IsCashAccount(account))
-            {
-                cash.Account = account;
-            }
-            else
-            {
-                block(DayCloseErrors.CashAccountUnavailable);
-            }
-        }
-        else
-        {
-            var candidateId = defaults.LastCashAccountId is Guid last &&
-                              defaults.CashAccountIds.Contains(last)
-                ? last
-                : defaults.CashAccountIds.Count == 1 ? defaults.CashAccountIds[0] : (Guid?)null;
-            if (candidateId is Guid id)
-            {
-                var account = await accountRepository.FindOwnedByIdAsync(
-                    id, userId, cancellationToken);
-                cash.Account = IsCashAccount(account) ? account : null;
-            }
+                registerId, userId, cancellationToken);
+            cash.Account = IsCashAccount(account) ? account : null;
         }
 
         if (input.CashCategoryId is Guid requestedCategoryId)
@@ -435,7 +415,7 @@ internal sealed class DayClosePlan
 
         if (cash.Account is null)
         {
-            block(DayCloseErrors.CashAccountRequired);
+            block(DayCloseErrors.CashRegisterMissing);
         }
         else if (cash.Category is null)
         {

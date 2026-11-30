@@ -1,5 +1,34 @@
 # Test Kapsam Haritası
 
+### Kasa K1 (sunucu) · 1 Aralık 2026
+
+- `AccountTests.CashRegister_IsAnActiveCashAccountThatIsNotPersonal`,
+  `PosDefinitionTests.BankKey_IsALowerCaseCatalogKeyOrEmpty`.
+- `CashRegisterEndpointTests`: kurulum yeni kasayı açar (işletmesi olanda
+  `İşletme`) ya da var olanı işaretler, kullanıcı başına tek kasa; banka ve
+  şahsi hesap kasa olamaz, kasa şahsi yapılamaz, pasife alınan kasanın işareti
+  düşer; gün sonu kasasızken `cash_register_missing` (önizleme ve kayıt),
+  işaretten sonra kasaya yazar (D4); kasanın sayımı kapsamsız `business`,
+  çelişen `personal` reddedilir (D3); iki kapsama açık kategorideki fark
+  sayımın kapsamını alır (D5); işletmesi olmayanda sayım `personal`; özet
+  (adaylar, yedi günün kapanış bakiyesi, gün sonu adımı, sayım farkı, yoldaki
+  para POS'un bankasıyla) ve Günler (POS'lara bölünüş, ayın kutuları, kasasız
+  `409 cash_register.missing`, geçersiz ay); yabancı hesapla kurulum 404.
+- `OwnershipIsolationTests`: `PUT`/`DELETE /accounts/{id}/cash-register`.
+- `DataPortabilityTests.BackupV18_CarriesTheCashRegisterAndPosBanksAndReadsV17WithoutThem`;
+  POS gidiş-dönüşünde banka; yedek sürüm beklentileri 18.
+- `MigrationHistoryTests.AddCashRegisterAndPosBank_BackfillsTheMarkBeforeItsGuards`.
+- SQL: `AddCashRegisterAndPosBank_LeavesExistingAccountsUnmarked` (dolu
+  veritabanında yükseltme, kalıcı DEFAULT yok),
+  `CashRegister_SqlKeepsOneTillAndReadsItsDays` (ikinci kasa tekil indekse,
+  banka hesabı kısıta takılır; kapanış bakiyeleri, adaylar, yoldaki para,
+  `Kendime aldım` okuması SQL'e çevrilir; kasa değişimi tek işlemde),
+  `DayClose_LinksItsRecords…` (D6: cüzdandaki işletme geliri "zaten girilmiş"
+  listesine girmez; varsayılan kasa işaretli hesap).
+- Gün sonu kullanan API testleri kasayı işaretler; v12 yedeğinden geri yükleme
+  testi (`DebtMergeBaselineTests`) geri yüklenen kasayı bir kez seçer (v12
+  işareti taşımaz).
+
 ### Onay paneli · 27 Kasım 2026
 
 - `app_confirm_dialog_test.dart`: kayıt, soru, dört tür sonuç satırı ve

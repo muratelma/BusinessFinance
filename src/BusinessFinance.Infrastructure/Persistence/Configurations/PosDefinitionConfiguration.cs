@@ -47,6 +47,9 @@ internal sealed class PosDefinitionConfiguration : IEntityTypeConfiguration<PosD
         builder.Property(definition => definition.BusinessDaysOnly).IsRequired();
         builder.Property(definition => definition.IsActive).IsRequired();
         builder.Property(definition => definition.IsDefault).IsRequired();
+        builder.Property(definition => definition.BankKey)
+            .HasMaxLength(PosDefinition.MaximumBankKeyLength)
+            .IsUnicode(false);
         builder.Property(definition => definition.CreatedAtUtc).HasColumnType("datetimeoffset");
 
         builder.HasIndex(definition => new { definition.UserId, definition.IsActive })

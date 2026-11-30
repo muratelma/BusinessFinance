@@ -28,6 +28,19 @@ public sealed class Account
     /// </remarks>
     public TransactionScope? DefaultScope { get; private set; }
 
+    /// <summary>
+    /// Bu hesap kasadır: gün sonu nakit satışı buraya yazar, "zaten girilmiş"
+    /// okumaları ve Kasa sayfası yalnız bunu okur (Kasa D1-a, 24 Kasım 2026).
+    /// </summary>
+    /// <remarks>
+    /// Kullanıcı başına en çok bir tanedir (ana POS deseni: başkası
+    /// işaretlenince eskisinden kalkar; SQL'de süzgeçli tekil indeks). Yalnız
+    /// etkin nakit hesap kasa olabilir ve kapsamı <c>Şahsi</c> olamaz (D1-d).
+    /// Pasife alınan hesabın işareti düşer. Var olan hesaplarda işaret yoktur;
+    /// geçmişi bilinmeyen bilgi uydurulmaz.
+    /// </remarks>
+    public bool IsCashRegister { get; private set; }
+
     public Account(
         Guid id,
         Guid userId,
@@ -101,9 +114,42 @@ public sealed class Account
     /// </summary>
     public void SetDefaultScope(TransactionScope? defaultScope)
     {
-        DefaultScope = TransactionScopeGuard.ValidateOptional(
+        var validated = TransactionScopeGuard.ValidateOptional(
             defaultScope,
             nameof(defaultScope));
+        if (IsCashRegister && validated == TransactionScope.Personal)
+        {
+            throw new InvalidOperationException(
+                "The cash register cannot be a personal account.");
+        }
+
+        DefaultScope = validated;
+    }
+
+    /// <summary>
+    /// Hesabı kasa olarak işaretler. Önceki kasanın işaretini kaldırmak
+    /// çağıranın işidir (aynı yazmada).
+    /// </summary>
+    public void MarkAsCashRegister()
+    {
+        if (Type != AccountType.Cash || !IsActive)
+        {
+            throw new InvalidOperationException(
+                "Only an active cash account can be the cash register.");
+        }
+
+        if (DefaultScope == TransactionScope.Personal)
+        {
+            throw new InvalidOperationException(
+                "The cash register cannot be a personal account.");
+        }
+
+        IsCashRegister = true;
+    }
+
+    public void ClearCashRegister()
+    {
+        IsCashRegister = false;
     }
 
 
@@ -135,6 +181,8 @@ public sealed class Account
     public void Deactivate()
     {
         IsActive = false;
+        // Pasif hesap kasa olamaz; Kasa yeniden sorar (D1-a, Ö6).
+        IsCashRegister = false;
     }
 
     public void Activate()

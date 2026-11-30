@@ -23,6 +23,9 @@ public sealed class PosDefinition
     /// <summary>Geçiş süresinin üst sınırı; yemek kartlarının en uzun vadesini aşar.</summary>
     public const int MaximumTransferDays = 60;
 
+    /// <summary>Banka anahtarının en uzun hâli (<see cref="BankKey"/>).</summary>
+    public const int MaximumBankKeyLength = 32;
+
     public Guid Id { get; }
     public Guid UserId { get; }
 
@@ -69,6 +72,14 @@ public sealed class PosDefinition
     public bool IsDefault { get; private set; }
 
     public DateTimeOffset CreatedAtUtc { get; }
+
+    /// <summary>
+    /// Paranın geldiği bankanın uygulamadaki banka listesindeki anahtarı
+    /// (<c>ziraat</c>, <c>garanti</c>); ekran logoyu bununla çizer. Boşsa
+    /// bilinmeyen banka: ekran POS adının baş harfini çizer. Eski POS'ta
+    /// boştur, uydurulmaz. Para ve hesapla ilgisi yoktur.
+    /// </summary>
+    public string? BankKey { get; private set; }
 
     private PosDefinition()
     {
@@ -133,6 +144,30 @@ public sealed class PosDefinition
         bool businessDaysOnly) =>
         Apply(name, account, salesCategory, commissionRate, commissionCategory,
             transferDays, businessDaysOnly);
+
+    /// <summary>
+    /// Bankanın anahtarını koyar ya da (boş verilince) kaldırır. Anahtar
+    /// yalnız küçük harf ve rakamdır; listeyi uygulama tutar, sunucu yalnız
+    /// biçimini denetler.
+    /// </summary>
+    public void SetBankKey(string? bankKey)
+    {
+        if (string.IsNullOrWhiteSpace(bankKey))
+        {
+            BankKey = null;
+            return;
+        }
+
+        var key = bankKey.Trim();
+        if (key.Length > MaximumBankKeyLength ||
+            !key.All(character => character is >= 'a' and <= 'z' or >= '0' and <= '9'))
+        {
+            throw new ArgumentException(
+                "Bank key must be lower-case letters and digits.", nameof(bankKey));
+        }
+
+        BankKey = key;
+    }
 
     /// <summary>
     /// Silme yerine pasifleştirme: pasif tanım yeni tahsilatta seçilemez,

@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.EntityFrameworkCore.Migrations.Operations;
@@ -60,7 +60,8 @@ public sealed class MigrationHistoryTests
         "AddSubscriptionsAndPlanRetirement",
         "AdoptSubscriptionCategories",
         "AddRecurringStars",
-        "AddCreditAndAdvanceMarks"
+        "AddCreditAndAdvanceMarks",
+        "AddCashRegisterAndPosBank"
     ];
 
     [Fact]
@@ -1462,6 +1463,54 @@ public sealed class MigrationHistoryTests
 
             var guard = Assert.IsType<SqlOperation>(migration.Migration.DownOperations[0]);
             Assert.Contains("THROW 50028", guard.Sql, StringComparison.Ordinal);
+        }
+    }
+
+    /// <summary>
+    /// Kasa işareti önce boş olabilir eklenir, var olan hesaplar işaretsiz
+    /// doldurulur, sonra zorunlu yapılır (kalıcı DEFAULT yok); kısıt ve tekil
+    /// indeks kolondan sonra gelir. POS'un bankası boş kalır (uydurulmaz).
+    /// İşaretli kasa ya da bankası olan POS varken geri dönüş durur.
+    /// </summary>
+    [Fact]
+    public void AddCashRegisterAndPosBank_BackfillsTheMarkBeforeItsGuards()
+    {
+        var migration = LoadMigrations(out var context).Single(entry =>
+            entry.Id.EndsWith("_AddCashRegisterAndPosBank", StringComparison.Ordinal));
+        using (context)
+        {
+            var up = migration.Migration.UpOperations.ToList();
+            var columns = up.OfType<AddColumnOperation>().ToList();
+            Assert.Equal(
+                ["BankKey", "IsCashRegister"],
+                columns.Select(column => column.Name).Order(StringComparer.Ordinal).ToArray());
+            Assert.All(columns, column =>
+            {
+                Assert.True(column.IsNullable, column.Name);
+                Assert.Null(column.DefaultValue);
+            });
+
+            var mark = columns.Single(column => column.Name == "IsCashRegister");
+            var backfill = Assert.Single(up.OfType<SqlOperation>());
+            Assert.Contains("[IsCashRegister] = 0", backfill.Sql, StringComparison.Ordinal);
+            var required = Assert.Single(up.OfType<AlterColumnOperation>());
+            Assert.Equal("IsCashRegister", required.Name);
+            Assert.False(required.IsNullable);
+            Assert.Null(required.DefaultValue);
+            Assert.True(up.IndexOf(mark) < up.IndexOf(backfill));
+            Assert.True(up.IndexOf(backfill) < up.IndexOf(required));
+
+            var check = Assert.Single(up.OfType<AddCheckConstraintOperation>());
+            Assert.Equal("CK_Accounts_CashRegister", check.Name);
+            var index = Assert.Single(up.OfType<CreateIndexOperation>());
+            Assert.Equal("UX_Accounts_UserId_CashRegister", index.Name);
+            Assert.True(index.IsUnique);
+            Assert.Equal("[IsCashRegister] = 1", index.Filter);
+            Assert.True(up.IndexOf(required) < up.IndexOf(check));
+            Assert.True(up.IndexOf(required) < up.IndexOf(index));
+
+            var guard = Assert.IsType<SqlOperation>(migration.Migration.DownOperations[0]);
+            Assert.Contains("THROW 50029", guard.Sql, StringComparison.Ordinal);
         }
     }
 

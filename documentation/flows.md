@@ -179,6 +179,10 @@ Kasa -> Gün sonu kartı -> "Gün sonunu gir"
         -> engel (blockerCode) ilgili alanın yanında söylenir, kayıt gönderilmez
      -> "Kasayı ya da kategoriyi değiştir": kasa ve satış kategorisi
         (seçili gelir; sunucu seçemediyse alanlar kendiliğinden açılır)
+        [1 Aralık 2026'dan beri sunucu kasayı istekten okumaz: nakit satış
+         kasa olarak işaretli hesaba yazılır, işaret yoksa
+         day_closes.cash_register_missing (Kasa D4). Paneldeki kasa alanı K2'de
+         kalkar ve yerine kasa kurulumu gelir.]
      -> POST /api/v1/day-closes {clientRequestId, date, cashAmount?, posAmounts,
                                  totalAmount?, recordOverrides, overlaps, isAdditional}
      -> nakit kasaya girer; kart parası yolda, komisyon gider yazılır

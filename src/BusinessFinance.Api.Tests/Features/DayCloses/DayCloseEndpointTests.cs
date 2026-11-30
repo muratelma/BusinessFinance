@@ -688,13 +688,13 @@ public sealed class DayCloseEndpointTests
                     ClientRequestId: Guid.NewGuid()));
         }
 
+        // Sahibin kasası yabancının kasası yapılamaz (Kasa D4: gün sonu kasayı
+        // istekten değil işaretten okur).
         foreach (var accountId in new[] { f.TillId, Guid.NewGuid() })
         {
-            await AssertRejectedAsync(
-                stranger, HttpStatusCode.NotFound, "day_closes.cash_account_unavailable",
-                new DayCloseRequest(
-                    Date(today), CashAmount: "100.0000", CashAccountId: accountId,
-                    ClientRequestId: Guid.NewGuid()));
+            using var mark = await stranger.PutAsync(
+                $"/api/v1/accounts/{accountId}/cash-register", null);
+            Assert.Equal(HttpStatusCode.NotFound, mark.StatusCode);
         }
 
         // Yabancı sahibin gününü kapalı görmez, kayıtlarını da listede görmez.
@@ -728,6 +728,10 @@ public sealed class DayCloseEndpointTests
     private static async Task<Seed> SeedAsync(HttpClient client)
     {
         var till = await CreateAccountAsync(client, "Sentetik kasa", "cash");
+        using (var mark = await client.PutAsync($"/api/v1/accounts/{till.Id}/cash-register", null))
+        {
+            mark.EnsureSuccessStatusCode();
+        }
         var bank = await CreateAccountAsync(client, "Sentetik banka", "bank");
         var sales = await FirstCategoryAsync(client, "income");
         var commission = await FirstCategoryAsync(client, "expense");

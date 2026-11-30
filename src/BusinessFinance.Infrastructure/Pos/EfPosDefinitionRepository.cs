@@ -63,7 +63,8 @@ internal sealed class EfPosDefinitionRepository(BusinessFinanceDbContext dbConte
                 definition.TransferDays,
                 definition.BusinessDaysOnly,
                 definition.IsActive,
-                definition.IsDefault);
+                definition.IsDefault,
+                definition.BankKey);
 
         return await query.ToArrayAsync(cancellationToken);
     }

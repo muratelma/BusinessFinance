@@ -714,6 +714,10 @@ public sealed class DayCloseDeferredSalesEndpointTests
     private static async Task<Seed> SeedAsync(HttpClient client)
     {
         var till = await CreateAccountAsync(client, "Sentetik kasa", "cash");
+        using (var mark = await client.PutAsync($"/api/v1/accounts/{till.Id}/cash-register", null))
+        {
+            mark.EnsureSuccessStatusCode();
+        }
         var bank = await CreateAccountAsync(client, "Sentetik banka", "bank");
         var sales = await FirstCategoryAsync(client, "income");
         var commission = await FirstCategoryAsync(client, "expense");

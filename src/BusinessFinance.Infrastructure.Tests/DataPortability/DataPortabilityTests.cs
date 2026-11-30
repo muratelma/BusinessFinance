@@ -58,7 +58,7 @@ public sealed class DataPortabilityTests
         var service = new EfDataPortabilityRepository(context);
 
         var backup = await service.CreateBackupAsync(source, default);
-        Assert.Equal(17, (await service.ValidateBackupAsync(backup.Content, default)).SchemaVersion);
+        Assert.Equal(18, (await service.ValidateBackupAsync(backup.Content, default)).SchemaVersion);
         await service.RestoreBackupAsync(target, backup.Content, DateTimeOffset.UtcNow, default);
 
         var person = await context.Counterparties.SingleAsync(x => x.UserId == target);
@@ -157,7 +157,7 @@ public sealed class DataPortabilityTests
         var service = new EfDataPortabilityRepository(context);
 
         var backup = await service.CreateBackupAsync(source, default);
-        Assert.Equal(17, (await service.ValidateBackupAsync(backup.Content, default)).SchemaVersion);
+        Assert.Equal(18, (await service.ValidateBackupAsync(backup.Content, default)).SchemaVersion);
         await service.RestoreBackupAsync(target, backup.Content, DateTimeOffset.UtcNow, default);
 
         var plans = await context.RecurringTransactions.IgnoreQueryFilters()
@@ -320,7 +320,7 @@ public sealed class DataPortabilityTests
         var conflict = await Assert.ThrowsAsync<DataPortabilityException>(() =>
             service.RestoreBackupAsync(targetUserId, backup.Content, DateTimeOffset.UtcNow, default));
 
-        Assert.Equal(17, validation.SchemaVersion);
+        Assert.Equal(18, validation.SchemaVersion);
         Assert.Equal(validation.EntityCount, restored.RestoredEntityCount);
         Assert.Equal("restore.destination_not_empty", conflict.Code);
         Assert.Equal("Geri yükleme için hesapta finansal veri bulunmamalıdır.", conflict.Message);
@@ -933,7 +933,7 @@ public sealed class DataPortabilityTests
         var validation = await service.ValidateBackupAsync(backup.Content, default);
         await service.RestoreBackupAsync(targetUserId, backup.Content, DateTimeOffset.UtcNow, default);
 
-        Assert.Equal(17, validation.SchemaVersion);
+        Assert.Equal(18, validation.SchemaVersion);
         var restoredPlans = await context.RecurringTransactions
             .AsNoTracking().Where(item => item.UserId == targetUserId).ToArrayAsync();
         var cardPlan = Assert.Single(
@@ -1080,7 +1080,7 @@ public sealed class DataPortabilityTests
         var validation = await service.ValidateBackupAsync(backup.Content, default);
         await service.RestoreBackupAsync(targetUserId, backup.Content, DateTimeOffset.UtcNow, default);
 
-        Assert.Equal(17, validation.SchemaVersion);
+        Assert.Equal(18, validation.SchemaVersion);
 
         var restoredObligations = await context.Debts.AsNoTracking()
             .Include(x => x.Items).Include(x => x.Payments).ThenInclude(p => p.Allocations)
@@ -1126,6 +1126,65 @@ public sealed class DataPortabilityTests
             .SingleAsync(x => x.UserId == targetUserId);
         Assert.Equal(12, restoredPlan.OccurrenceLimit);
         Assert.Equal(1, restoredPlan.GeneratedOccurrenceCount);
+    }
+
+    /// <summary>
+    /// v17 dosyası kasa işaretini ve POS'un bankasını taşımaz: geri yüklenir,
+    /// ikisi de boş kalır (uydurulmaz). Elle iki kasa işaretlenmiş dosya
+    /// reddedilir ve hiçbir şey yazmaz.
+    /// </summary>
+    [Fact]
+    public async Task BackupV18_CarriesTheCashRegisterAndPosBanksAndReadsV17WithoutThem()
+    {
+        await using var context = CreateContext();
+        var sourceUserId = Guid.NewGuid();
+        await SeedCompleteGraphAsync(context, sourceUserId);
+        var drawer = new Account(
+            Guid.NewGuid(), sourceUserId, "Çekmece", AccountType.Cash, CurrencyCode.TRY, 250m);
+        drawer.MarkAsCashRegister();
+        context.Add(drawer);
+        await context.SaveChangesAsync();
+        var service = new EfDataPortabilityRepository(context);
+        var backup = await service.CreateBackupAsync(sourceUserId, default);
+
+        // v18: kasa işareti yeni hesaba döner, öbür hesaplar işaretsiz.
+        var target = Guid.NewGuid();
+        await SeedDefaultCategoriesAsync(context, target);
+        await service.RestoreBackupAsync(target, backup.Content, DateTimeOffset.UtcNow, default);
+        var register = await context.Accounts.AsNoTracking()
+            .SingleAsync(item => item.UserId == target && item.IsCashRegister);
+        Assert.Equal("Çekmece", register.Name);
+        Assert.NotEqual(drawer.Id, register.Id);
+
+        var v17 = RewritePayload(backup.Content, snapshot =>
+        {
+            foreach (var account in snapshot["accounts"]!.AsArray())
+                account!.AsObject().Remove("isCashRegister");
+            foreach (var definition in snapshot["posDefinitions"]!.AsArray())
+                definition!.AsObject().Remove("bankKey");
+        }, schemaVersion: 17);
+        var oldTarget = Guid.NewGuid();
+        await SeedDefaultCategoriesAsync(context, oldTarget);
+        Assert.Equal(17, (await service.ValidateBackupAsync(v17, default)).SchemaVersion);
+        await service.RestoreBackupAsync(oldTarget, v17, DateTimeOffset.UtcNow, default);
+        Assert.False(await context.Accounts.AnyAsync(
+            item => item.UserId == oldTarget && item.IsCashRegister));
+        Assert.All(
+            await context.PosDefinitions.AsNoTracking()
+                .Where(item => item.UserId == oldTarget).ToArrayAsync(),
+            item => Assert.Null(item.BankKey));
+
+        var twoRegisters = RewritePayload(backup.Content, snapshot =>
+        {
+            foreach (var account in snapshot["accounts"]!.AsArray())
+                account!.AsObject()["isCashRegister"] = true;
+        });
+        var tamperedTarget = Guid.NewGuid();
+        await SeedDefaultCategoriesAsync(context, tamperedTarget);
+        var error = await Assert.ThrowsAsync<DataPortabilityException>(() =>
+            service.RestoreBackupAsync(tamperedTarget, twoRegisters, DateTimeOffset.UtcNow, default));
+        Assert.Equal("restore.invalid_backup", error.Code);
+        Assert.False(await context.Accounts.AnyAsync(item => item.UserId == tamperedTarget));
     }
 
     /// <summary>
@@ -1191,7 +1250,7 @@ public sealed class DataPortabilityTests
         var validation = await service.ValidateBackupAsync(backup.Content, default);
         await service.RestoreBackupAsync(targetUserId, backup.Content, DateTimeOffset.UtcNow, default);
 
-        Assert.Equal(17, validation.SchemaVersion);
+        Assert.Equal(18, validation.SchemaVersion);
 
         var counts = await context.CashCounts.AsNoTracking()
             .Where(item => item.UserId == targetUserId)
@@ -1268,9 +1327,12 @@ public sealed class DataPortabilityTests
         Assert.Equal(0.025m, aktif.CommissionRate);
         Assert.Equal(3, aktif.TransferDays);
         Assert.True(aktif.BusinessDaysOnly);
-        // Ana POS işareti de döner.
+        // Ana POS işareti ve bankası (v18) da döner; bankası bilinmeyen POS'a
+        // banka uydurulmaz.
         Assert.True(aktif.IsDefault);
         Assert.False(pasif.IsDefault);
+        Assert.Equal("ziraat", aktif.BankKey);
+        Assert.Null(pasif.BankKey);
         Assert.Equal(aktif.Id, yolda.PosDefinitionId);
         Assert.Null(gecmis.PosDefinitionId);
         Assert.DoesNotContain(
@@ -1714,7 +1776,7 @@ public sealed class DataPortabilityTests
         var validation = await service.ValidateBackupAsync(backup.Content, default);
         await service.RestoreBackupAsync(targetUserId, backup.Content, DateTimeOffset.UtcNow, default);
 
-        Assert.Equal(17, validation.SchemaVersion);
+        Assert.Equal(18, validation.SchemaVersion);
         var envelope = JsonNode.Parse(backup.Content)!.AsObject();
         var payload = Encoding.UTF8.GetString(
             Convert.FromBase64String(envelope["payload"]!.GetValue<string>()));
@@ -2084,6 +2146,7 @@ public sealed class DataPortabilityTests
             Guid.NewGuid(), userId, "Ziraat POS", bank, incomeCategory, 0.025m,
             expenseCategory, 3, true, utc);
         posTanimi.SetDefault(true);
+        posTanimi.SetBankKey("ziraat");
         var pasifPosTanimi = new PosDefinition(
             Guid.NewGuid(), userId, "Eski POS", bank, incomeCategory, 0m, null, 0, false, utc);
         pasifPosTanimi.SetActive(false);

@@ -1,7 +1,8 @@
 # Backup Restore Runbook
 
-Bu runbook yalnız sentetik yerel veridir. Yazılan şema **v17**; okunabilen
-şemalar **v11, v12, v13, v14, v15, v16 ve v17**. v17 borcun kredi işaretini ve
+Bu runbook yalnız sentetik yerel veridir. Yazılan şema **v18**; okunabilen
+şemalar **v11, v12, v13, v14, v15, v16, v17 ve v18**. v18 hesabın kasa
+işaretini ve POS'un bankasını taşır (aşağıda "Yedek v18"); v17 borcun kredi işaretini ve
 açılış masrafını, kişiye ödemenin avans işaretini taşır (aşağıda "Yedek v17");
 v16 planın iki şeritteki yıldızını taşır
 (aşağıda "Yedek v16"); v15 aboneliği ve planın silinme anını
@@ -631,6 +632,36 @@ tablosunu kurar. `Down`, vazgeçme ya da ödemeye bağlı indirim varsa durur
 test: `AddCounterpartyWriteOffsAndRemainderDiscounts_AddsAnEmptyTableAndANullableLink`.
 Hesap silme indirimleri artık ödemelerden önce siler (indirim ödemeye bağlı).
 `BusinessFinanceApiSqlTests` hedefi 17 Kasım'da dört migration'la yükseltildi.
+
+## Yedek v18 — 1 Aralık 2026 (Aşama 06.3 Kasa K1, kasa işareti ve POS'un bankası)
+
+**Yazılan sürüm v18; v11–v17 okunmaya devam eder.** İki alan eklendi:
+
+- `accounts[].isCashRegister` — hesap kasadır (gün sonu nakit satışı buraya
+  yazar, Kasa sayfası onu gösterir). Kullanıcı başına en çok bir tane; yalnız
+  etkin, şahsi olmayan nakit hesapta doludur. Geri yüklemede pasif hesabın
+  işareti düşer; elle düzenlenip birden çok kasa işaretlenmiş dosya
+  `restore.invalid_backup` ile reddedilir ve hiçbir şey yazmaz.
+- `posDefinitions[].bankKey` — POS'un parasının geldiği bankanın uygulamadaki
+  banka listesindeki anahtarı (`ziraat`); yalnız logo içindir.
+
+v17 ve öncesinde alanlar yoktur ve **boş** geri gelir: o sürümde kasa
+işaretlenmemişti, POS'un bankası bilinmiyordu (uydurulmaz). Eski yedekten
+dönen kullanıcı kasasını Kasa sayfasında ya da hesap formunda bir kez seçer.
+
+`AddCashRegisterAndPosBank` migration'ı **veri kaybettirmez**:
+`Accounts.IsCashRegister` önce nullable eklenir, var olan hesaplar işaretsiz
+(`0`) doldurulur, sonra zorunlu yapılır (kalıcı DEFAULT bırakılmaz); kısıt
+`CK_Accounts_CashRegister` ve süzgeçli tekil indeks
+`UX_Accounts_UserId_CashRegister` kolon dolduktan sonra gelir.
+`PosDefinitions.BankKey` nullable eklenir, eski POS'ta boş kalır. Geri dönüş
+işaretli kasa ya da bankası olan POS varken `THROW 50029` ile durur. Kalıcı
+testler: `AddCashRegisterAndPosBank_BackfillsTheMarkBeforeItsGuards`
+(migration işlemleri) ve `AddCashRegisterAndPosBank_LeavesExistingAccountsUnmarked`
+(dolu veritabanında yükseltme, SQL). `BusinessFinanceApiSqlTests` hedefi
+1 Aralık 2026'da yükseltildi. **Geliştirme veritabanına uygulanması API
+yeniden başlatılırken yapılır**: kolon zorunlu olduğundan eski kodla çalışan
+API hesap açamaz.
 
 ## Yedek v17 — 28 Kasım 2026 (Aşama 06.3, kredi ve avans işareti)
 

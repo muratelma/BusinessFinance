@@ -26,7 +26,9 @@ public sealed record AccountResponse(
     bool IsActive,
     string OpeningBalance,
     string Balance,
-    string? DefaultScope);
+    string? DefaultScope,
+    // Hesap kasa olarak işaretli mi (Kasa D1-a); kullanıcı başına en çok bir.
+    bool IsCashRegister = false);
 
 /// <summary>Hesabı bir kayıt kullanıyor mu: kullanılmış hesap silinmez.</summary>
 public sealed record UsageResponse(bool InUse);
