@@ -1,5 +1,39 @@
 # Test Kapsam Haritası
 
+### Kasa K2 (Flutter) · 1 Aralık 2026
+
+- `cash_register_test.dart`: özet, kurulum ve Günler okumaları para metnini
+  olduğu gibi taşır (sayı gelirse `FormatException`), kurulum ya hesap ya
+  tutar gönderir, ay `yyyy-MM`; hücre tutarı kısaltması (`9.870`, `112 bin`,
+  `1,25 mn`); Günler takvimi, iki kutu, farkı olan günler (geçmiş sayımda
+  `Kaydet` yok), gün ayrıntısı POS'lara bölünür, ay okla gezilir, gelecek
+  aya gidilmez, boş ay ve "her sayım tuttu" hâlleri, 2.0× yazıda taşma yok.
+- `cash_pos_feature_test.dart`: tek büyük kart (tutar, kuruşsuz girdi/çıktı,
+  nakit işleri, `₺10.620 · Z 3143`, eski seçici ve `Son sayımlar` yok);
+  birincil iş gün sonu → sayım → fark, iş bitince düğme kalkar; KY4 yalnız
+  sayım; kural satırları (yeniden sayım, iptal edilen fark kaydı, önceki
+  sayımın farkı, aynı fark); kurulum (aday seçimi, yeni kasa tutarı, hesap
+  yokken yalnız tutar, sunucunun nedeni); bankadan gelecek (satır adı,
+  gecikme, kartla tahsil, son yatış, POS daveti); sayım fişi ve banknot
+  sayfası tam aritmetikle; kapsam sorulmaz (D3); 2.0× yazı ve dokunma kapıları.
+- `day_close_test.dart`: panelde kasa alanı yok, `cash_register_missing`
+  gelirse `Kasayı kur` kurulumu açar ve önizleme yenilenir; istekte
+  `cashAccountId` yok.
+- `account_feature_test.dart`: `Kasa olarak kullan` açılır/kapanır, sunucu
+  reddederse işaret yerinde kalır; şahsi ve banka hesabında satır yok;
+  işaret `PUT`/`DELETE` ile gider.
+- `activity_repository_test` / `activity_feed_page_test`: `Bugün` iki uçlu
+  tarih ve hesap süzgeci; İşlemler `Kasa · Bugün` ile açılır.
+- `CashRegisterEndpointTests` (SQL): gün sonu adımının `total` ve `zNumber`
+  alanları, Hesaplar okumasında `isCashRegister`.
+- `test/screenshots/kasa_k2_screenshot_test.dart`: pano karşılaştırma kareleri
+  (`SCREENSHOT_DIR` ile).
+- Planlananlar hesap süzgeci (backlog 28):
+  `FinancialActivityEndpointTests.PlannedRange_NarrowsToTheChosenSource`
+  (liste ve dönem özeti seçilen hesaptan, yabancı kimlik boş liste);
+  `planned_activity_test` → kaynak sunucuya gider, tür değişince kalır,
+  `Filtreyi temizle` kaldırır.
+
 ### Kasa K1 (sunucu) · 1 Aralık 2026
 
 - `AccountTests.CashRegister_IsAnActiveCashAccountThatIsNotPersonal`,

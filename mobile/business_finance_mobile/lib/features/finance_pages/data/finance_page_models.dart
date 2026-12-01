@@ -412,6 +412,7 @@ class AccountOverviewItem {
     required this.isActive,
     required this.balance,
     this.defaultScope,
+    this.isCashRegister = false,
   });
   final String id;
   final String name;
@@ -419,6 +420,9 @@ class AccountOverviewItem {
   final bool isActive;
   final String balance;
   final TransactionScope? defaultScope;
+
+  /// Kasa olarak işaretli hesap: listede `Kasa` etiketi taşır.
+  final bool isCashRegister;
   factory AccountOverviewItem.fromJson(Map<String, dynamic> json) =>
       AccountOverviewItem(
         id: JsonReaders.string(json, 'id'),
@@ -427,6 +431,7 @@ class AccountOverviewItem {
         isActive: JsonReaders.boolean(json, 'isActive'),
         balance: JsonReaders.money(json, 'balance'),
         defaultScope: TransactionScope.fromApiOrNull(json['defaultScope']),
+        isCashRegister: json['isCashRegister'] == true,
       );
 }
 

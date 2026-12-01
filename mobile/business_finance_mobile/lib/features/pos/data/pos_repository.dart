@@ -299,7 +299,12 @@ class PosDefinitionItem {
     this.isDefault = false,
     this.commissionCategoryId,
     this.commissionCategoryName,
+    this.bankKey,
   });
+
+  /// Paranın geçtiği banka (`bank_catalog.dart`'taki anahtar); logo için.
+  /// Eski POS'ta boş.
+  final String? bankKey;
 
   /// Ana POS: tahsilat formunda seçili gelir; kullanıcı başına en çok bir tane.
   final bool isDefault;
@@ -325,6 +330,7 @@ class PosDefinitionItem {
         businessDaysOnly: JsonReaders.boolean(json, 'businessDaysOnly'),
         isActive: JsonReaders.boolean(json, 'isActive'),
         isDefault: json['isDefault'] as bool? ?? false,
+        bankKey: JsonReaders.nullableString(json, 'bankKey'),
       );
 
   final String id;
@@ -417,7 +423,11 @@ class PosDefinitionInput {
     required this.transferDays,
     required this.businessDaysOnly,
     this.commissionCategoryId,
+    this.bankKey,
   });
+
+  /// Düzenleme tam hâli gönderir: gönderilmeyen banka silinir.
+  final String? bankKey;
 
   final String name;
   final String accountId;
@@ -435,6 +445,7 @@ class PosDefinitionInput {
     'transferDays': transferDays,
     'businessDaysOnly': businessDaysOnly,
     'commissionCategoryId': commissionCategoryId,
+    'bankKey': bankKey,
   };
 }
 

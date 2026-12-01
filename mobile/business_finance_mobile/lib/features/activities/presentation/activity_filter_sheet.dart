@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/widgets/app_filter_menu.dart';
 import '../../../core/widgets/app_filter_sheet.dart';
 import '../data/activity_models.dart';
 
@@ -11,9 +12,17 @@ import '../data/activity_models.dart';
 /// kullanıcının seçimidir. `İptal edilenleri göster` bir filtre değil, ortak
 /// görünüm seçimidir ([AppFilterSwitchRow]); `Sıfırla` onu değiştirmez.
 class ActivityFilterSheet extends StatefulWidget {
-  const ActivityFilterSheet({required this.filter, super.key});
+  const ActivityFilterSheet({
+    required this.filter,
+    super.key,
+    this.accounts = const [],
+  });
 
   final ActivityFilter filter;
+
+  /// `Hesap` bölümünün seçenekleri (anahtar hesap kimliği); boşsa bölüm
+  /// çizilmez. İlki `Tüm hesaplar` olarak panel ekler.
+  final List<AppFilterOption> accounts;
 
   @override
   State<ActivityFilterSheet> createState() => _ActivityFilterSheetState();
@@ -39,7 +48,21 @@ class _ActivityFilterSheetState extends State<ActivityFilterSheet> {
   late ActivityFilter _draft = widget.filter;
 
   bool get _isDefault =>
-      _draft.dateRange == ActivityDateRange.all && _draft.effect == null;
+      _draft.dateRange == ActivityDateRange.all &&
+      _draft.effect == null &&
+      _draft.accountId == null;
+
+  List<AppFilterOption> get _accountOptions => [
+    const AppFilterOption(key: null, label: 'Tüm hesaplar'),
+    ...widget.accounts,
+  ];
+
+  String get _accountLabel {
+    for (final option in widget.accounts) {
+      if (option.key == _draft.accountId) return option.label;
+    }
+    return 'Tüm hesaplar';
+  }
 
   @override
   Widget build(BuildContext context) => AppFilterSheet(
@@ -50,6 +73,7 @@ class _ActivityFilterSheetState extends State<ActivityFilterSheet> {
             () => _draft = _draft.copyWith(
               dateRange: ActivityDateRange.all,
               clearEffect: true,
+              clearAccountId: true,
             ),
           ),
     onSubmit: () => Navigator.of(context).pop(_draft),
@@ -79,6 +103,23 @@ class _ActivityFilterSheetState extends State<ActivityFilterSheet> {
           semanticLabel: 'Tür',
         ),
       ),
+      if (widget.accounts.isNotEmpty || _draft.accountId != null)
+        AppFilterSection(
+          title: 'Hesap',
+          child: AppFilterSelectField(
+            key: const ValueKey('activity-filter-account'),
+            label: _accountLabel,
+            semanticLabel: 'Hesap',
+            icon: Icons.account_balance_wallet_outlined,
+            options: _accountOptions,
+            selected: _draft.accountId,
+            onSelected: (key) => setState(
+              () => _draft = key == null
+                  ? _draft.copyWith(clearAccountId: true)
+                  : _draft.copyWith(accountId: key),
+            ),
+          ),
+        ),
       AppFilterSwitchRow(
         label: 'İptal edilenleri göster',
         value: _draft.includeCancelled,

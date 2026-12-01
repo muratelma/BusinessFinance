@@ -105,6 +105,7 @@ bileşenlerini yalnız okur (öbür oturumun testlerine girmez).
 | — | Kullanıcı (pano 40): "Kasada olmalı" iyi değil; tutar alanı fazla büyük; kasa seçildikten sonraki sayfa ve POS yokken boş hâl; Günler'in hiç kayıt yok hâli; üst kartın boş hâli | — |
 | 41 | Tutarın adı (öneri "Kayıtlara göre kasada"; denenen "Kasada beklenen", "Kasadaki para"); kurulum yeni cümle ve 28'lik tutar alanı; ilk gün üst kartı ("Bugün açıldı", kesik örnek eğri, geçmiş günler soluk); POS yokken bankadan gelecek davet kartı (logolar, "POS ekle" çerçeveli, "Kartla satış yapmıyorum" gizler); Günler hiç kayıt yok (sade takvim + örnek gün kutusu ve parçalarının adı + bugünün işi) | Karar bekliyor |
 | 42 | Boş hâller son hâli: tutarın adı **`Kasada olması gereken`** (kullanıcı), POS davet kartında yalnız `POS ekle`; tutar alanı 42'de 56 dp çizildi ama kullanıcı **41'deki hâlini** seçti (kutu 64, yazı 28), yeniden çizilmedi | **Karar (kullanıcı):** boş hâller kabul. Plan `05-PLAN.md` |
+| 43 | KY1, kasa olmayan nakit hesabın sayımı (K2'de seçici kalkınca boşta kaldı): A bakiye kartının dibinde gri şerit (son sayımın günü ve sonucu, `Say ›`; fark çıktıysa `Farkı kaydet ›`), B başlıkta simge, C hesap ayarlarında satır; A 360 dp | Karar bekliyor; öneri A |
 
 ## Kaynaklar
 

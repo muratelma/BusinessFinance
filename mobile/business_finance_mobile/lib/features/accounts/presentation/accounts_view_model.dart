@@ -102,6 +102,32 @@ class AccountsViewModel extends ChangeNotifier {
     }
   }
 
+  /// Hesabı kasa yapar ya da işaretini kaldırır; hata cümlesi ya da `null`.
+  Future<String?> setCashRegister(Account account, bool isCashRegister) async {
+    if (_isSubmitting) return 'Başka bir hesap işlemi devam ediyor.';
+    _isSubmitting = true;
+    _message = null;
+    notifyListeners();
+    try {
+      await _repository.setCashRegister(
+        account.id,
+        isCashRegister: isCashRegister,
+      );
+      // Hesapları yükselten olay Kasa'yı da yükseltir.
+      financialDataChanges?.accountsChanged();
+      await load();
+      return null;
+    } on ApiException catch (error) {
+      _setRefusal(error);
+      return error.message;
+    } on FormatException {
+      return 'Hesap verisi beklenen biçimde alınamadı.';
+    } finally {
+      _isSubmitting = false;
+      notifyListeners();
+    }
+  }
+
   Future<String?> delete(Account account) async {
     if (_isSubmitting) return 'Başka bir hesap işlemi devam ediyor.';
     _isSubmitting = true;

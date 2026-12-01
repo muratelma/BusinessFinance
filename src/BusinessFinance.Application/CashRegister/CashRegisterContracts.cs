@@ -77,7 +77,11 @@ public sealed record CashRegisterDayCloseStepDto(
     decimal CashTotal,
     decimal CardTotal,
     // Kullanıcı hiç gün sonu girmiş mi (KY4: girmemişte kart uyarı değil davettir).
-    bool HasAnyDayClose);
+    bool HasAnyDayClose,
+    // Nakit + kart; adım kutusu onu yazar (istemci toplamaz).
+    decimal Total,
+    // Ana gün sonunun Z numarası; yoksa boş.
+    int? ZNumber);
 
 /// <summary>Yoldaki (henüz hesaba geçmemiş) bir tahsilat.</summary>
 public sealed record CashRegisterInTransitItemDto(

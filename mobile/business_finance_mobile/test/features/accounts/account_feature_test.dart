@@ -363,6 +363,110 @@ void main() {
     expect(deleteCalls, 0);
   });
 
+  // KY2'nin sonradan değiştirme yolu: hesap formunda `Kasa olarak kullan`.
+  testWidgets('nakit hesap formdan kasa yapılır ve işareti kaldırılır', (
+    tester,
+  ) async {
+    final calls = <bool>[];
+    String? refusal;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: AccountFormPage(
+          account: Account.fromJson(_accountJson),
+          onSave:
+              ({
+                account,
+                required name,
+                required type,
+                required openingBalance,
+                required isActive,
+                defaultScope,
+              }) async => true,
+          onDelete: (account) async => null,
+          onSetCashRegister: (account, value) async {
+            calls.add(value);
+            return refusal;
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final toggle = find.byKey(const ValueKey('account-cash-register'));
+    await tester.ensureVisible(toggle);
+    expect(tester.widget<Switch>(toggle).value, isFalse);
+
+    await tester.tap(find.text('Kasa olarak kullan'));
+    await tester.pumpAndSettle();
+    expect(calls, [true]);
+    expect(tester.widget<Switch>(toggle).value, isTrue);
+
+    refusal = 'Kasa Şahsi bir hesap olamaz.';
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(calls, [true, false]);
+    // Sunucu reddederse işaret yerinde kalır, neden yazılır.
+    expect(tester.widget<Switch>(toggle).value, isTrue);
+    expect(find.text('Kasa Şahsi bir hesap olamaz.'), findsOneWidget);
+  });
+
+  testWidgets('şahsi ve banka hesabında kasa satırı yoktur', (tester) async {
+    for (final json in [
+      {..._accountJson, 'defaultScope': 'personal'},
+      {..._accountJson, 'type': 'bank'},
+    ]) {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          home: AccountFormPage(
+            account: Account.fromJson(json),
+            onSave:
+                ({
+                  account,
+                  required name,
+                  required type,
+                  required openingBalance,
+                  required isActive,
+                  defaultScope,
+                }) async => true,
+            onDelete: (account) async => null,
+            onSetCashRegister: (account, value) async => null,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Kasa olarak kullan'), findsNothing);
+    }
+  });
+
+  test('hesabın kasa işareti PUT ve DELETE ile gider', () async {
+    final requests = <String>[];
+    final repository = ApiAccountRepository(
+      _client((request) async {
+        requests.add('${request.method} ${request.url.path}');
+        return http.Response(
+          request.method == 'PUT' ? jsonEncode(_accountJson) : '',
+          request.method == 'PUT' ? 200 : 204,
+        );
+      }),
+    );
+
+    await repository.setCashRegister('account-id', isCashRegister: true);
+    await repository.setCashRegister('account-id', isCashRegister: false);
+
+    expect(requests, [
+      'PUT /api/v1/accounts/account-id/cash-register',
+      'DELETE /api/v1/accounts/account-id/cash-register',
+    ]);
+    expect(
+      Account.fromJson({
+        ..._accountJson,
+        'isCashRegister': true,
+      }).isCashRegister,
+      isTrue,
+    );
+  });
+
   testWidgets('editing form keeps deletion conflict visible', (tester) async {
     const message = 'Bu hesap finansal geçmişte kullanıldığı için silinemez.';
     await tester.pumpWidget(
@@ -425,7 +529,19 @@ class _FakeAccountRepository implements AccountRepository {
   final List<String> deletedIds = [];
   final List<TransactionScope?> createdScopes = [];
   final List<TransactionScope?> updatedScopes = [];
+
+  /// `setCashRegister` çağrıları: hesap kimliği → yeni işaret.
+  final List<(String, bool)> cashRegisterChanges = [];
   int listCalls = 0;
+
+  @override
+  Future<void> setCashRegister(
+    String id, {
+    required bool isCashRegister,
+  }) async {
+    if (writeError case final error?) throw error;
+    cashRegisterChanges.add((id, isCashRegister));
+  }
 
   @override
   Future<AccountPage> list({bool? isActive, String? type}) async {

@@ -456,10 +456,8 @@ class _DesignDayClose implements DayCloseRepositoryContract {
       throw UnimplementedError();
 
   @override
-  Future<DayCloseOptions> loadOptions() async => const DayCloseOptions(
-    cashAccounts: [DataChoice('kasa', 'Dükkan kasası')],
-    categories: [DataChoice('satis', 'Satış geliri')],
-  );
+  Future<DayCloseOptions> loadOptions() async =>
+      const DayCloseOptions(categories: [DataChoice('satis', 'Satış geliri')]);
 }
 
 /// Brif 4'ün G4 örneği: Mehmet Usta'nın ₺500 veresiye satışı ve ₺300

@@ -174,7 +174,7 @@ query parametresi, tanınmayan değer `*.invalid_scope`:
 | `GET /api/v1/dashboard` (aynı uç nokta) | Aynı | Aynı |
 | `GET /api/v1/reports/advanced` | Dönem karşılaştırması, nakit akışı, bütçe sapması | `netWorth`, `accountDistribution`, `cardDistribution` |
 | `GET /api/v1/financial-activities` | Feed'in tamamı | — |
-| `GET /api/v1/financial-activities/planned` | Listenin tamamı | — |
+| `GET /api/v1/financial-activities/planned` | Listenin tamamı; `sourceId` yalnız kullanıcının kendi satırlarını süzer (yabancı kimlik boş liste) | — |
 
 Planlananlar sorgusunda `countTodayInHorizon=true` başlangıç gününü süreye
 dahil eder. Örneğin 21 Kasım ve 7 gün için son gün 27 Kasım’dır. Bu seçim

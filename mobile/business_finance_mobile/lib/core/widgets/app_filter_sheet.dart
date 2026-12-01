@@ -224,6 +224,8 @@ class AppFilterSelectField extends StatelessWidget {
   Widget build(BuildContext context) {
     final surfaces = AppSurfaces.of(context);
     return AppAnimatedMenu(
+      // Başlık bölümdedir, alanın çerçevesinde değil.
+      fieldHasLabel: false,
       expectedHeight: options.length * 56.0,
       menuBuilder: (context, close) => Column(
         mainAxisSize: MainAxisSize.min,

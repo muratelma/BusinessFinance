@@ -21,24 +21,28 @@ import '../../../core/network/api_error_messages.dart';
 import '../data/day_close_repository.dart';
 import 'day_close_answers.dart';
 import 'day_close_controller.dart';
-import '../../../core/widgets/app_account_field.dart';
-import '../../../features/accounts/presentation/account_directory.dart';
 
 /// Gün sonu panelini açar (ADR 0019 T1–T2). Kaydedilince `true`, vazgeçilince
 /// `null`.
 ///
 /// [initialDate] verilmezse bugün seçili gelir.
+///
+/// Nakit satış kasaya yazılır (D4); kasa kurulmamışsa panel bunu söyler ve
+/// [onSetUpCashRegister] kurulumu açar. Kurulum bitince (`true`) önizleme
+/// yeniden istenir.
 Future<bool?> showDayCloseForm(
   BuildContext context,
   DayCloseController controller, {
   String? initialDate,
   bool additional = false,
+  Future<bool> Function()? onSetUpCashRegister,
 }) => AppFormSheet.show<bool>(
   context: context,
   builder: (_) => _DayCloseForm(
     controller: controller,
     initialDate: initialDate ?? AppDateField.format(DateTime.now()),
     additional: additional,
+    onSetUpCashRegister: onSetUpCashRegister,
   ),
 );
 
@@ -47,10 +51,12 @@ class _DayCloseForm extends StatefulWidget {
     required this.controller,
     required this.initialDate,
     this.additional = false,
+    this.onSetUpCashRegister,
   });
 
   final DayCloseController controller;
   final String initialDate;
+  final Future<bool> Function()? onSetUpCashRegister;
 
   /// Gün zaten kapalıyken Kasa'dan açıldı: "ek gün sonu" işaretli gelir.
   final bool additional;
@@ -83,10 +89,9 @@ class _DayCloseFormState extends State<_DayCloseForm> {
   final overlapControllers = <String, TextEditingController>{};
   bool previewPending = true;
 
-  String? cashAccountId;
   String? cashCategoryId;
 
-  /// Kasa ve kategori seçimi yalnız istenince ya da gerekince açılır.
+  /// Kategori seçimi yalnız istenince ya da gerekince açılır.
   bool showTargets = false;
   Future<DayCloseOptions>? options;
 
@@ -147,7 +152,6 @@ class _DayCloseFormState extends State<_DayCloseForm> {
           entry.key: ?_wire(entry.value),
       },
       totalAmount: _wire(totalController),
-      cashAccountId: cashAccountId,
       cashCategoryId: cashCategoryId,
       recordOverrides: Map.of(answers.recordOverrides),
       // Ortak tutar yalnız nakit tutarı yazılmışken sorulur; nakit boşken
@@ -200,8 +204,7 @@ class _DayCloseFormState extends State<_DayCloseForm> {
           TextEditingController.new,
         );
       }
-      if (result.blockerCode == 'day_closes.cash_account_required' ||
-          result.blockerCode == 'day_closes.cash_category_required') {
+      if (result.blockerCode == 'day_closes.cash_category_required') {
         showTargets = true;
       }
     });
@@ -410,6 +413,16 @@ class _DayCloseFormState extends State<_DayCloseForm> {
           icon: Icons.error_outline,
           margin: const EdgeInsets.only(top: AppSpacing.small),
         ),
+      if (blocker == 'day_closes.cash_register_missing' &&
+          widget.onSetUpCashRegister != null)
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: TextButton(
+            key: const ValueKey('day-close-set-up-register'),
+            onPressed: busy ? null : _setUpCashRegister,
+            child: const Text('Kasayı kur'),
+          ),
+        ),
       if (shown != null && _hasSummary(shown)) ...[
         const SizedBox(height: AppSpacing.medium),
         Text(
@@ -425,7 +438,7 @@ class _DayCloseFormState extends State<_DayCloseForm> {
             alignment: AlignmentDirectional.centerStart,
             child: TextButton(
               onPressed: () => setState(() => showTargets = true),
-              child: const Text('Kasayı ya da kategoriyi değiştir'),
+              child: const Text('Kategoriyi değiştir'),
             ),
           ),
       ],
@@ -608,8 +621,9 @@ class _DayCloseFormState extends State<_DayCloseForm> {
     ];
   }
 
-  /// Nakit satışın yazılacağı kasa ve kategori. Sunucu ikisini de seçili
-  /// gönderir; burada yalnız değiştirilir ya da (seçemediyse) seçilir.
+  /// Nakit satışın kategorisi. Sunucu seçili gönderir; burada yalnız
+  /// değiştirilir ya da (seçemediyse) seçilir. Kasa sorulmaz: nakit satış
+  /// kasa olarak işaretli hesaba yazılır (D4).
   List<Widget> _targetFields(DayClosePreview? shown) => [
     const SizedBox(height: AppGaps.field),
     FutureBuilder<DayCloseOptions>(
@@ -622,95 +636,39 @@ class _DayCloseFormState extends State<_DayCloseForm> {
         }
         if (!snapshot.hasData) return const LinearProgressIndicator();
         final data = snapshot.data!;
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _choiceField(
-              label: 'Kasa',
-              fieldKey: 'day-close-account',
-              choices: data.cashAccounts,
-              selected: cashAccountId ?? shown?.cash.accountId,
-              missing: 'Nakit satışın yazılacağı kasayı seçin.',
-              onChanged: (value) => cashAccountId = value,
-            ),
-            const SizedBox(height: AppGaps.field),
-            _choiceField(
-              label: 'Satış kategorisi',
-              fieldKey: 'day-close-category',
-              choices: data.categories,
-              selected: cashCategoryId ?? shown?.cash.categoryId,
-              missing: 'Nakit satış için kategori seçin.',
-              onChanged: (value) => cashCategoryId = value,
-            ),
-          ],
+        return _categoryField(
+          choices: data.categories,
+          selected: cashCategoryId ?? shown?.cash.categoryId,
         );
       },
     ),
   ];
 
-  /// `Hesap ekle`den dönülünce seçenekler yeniden okunur; yeni hesap nakitse
-  /// kasa olarak seçili gelir.
-  Future<void> _addCashAccount() async {
-    final created = await addAccountFromForm(context, type: 'cash');
-    if (created == null || !mounted) return;
-    final next = controller.loadOptions();
-    setState(() => options = next);
-    final DayCloseOptions data;
-    try {
-      data = await next;
-    } on Object {
-      return; // Alan kendi hatasını yazar.
-    }
-    if (!mounted) return;
-    if (data.cashAccounts.any((item) => item.id == created.id)) {
-      setState(() => cashAccountId = created.id);
-      _loadPreview();
-    }
+  /// Kurulum bitince önizleme kasayla yeniden istenir.
+  Future<void> _setUpCashRegister() async {
+    final done = await widget.onSetUpCashRegister?.call() ?? false;
+    if (done && mounted) _loadPreview();
   }
 
-  Widget _choiceField({
-    required String label,
-    required String fieldKey,
+  Widget _categoryField({
     required List<DataChoice> choices,
     required String? selected,
-    required String missing,
-    required ValueChanged<String?> onChanged,
   }) {
     // Seçili gelen kayıt listede yoksa (pasife alınmış) alan boş kalır.
     final value = choices.any((item) => item.id == selected) ? selected : null;
-    if (fieldKey == 'day-close-account') {
-      return AppAccountField(
-        key: ValueKey(fieldKey),
-        label: label,
-        value: value,
-        options: [
-          for (final choice in choices)
-            AccountChoices.of(
-              context,
-            ).account(choice.id, choice.name, type: 'cash'),
-        ],
-        emptyTitle: 'Henüz kasa yok',
-        emptyMessage: 'Nakit satış için önce bir nakit hesap ekleyin.',
-        onAdd: _addCashAccount,
-        onChanged: (selection) {
-          setState(() => onChanged(selection));
-          _loadPreview();
-        },
-        validator: (selection) => selection == null ? missing : null,
-      );
-    }
     // Gün sonu satışı işletmenindir: kapsam sorulmaz.
     return FixedScopeCategoryField(
-      key: ValueKey(fieldKey),
-      label: label,
+      key: const ValueKey('day-close-category'),
+      label: 'Satış kategorisi',
       type: 'income',
       categories: choices,
       value: value,
       onChanged: (selection) {
-        setState(() => onChanged(selection));
+        setState(() => cashCategoryId = selection);
         _loadPreview();
       },
-      validator: (selection) => selection == null ? missing : null,
+      validator: (selection) =>
+          selection == null ? 'Nakit satış için kategori seçin.' : null,
     );
   }
 
@@ -751,6 +709,9 @@ class _DayCloseFormState extends State<_DayCloseForm> {
     'day_closes.scope_unresolved' =>
       'Kasanın ya da kategorinin İşletme / Şahsi etiketi yok. Birini '
           'etiketleyip yeniden deneyin.',
+    'day_closes.cash_register_missing' =>
+      'Nakit satış kasaya yazılır. Henüz kasa olarak seçilmiş bir hesap '
+          'yok.',
     'day_closes.pos_unusable' =>
       "POS'un hesabı ya da kategorisi kullanılamıyor. POS'u düzenleyin.",
     'day_closes.not_closed_yet' =>
@@ -1071,7 +1032,7 @@ class _WriteSummary extends StatelessWidget {
           _WriteCard(
             title: 'Yeni nakit satış',
             subtitle: [
-              cash.accountName ?? 'Kasa seçilmedi',
+              cash.accountName ?? 'Kasa kurulmadı',
               cash.categoryName ?? 'Kategori seçilmedi',
             ].join(' · '),
             amount: cash.amountToWrite,

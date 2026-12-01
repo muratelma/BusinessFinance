@@ -35,7 +35,13 @@ class AppAnimatedMenu extends StatefulWidget {
     this.anchorHeight,
     this.menuWidth,
     this.menuScreenLeft,
+    this.fieldHasLabel = true,
   });
+
+  /// Alanın çerçevesinin üstüne taşan bir başlığı var mı (form alanları).
+  /// Yoksa (filtre panelinin seçim alanı) yukarı açılan menü de alana aşağı
+  /// açılıştaki kadar (8 dp) yaklaşır (kullanıcı, 1 Aralık 2026).
+  final bool fieldHasLabel;
 
   /// Menünün genişliği; boşsa alanın (ya da [spanKey]'in) genişliği. Ekrana
   /// sığmıyorsa ekranın genişliğine iner.
@@ -86,6 +92,8 @@ class _AppAnimatedMenuState extends State<AppAnimatedMenu>
   /// onu örtmesin (kullanıcı, 30 Kasım 2026: `Paranın yattığı hesap`
   /// başlığının üst yarısı kesiliyordu).
   static const _labelOverhang = AppSpacing.small;
+
+  double get _overhang => widget.fieldHasLabel ? _labelOverhang : 0;
 
   final _portal = OverlayPortalController();
   final _link = LayerLink();
@@ -187,7 +195,7 @@ class _AppAnimatedMenuState extends State<AppAnimatedMenu>
     return (
       box: box,
       below: limit - bottom - _gap - _bottomMargin,
-      above: top - media.padding.top - _gap - _labelOverhang - _margin,
+      above: top - media.padding.top - _gap - _overhang - _margin,
     );
   }
 
@@ -444,7 +452,7 @@ class _AppAnimatedMenuState extends State<AppAnimatedMenu>
           showWhenUnlinked: false,
           targetAnchor: _below ? Alignment.bottomLeft : Alignment.topLeft,
           followerAnchor: _below ? Alignment.topLeft : Alignment.bottomLeft,
-          offset: Offset(_dx, _below ? _gap + _dy : -_gap - _labelOverhang),
+          offset: Offset(_dx, _below ? _gap + _dy : -_gap - _overhang),
           child: SizedBox(
             width: _width,
             child: AppMenuFade(

@@ -59,6 +59,7 @@ class _QuickAddFormPageState extends State<QuickAddFormPage> {
   final _descriptionController = TextEditingController();
 
   PaymentSource? _source;
+  bool _sourcePreset = false;
   String? _accountId;
 
   /// Kategori ve kapsamı. İki kapsama açık kategoride kapsam menüde
@@ -258,7 +259,7 @@ class _QuickAddFormPageState extends State<QuickAddFormPage> {
   /// değişince iki metin ayrışırdı.
   List<Widget> _buildPrefillNotices(BuildContext context) {
     final prefill = widget.prefill;
-    if (prefill == null) return const [];
+    if (prefill == null || prefill.isContextOnly) return const [];
     return [
       if (!prefill.isEmpty)
         const AppInlineNotice(
@@ -366,6 +367,14 @@ class _QuickAddFormPageState extends State<QuickAddFormPage> {
   /// gizlenmiyor — gizlemek, meşru bir seçimi kullanıcıdan saklamak olurdu.
   Widget _buildSourcePicker() {
     final options = _controller.expenseOptions!;
+    // Bağlamı belli giriş (Kasa'nın `Kasadan öde`si) hesabı bir kez seçili açar.
+    final preset = widget.prefill?.accountId;
+    if (!_sourcePreset && preset != null) {
+      _sourcePreset = true;
+      _source ??= options.sources
+          .where((source) => !source.isCard && source.id == preset)
+          .firstOrNull;
+    }
     // Yalnız fişte "kredi kartı" YAZIYORSA kartlar öne alınır. Türü yazmayan
     // kart ödemesinde sıra değişmez: o fiş banka kartı da olabilir ve kartları
     // öne almak, kullanıcıyı okunmamış bir bilgiye doğru itmek olurdu.

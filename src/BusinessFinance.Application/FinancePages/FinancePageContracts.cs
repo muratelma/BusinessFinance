@@ -39,7 +39,7 @@ public sealed record AccountPage(Guid AccountId, string Name, string Type, strin
     IReadOnlyList<PageOption> Options, TransitSummary Transit, IReadOnlyList<PageActivity> Items,
     int TotalCount, int Offset, bool HasMore);
 public sealed record AccountListItem(Guid Id, string Name, string Type, string? DefaultScope,
-    bool IsActive, decimal Balance);
+    bool IsActive, decimal Balance, bool IsCashRegister = false);
 /// <summary>
 /// Paylar tam yüzdedir (58 = %58) ve yalnız toplam artı, parçaların hiçbiri eksi değilken
 /// doludur; eksiye düşmüş bir hesap varken "toplamın yüzde kaçı" sorusunun cevabı yoktur.

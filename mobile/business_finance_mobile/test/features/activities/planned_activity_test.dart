@@ -159,6 +159,38 @@ void main() {
       expect(repository.types.last, PlannedTypeFilter.all);
     });
 
+    // Backlog 28: "Garanti hesabımdan bu ay ne çıkacak?"
+    test(
+      'ödeme kaynağı sunucuya gider; filtreyi temizlemek onu da kaldırır',
+      () async {
+        final repository = _FakeRepository(page: _page([]));
+        final controller = PlannedActivityController(repository, asOf: _today);
+        await controller.load();
+
+        await controller.apply(
+          period: controller.period,
+          type: PlannedTypeFilter.all,
+          sourceId: 'garanti',
+          sourceName: 'Garanti',
+        );
+        expect(repository.sources.last, 'garanti');
+        expect(controller.hasFilter, isTrue);
+        expect(controller.sourceName, 'Garanti');
+
+        // Tür değişince kaynak kalır.
+        await controller.apply(
+          period: controller.period,
+          type: PlannedTypeFilter.recurring,
+        );
+        expect(repository.sources.last, 'garanti');
+
+        await controller.clearType();
+        expect(repository.sources.last, isNull);
+        expect(repository.types.last, PlannedTypeFilter.all);
+        expect(controller.hasFilter, isFalse);
+      },
+    );
+
     test('a custom range reaches the server as chosen', () async {
       final repository = _FakeRepository(page: _page([]));
       final controller = PlannedActivityController(repository, asOf: _today);
@@ -761,6 +793,7 @@ class _FakeRepository implements ActivityRepositoryContract {
   Object? error;
   final List<(DateTime, DateTime)> ranges = [];
   final List<PlannedTypeFilter> types = [];
+  final List<String?> sources = [];
 
   @override
   Future<PlannedActivityPage> listPlanned({
@@ -777,9 +810,11 @@ class _FakeRepository implements ActivityRepositoryContract {
     DateTime? today,
     TransactionScope? scope,
     PlannedTypeFilter type = PlannedTypeFilter.all,
+    String? sourceId,
   }) async {
     ranges.add((from, to));
     types.add(type);
+    sources.add(sourceId);
     if (error != null) throw error!;
     return page!;
   }

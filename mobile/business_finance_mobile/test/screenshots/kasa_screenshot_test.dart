@@ -1,6 +1,7 @@
 import 'package:business_finance_mobile/core/models/data_choice.dart';
 import 'package:business_finance_mobile/core/models/transaction_scope.dart';
 import 'package:business_finance_mobile/core/widgets/app_adaptive_sheet.dart';
+import 'package:business_finance_mobile/features/cash/data/cash_register_models.dart';
 import 'package:business_finance_mobile/features/cash/data/cash_repository.dart';
 import 'package:business_finance_mobile/features/cash/presentation/cash_controller.dart';
 import 'package:business_finance_mobile/features/cash/presentation/cash_count_view.dart';
@@ -40,9 +41,9 @@ void main() {
       page(),
       selectedTab: 2,
       before: (tester) async {
-        await tester.tap(find.text('Sayımı gir'));
+        await tester.tap(find.text('Kasayı say'));
         await tester.pump(const Duration(seconds: 1));
-        await tester.enterText(find.byType(TextField), '23100');
+        await tester.enterText(find.byType(TextField).first, '23100');
       },
     );
   }, skip: !screenshotsEnabled);
@@ -299,17 +300,106 @@ void main() {
       selectedTab: 2,
       before: (tester) async {
         await tester.scrollUntilVisible(
-          find.text('23 Eylül gün sonu'),
+          find.text('23 Eyl gün sonu'),
           200,
           scrollable: find.byType(Scrollable).first,
         );
-        await tester.tap(find.text('23 Eylül gün sonu'));
+        await tester.tap(find.text('23 Eyl gün sonu'));
       },
     );
   }, skip: !screenshotsEnabled);
 }
 
 class _DesignCash implements CashRepositoryContract {
+  @override
+  Future<CashRegisterOverview> loadOverview({String? date}) async =>
+      CashRegisterOverview(
+        today: '2026-09-25',
+        register: const CashRegisterAccount(
+          id: 'dukkan',
+          name: 'Dükkan kasası',
+          balance: '23185.0000',
+          currency: 'TRY',
+          defaultScope: TransactionScope.business,
+        ),
+        candidates: const [],
+        count: CashCountToday(
+          accountId: 'dukkan',
+          accountName: 'Dükkan kasası',
+          expectedBalance: '23185.0000',
+          currency: 'TRY',
+          count: todayCount,
+          previousCount: previous ?? _history.first,
+          todayInflow: '2450.0000',
+          todayOutflow: '665.0000',
+          changeSinceCount: changeSinceCount,
+          previousUnrecordedDifference: carriedDifference,
+          requiresRecount: requiresRecount,
+        ),
+        recentDays: [
+          for (final (index, balance) in const [
+            '21900.0000',
+            '22350.0000',
+            '20800.0000',
+            '21950.0000',
+            '22700.0000',
+            '21400.0000',
+            '23185.0000',
+          ].indexed)
+            CashRegisterRecentDay(
+              date: '2026-09-${19 + index}',
+              closingBalance: balance,
+              hasDayClose: true,
+              count: index == 6
+                  ? null
+                  : CashRegisterCountSummary(
+                      id: 'c$index',
+                      counted: balance,
+                      adjustmentStatus: CashAdjustmentStatus.none,
+                      difference: index == 3 ? '-50.0000' : '0.0000',
+                    ),
+            ),
+        ],
+        dayClose: const CashRegisterDayCloseStep(
+          isDone: true,
+          cashTotal: '6110.0000',
+          cardTotal: '4510.0000',
+          hasAnyDayClose: true,
+          total: '10620.0000',
+          zNumber: 3143,
+        ),
+        inTransit: const CashInTransit(
+          total: '22253.6300',
+          count: 1,
+          items: [
+            CashInTransitItem(
+              settlementId: 'p1',
+              kind: CashInTransitKind.sale,
+              posName: 'Ziraat POS',
+              bankKey: 'ziraat',
+              accountName: 'Ziraat işletme',
+              settlementDate: '2026-09-23',
+              expectedTransferDate: '2026-09-27',
+              isLate: false,
+              netAmount: '22253.6300',
+              dayCloseId: 'close',
+            ),
+          ],
+        ),
+        hasActivePos: true,
+        currency: 'TRY',
+      );
+
+  @override
+  Future<CashRegisterMonth> loadMonth({String? month}) =>
+      throw UnimplementedError();
+
+  @override
+  Future<CashRegisterAccount> setUpRegister({
+    String? accountId,
+    String? openingBalance,
+    String? name,
+  }) => throw UnimplementedError();
   List<DataChoice> personalAccounts = const [];
   final withdrawals = <String>[];
 
@@ -345,59 +435,10 @@ class _DesignCash implements CashRepositoryContract {
   CashCountItem? previous;
 
   @override
-  Future<List<CashAccount>> loadCashAccounts() async => const [
-    CashAccount(
-      id: 'dukkan',
-      name: 'Dükkan kasası',
-      defaultScope: TransactionScope.business,
-    ),
-    CashAccount(
-      id: 'cuzdan',
-      name: 'Şahsi cüzdan',
-      defaultScope: TransactionScope.personal,
-    ),
-  ];
-
-  @override
-  Future<CashCountToday> loadToday({
-    required String accountId,
-    String? date,
-  }) async => accountId == 'dukkan'
-      ? CashCountToday(
-          accountId: accountId,
-          accountName: 'Dükkan kasası',
-          expectedBalance: '23185.0000',
-          currency: 'TRY',
-          count: todayCount,
-          previousCount: previous ?? _history.first,
-          todayInflow: '2450.0000',
-          todayOutflow: '665.0000',
-          changeSinceCount: changeSinceCount,
-          previousUnrecordedDifference: carriedDifference,
-          requiresRecount: requiresRecount,
-        )
-      : CashCountToday(
-          accountId: accountId,
-          accountName: 'Şahsi cüzdan',
-          expectedBalance: '1840.0000',
-          currency: 'TRY',
-          todayInflow: '0.0000',
-          todayOutflow: '260.0000',
-        );
-
-  @override
-  Future<List<CashCountItem>> list({required String accountId}) async => [
-    ?todayCount,
-    if (previous case final item?) item else _history.first,
-    ..._history.skip(1),
-  ];
-
-  @override
   Future<CashCountItem> create({
     required String accountId,
     required String countedAmount,
     required String countDate,
-    String? scope,
     String? note,
   }) => throw UnimplementedError();
 

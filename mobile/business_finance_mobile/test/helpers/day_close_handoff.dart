@@ -349,10 +349,8 @@ class HandoffDayCloseRepository implements DayCloseRepositoryContract {
   }
 
   @override
-  Future<DayCloseOptions> loadOptions() async => const DayCloseOptions(
-    cashAccounts: [DataChoice('kasa', 'Dükkan kasası')],
-    categories: [DataChoice('sales', 'Satış geliri')],
-  );
+  Future<DayCloseOptions> loadOptions() async =>
+      const DayCloseOptions(categories: [DataChoice('sales', 'Satış geliri')]);
   @override
   Future<List<DayClose>> list({
     required String from,

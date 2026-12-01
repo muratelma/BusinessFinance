@@ -1289,7 +1289,7 @@ Kısmi ödeme kalanı azaltır. Kapanmış borcun kapsamı yeni borca taşınmaz
 
 ## Planlananlar'ın özel aralığı · 22 Kasım 2026
 
-`GET /api/v1/financial-activities/planned?asOfDate=…&from=…&to=…[&type=…]`
+`GET /api/v1/financial-activities/planned?asOfDate=…&from=…&to=…[&type=…][&sourceId=…]`
 
 - `from` ve `to` birlikte verilir, iki gün de dahildir; en çok 366 gün. Yoksa
   ya da biri eksikse, ters ya da uzunsa `400 planned_activities.invalid_range`.
@@ -1302,6 +1302,12 @@ Kısmi ödeme kalanı azaltır. Kapanmış borcun kapsamı yeni borca taşınmaz
   `receivable` (alacak taksidi, tahsil edilecek yükümlülük, kişiden tahsilat),
   `tax`. Geçersiz değer `400 planned_activities.invalid_type`. Liste ve özet
   aynı seçimden kurulur.
+- `sourceId` (isteğe bağlı; 1 Aralık 2026, backlog 28): yalnız ödeme kaynağı
+  bu hesap ya da kart olan satırlar (`sourceId` alanı: tekrarlayan planın
+  hesabı ya da kartı, ekstre ve kart taksidinde kart). Kaynağı olmayan satır
+  (borç taksidi, kişi vadesi, yükümlülük, deneme bitişi) düşer. Süzme
+  kullanıcının kendi satırlarında yapılır; başka kullanıcının kimliği boş
+  liste döner. Liste ve özet aynı seçimden kurulur.
 - Cevaba `period` eklenir (aralıksız okumada `null`): `from`, `to`,
   `paymentTotal` / `paymentCount` / `unknownAmountCount` (ödeme
   yükümlülükleri; tutarı belli olmayan sayılır, toplanmaz), `incomingTotal` /

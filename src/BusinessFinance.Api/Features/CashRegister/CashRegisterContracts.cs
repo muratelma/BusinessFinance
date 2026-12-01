@@ -47,7 +47,9 @@ public sealed record CashRegisterDayCloseStepResponse(
     bool IsDone,
     string CashTotal,
     string CardTotal,
-    bool HasAnyDayClose);
+    bool HasAnyDayClose,
+    string Total,
+    int? ZNumber);
 
 public sealed record CashRegisterInTransitItemResponse(
     Guid SettlementId,

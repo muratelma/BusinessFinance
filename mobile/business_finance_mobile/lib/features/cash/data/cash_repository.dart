@@ -2,6 +2,7 @@ import '../../../core/models/data_choice.dart';
 import '../../../core/models/json_readers.dart';
 import '../../../core/models/transaction_scope.dart';
 import '../../../core/network/api_client.dart';
+import 'cash_register_models.dart';
 
 /// Bir gün sonu sayımı.
 ///
@@ -182,21 +183,26 @@ class CashAccount {
 }
 
 abstract interface class CashRepositoryContract {
-  /// Yalnız nakit hesaplar: banka bakiyesi elle sayılmaz.
-  Future<List<CashAccount>> loadCashAccounts();
+  /// Kasa sayfasının tek okuması. [date] cihazın günüdür; yalnız sunucunun
+  /// gününden gerideyse kabul edilir (sayım kartıyla aynı kural).
+  Future<CashRegisterOverview> loadOverview({String? date});
 
-  /// [date] cihazın takvim günüdür. Sunucu günü UTC tutar; gece yarısından
-  /// sonra cihazın "bugün"ü sunucununkinden bir gün ileridedir ve tarih
-  /// gönderilmezse o saatlerde girilen sayım "bugünün sayımı" diye okunmaz.
-  Future<CashCountToday> loadToday({required String accountId, String? date});
+  /// Günler sayfası; [month] `yyyy-MM`, boşsa bu ay. Kasasızken
+  /// `409 cash_register.missing`.
+  Future<CashRegisterMonth> loadMonth({String? month});
 
-  Future<List<CashCountItem>> list({required String accountId});
+  /// Kurulum (KY2): var olan nakit hesabı kasa yapar **ya da** açılış
+  /// tutarıyla yeni bir kasa hesabı açar; ikisi birden gönderilmez.
+  Future<CashRegisterAccount> setUpRegister({
+    String? accountId,
+    String? openingBalance,
+    String? name,
+  });
 
   Future<CashCountItem> create({
     required String accountId,
     required String countedAmount,
     required String countDate,
-    String? scope,
     String? note,
   });
 
@@ -252,41 +258,36 @@ class CashRepository implements CashRepositoryContract {
   final ApiClient _client;
 
   @override
-  Future<List<CashAccount>> loadCashAccounts() async {
+  Future<CashRegisterOverview> loadOverview({String? date}) async {
     final response = await _client.get(
-      '/api/v1/accounts?isActive=true&type=cash&pageNumber=1&pageSize=100',
+      '/api/v1/cash-register/overview${date == null ? '' : '?date=$date'}',
     );
-    return _items(response.requireObject())
-        .map(
-          (item) => CashAccount(
-            id: JsonReaders.string(item, 'id'),
-            name: JsonReaders.string(item, 'name'),
-            defaultScope: TransactionScope.fromApiOrNull(item['defaultScope']),
-          ),
-        )
-        .toList(growable: false);
+    return CashRegisterOverview.fromJson(response.requireObject());
   }
 
   @override
-  Future<CashCountToday> loadToday({
-    required String accountId,
-    String? date,
+  Future<CashRegisterMonth> loadMonth({String? month}) async {
+    final response = await _client.get(
+      '/api/v1/cash-register/days${month == null ? '' : '?month=$month'}',
+    );
+    return CashRegisterMonth.fromJson(response.requireObject());
+  }
+
+  @override
+  Future<CashRegisterAccount> setUpRegister({
+    String? accountId,
+    String? openingBalance,
+    String? name,
   }) async {
-    final response = await _client.get(
-      '/api/v1/cash-counts/today?accountId=$accountId'
-      '${date == null ? '' : '&date=$date'}',
+    final response = await _client.post(
+      '/api/v1/cash-register',
+      body: {
+        'accountId': ?accountId,
+        'openingBalance': ?openingBalance,
+        'name': ?name,
+      },
     );
-    return CashCountToday.fromJson(response.requireObject());
-  }
-
-  @override
-  Future<List<CashCountItem>> list({required String accountId}) async {
-    final response = await _client.get(
-      '/api/v1/cash-counts?accountId=$accountId',
-    );
-    return _items(
-      response.requireObject(),
-    ).map(CashCountItem.fromJson).toList(growable: false);
+    return CashRegisterAccount.fromJson(response.requireObject());
   }
 
   @override
@@ -294,7 +295,6 @@ class CashRepository implements CashRepositoryContract {
     required String accountId,
     required String countedAmount,
     required String countDate,
-    String? scope,
     String? note,
   }) async {
     final response = await _client.post(
@@ -303,7 +303,6 @@ class CashRepository implements CashRepositoryContract {
         'accountId': accountId,
         'countedAmount': countedAmount,
         'countDate': countDate,
-        'scope': scope,
         'note': note,
       },
     );

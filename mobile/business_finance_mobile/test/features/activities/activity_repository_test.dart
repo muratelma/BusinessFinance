@@ -37,6 +37,25 @@ void main() {
       expect(requests.single.url.queryParameters['dateFrom'], '2026-06-01');
     });
 
+    // Kasa'nın girdi/çıktısı İşlemler'i `Kasa · Bugün` açar (05-PLAN §1).
+    test('Bugün tek günü iki uçla, hesabı kimliğiyle sorar', () async {
+      final requests = <http.Request>[];
+      final repository = _repository(requests);
+
+      await repository.list(
+        filter: const ActivityFilter(
+          dateRange: ActivityDateRange.today,
+          accountId: 'kasa',
+        ),
+        today: DateTime(2026, 12, 1, 18),
+      );
+
+      final query = requests.single.url.queryParameters;
+      expect(query['dateFrom'], '2026-12-01');
+      expect(query['dateTo'], '2026-12-01');
+      expect(query['accountId'], 'kasa');
+    });
+
     test('maps a quick chip onto the dimension it actually narrows', () async {
       final requests = <http.Request>[];
       final repository = _repository(requests);

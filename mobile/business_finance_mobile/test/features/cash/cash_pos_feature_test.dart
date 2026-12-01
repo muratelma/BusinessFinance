@@ -7,6 +7,7 @@ import 'package:business_finance_mobile/core/network/api_client.dart';
 import 'package:business_finance_mobile/core/network/api_exception.dart';
 import 'package:business_finance_mobile/core/presentation/financial_data_changes.dart';
 import 'package:business_finance_mobile/core/theme/app_theme.dart';
+import 'package:business_finance_mobile/features/cash/data/cash_register_models.dart';
 import 'package:business_finance_mobile/features/cash/data/cash_repository.dart';
 import 'package:business_finance_mobile/features/cash/presentation/cash_controller.dart';
 import 'package:business_finance_mobile/features/cash/presentation/cash_page.dart';
@@ -40,13 +41,13 @@ void main() {
         accountId: 'cash-account',
         countedAmount: '123456789012345.6789',
         countDate: '2026-08-24',
-        scope: 'business',
         note: 'Akşam sayımı',
       );
 
       expect(sent['countedAmount'], '123456789012345.6789');
       expect(sent['countedAmount'], isA<String>());
-      expect(sent['scope'], 'business');
+      // Kasanın sayımı kapsam sormaz (D3); sunucu yazar.
+      expect(sent.containsKey('scope'), isFalse);
       expect(item.difference, '5.0000');
       expect(
         () => CashCountItem.fromJson({..._cashCountJson, 'difference': 5.0}),
@@ -91,13 +92,11 @@ void main() {
       final recorded = await controller.recordCount(
         countedAmount: '105.0000',
         countDate: '2026-08-24',
-        scope: TransactionScope.business,
       );
 
       expect(recorded, isTrue);
       expect(controller.hasOpenDifference, isTrue);
       expect(controller.differenceCategoryType, 'income');
-      expect(repository.createdScope, 'business');
       expect(changes.cashRevision, 1);
       expect(changes.dashboardRevision, 0);
       expect(changes.accountsRevision, 0);
@@ -125,16 +124,12 @@ void main() {
     await cash.load();
     await pos.load();
     expect(cashRepository.todayLoads, 1);
-    expect(cashRepository.accountLoads, 1);
     expect(posRepository.listLoads, 1);
 
     changes.transactionsChanged();
     await pumpEventQueue();
 
     expect(cashRepository.todayLoads, 2);
-    // Kasa listesi de yeniden okunur: yeni açılan ya da kapanan bir kasa
-    // önbellekte kalmasın.
-    expect(cashRepository.accountLoads, 2);
     expect(posRepository.listLoads, 2);
 
     cash.dispose();
@@ -189,32 +184,6 @@ void main() {
     expect(requests, ['DELETE /api/v1/pos-settlements/pos-1']);
   });
 
-  // Kullanıcı, 29 Eylül: bugünün sayımı "Son sayımlar" listesinde de
-  // görünsün; iptal edilen (yerine yenisi yazılan) sayım görünmesin.
-  test('Son sayımlar bugünün sayımını da gösterir', () async {
-    final today = CashCountItem.fromJson({
-      ..._cashCountJson,
-      'id': 'today',
-      'countDate': '2026-09-25',
-    });
-    final superseded = CashCountItem.fromJson({
-      ..._cashCountJson,
-      'id': 'superseded',
-      'countDate': '2026-09-25',
-      'isCancelled': true,
-    });
-    final repository = _FakeCashRepository()
-      ..currentCount = today
-      ..previous = superseded;
-    final controller = CashCountController(
-      repository,
-      clock: () => DateTime(2026, 9, 25, 18),
-    );
-    await controller.load();
-
-    expect(controller.recentCounts.map((item) => item.id), ['today']);
-  });
-
   // Sunucu günü UTC tutar; gece yarısından sonra cihazın "bugün"ü bir gün
   // ileridedir. Kart kendi gününü göndermezse o saatte girilen sayımı
   // "bugünün sayımı" diye okuyamaz (9 Ekim 2026'da gerçek API'de görüldü).
@@ -239,12 +208,10 @@ void main() {
     await controller.recordCount(
       countedAmount: '100.0000',
       countDate: '2026-08-24',
-      scope: TransactionScope.business,
     );
     await pumpEventQueue();
 
     expect(repository.todayLoads, 2);
-    expect(repository.accountLoads, 1);
     controller.dispose();
   });
 
@@ -457,11 +424,14 @@ void main() {
     await tester.pumpWidget(_app(cash: repository));
     await tester.pumpAndSettle();
 
-    expect(find.text('Sonradan kayıt girildi'), findsOneWidget);
-    expect(find.text('Fark kaydedildi'), findsNothing);
-    expect(find.text('−₺25,00 sayımdan sonra girildi'), findsOneWidget);
     expect(find.textContaining('oturdu'), findsNothing);
-    expect(find.text('Emin olmak için yeniden sayın.'), findsOneWidget);
+    expect(
+      find.text(
+        'Sayımdan sonra kasaya kayıt girildi. Emin olmak için yeniden sayın.',
+      ),
+      findsOneWidget,
+    );
+    expect(_filled('Yeniden say'), findsOneWidget);
   });
 
   // Özet'teki `Yolda` satırı Kasa'yı POS bölümüne kaydırılmış açar.
@@ -472,8 +442,16 @@ void main() {
     await tester.pumpWidget(_app(initialTab: 3));
     await tester.pumpAndSettle();
 
-    final top = tester.getTopLeft(find.text('POS tahsilatları')).dy;
-    expect(top, lessThan(200), reason: 'bölüm başlığı ekranın üstünde');
+    final top = tester.getTopLeft(find.text('Bankadan gelecek')).dy;
+    expect(top, lessThan(400), reason: 'bölüm ekranda görünür');
+    expect(
+      tester
+          .state<ScrollableState>(find.byType(Scrollable).first)
+          .position
+          .pixels,
+      greaterThan(0),
+      reason: 'sayfa bölüme kaydırıldı',
+    );
     // Hiçbir panel açılmaz: bu yalnız bir konumdur.
     expect(find.text('Müşterinin ödediği'), findsNothing);
   });
@@ -751,9 +729,7 @@ void main() {
   testWidgets('fark kaydı iptal edildiyse kart yeniden sayım ister', (
     tester,
   ) async {
-    tester.view.physicalSize = const Size(412, 1400);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
+    _tall(tester);
     final repository = _FakeCashRepository()
       ..currentCount = _cashCount(
         difference: '-100.0000',
@@ -764,10 +740,6 @@ void main() {
     await tester.pumpWidget(_app(cash: repository));
     await tester.pumpAndSettle();
 
-    expect(find.text('Fark kaydı iptal edildi'), findsOneWidget);
-    expect(find.text('Fark kaydedildi'), findsNothing);
-    // Son sayımlar listesinde de durumuyla durur.
-    expect(find.text('Kaydı iptal edildi'), findsOneWidget);
     expect(
       find.text(
         'Fark için yazılan kayıt iptal edildi. Farkı yeniden kaydetmek için '
@@ -776,7 +748,7 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Farkı kaydet'), findsNothing);
-    expect(find.text('Yeniden say'), findsOneWidget);
+    expect(_filled('Yeniden say'), findsOneWidget);
   });
 
   // KS4: önceki sayımın farkı geçmişi anlatır; "kaydedilmemiş fark" kasada
@@ -784,9 +756,7 @@ void main() {
   testWidgets('önceki sayımın farkı geçmiş olarak ve durumuyla yazar', (
     tester,
   ) async {
-    tester.view.physicalSize = const Size(412, 1400);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
+    _tall(tester);
     final repository = _FakeCashRepository()
       ..previous = CashCountItem.fromJson({
         ..._cashCountJson,
@@ -800,86 +770,36 @@ void main() {
     await tester.pumpWidget(_app(cash: repository));
     await tester.pumpAndSettle();
 
-    expect(find.text('24 Eylül sayımında eksik çıkmıştı'), findsOneWidget);
-    expect(find.text('Fark kaydı iptal edildi'), findsOneWidget);
-    expect(find.text('Kaydedilmemiş fark'), findsNothing);
+    expect(
+      find.text(
+        '24 Eylül sayımında ₺100 eksik çıkmıştı; fark kaydı iptal edildi.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Kaydedilmemiş'), findsNothing);
   });
 
-  // Aşama 06.3 K8: işletme profilinde şahsi cüzdan Kasa'da gösterilmez.
-  group('şahsi etiketli nakit hesap', () {
-    test('işletme profilinde gizlenir, etiketsiz ve işletme kalır', () async {
-      final controller = CashCountController(
-        _FakeCashRepository()..twoAccounts = true,
-        hidesPersonalAccounts: () => true,
-      );
-      await controller.load();
-
-      expect(controller.accounts.map((account) => account.id), [
-        'cash-account',
-      ]);
-      expect(controller.hasOnlyHiddenAccounts, isFalse);
-      controller.dispose();
-    });
-
-    test('kişisel profilde görünür', () async {
-      final controller = CashCountController(
-        _FakeCashRepository()..twoAccounts = true,
-        hidesPersonalAccounts: () => false,
-      );
-      await controller.load();
-
-      expect(controller.accounts, hasLength(2));
-      controller.dispose();
-    });
-
-    testWidgets('hepsi gizliyse Kasa bunu söyler', (tester) async {
-      tester.view.physicalSize = const Size(412, 1400);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: AppTheme.light(),
-          home: CashPage(
-            cashController: CashCountController(
-              _FakeCashRepository()..onlyPersonal = true,
-              hidesPersonalAccounts: () => true,
-            ),
-            posController: PosController(_FakePosRepository()),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      expect(find.textContaining('İşletme kasası yok.'), findsOneWidget);
-      expect(find.textContaining('Sayılacak kasa yok.'), findsNothing);
-    });
-  });
-
-  // Aşama 06.3 K6: önceki sayımın kaydedilmemiş farkı bilgi satırıdır;
-  // bugünkü fark ondan düşülmez ve ikiye bölünmez.
   testWidgets('önceki sayımın kaydedilmemiş farkı bilgi olarak durur', (
     tester,
   ) async {
-    tester.view.physicalSize = const Size(412, 1400);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
+    _tall(tester);
     final repository = _FakeCashRepository()
       ..previous = _previousCount
       ..carriedDifference = '-100.0000';
     await tester.pumpWidget(_app(cash: repository));
     await tester.pumpAndSettle();
 
-    // Sayım girilmeden önce de görünür ve geçmişi anlatır (KS4).
-    expect(find.text('24 Eylül sayımında eksik çıkmıştı'), findsOneWidget);
-    expect(find.text('Kaydedilmemiş fark'), findsNothing);
-    expect(find.text('Fark kaydı iptal edildi'), findsNothing);
-    expect(find.text('-₺100,00'), findsOneWidget);
+    // Sayım girilmeden önce de görünür ve geçmişi anlatır (KS4); bugünkü
+    // farktan düşülmez.
+    expect(
+      find.text('24 Eylül sayımında ₺100 eksik çıkmıştı.'),
+      findsOneWidget,
+    );
+    expect(find.text('Sayılmadı'), findsOneWidget);
   });
 
   testWidgets('aynı fark yeniden sayılınca kayıt öne çıkmaz', (tester) async {
-    tester.view.physicalSize = const Size(412, 1400);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
+    _tall(tester);
     final repository = _FakeCashRepository()
       ..previous = _previousCount
       ..currentCount = _cashCount(difference: '-100.0000')
@@ -889,27 +809,17 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Fark son sayımdakiyle aynı.'), findsOneWidget);
-    expect(find.text('24 Eylül sayımında eksik çıkmıştı'), findsOneWidget);
-    // Fark tek sayıdır; kayıt hâlâ mümkündür ama birincil düğme değildir.
-    expect(
-      find.ancestor(
-        of: find.text('Farkı kaydet'),
-        matching: find.byWidgetPredicate((widget) => widget is OutlinedButton),
-      ),
-      findsOneWidget,
-    );
+    // Kayıt hâlâ mümkündür ama birincil düğme değildir.
+    expect(_outlined('Farkı kaydet'), findsOneWidget);
+    expect(_filled('Farkı kaydet'), findsNothing);
   });
 
   // Sayımdan sonra kasaya kayıt girildiyse fark kaydedilemez (kullanıcı
-  // kararı, 8 Ekim 2026). Kayıt sayımdan önce de sonra da olmuş olabilir;
-  // eskiden düğme açık kalıyor, 900 sayılıp 1.000 beklenirken sonradan girilen
-  // 200 liralık satış yüzünden 100 yerine 300 liralık gider yazılıyordu.
+  // kararı, 8 Ekim 2026).
   testWidgets('sayımdan sonra kayıt girildiyse yalnız yeniden sayım kalır', (
     tester,
   ) async {
-    tester.view.physicalSize = const Size(412, 1400);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
+    _tall(tester);
     final repository = _FakeCashRepository()
       ..currentCount = _cashCount(difference: '-300.0000')
       ..changeSinceCount = '200.0000'
@@ -917,9 +827,6 @@ void main() {
     await tester.pumpWidget(_app(cash: repository));
     await tester.pumpAndSettle();
 
-    expect(find.text('Sonradan kayıt girildi'), findsOneWidget);
-    // Ayrı satır yok: değişim "Uygulamaya göre"nin altında kısa açıklama.
-    expect(find.text('+₺200,00 sayımdan sonra girildi'), findsOneWidget);
     expect(
       find.text(
         'Sayımdan sonra kasaya kayıt girildi. Farkı görmek için kasayı '
@@ -927,16 +834,8 @@ void main() {
       ),
       findsOneWidget,
     );
-    // Yanlış olabilecek fark yazılmaz, kaydedilemez de.
-    expect(find.text('Fark'), findsNothing);
     expect(find.text('Farkı kaydet'), findsNothing);
-    expect(
-      find.ancestor(
-        of: find.text('Yeniden say'),
-        matching: find.byWidgetPredicate((widget) => widget is FilledButton),
-      ),
-      findsOneWidget,
-    );
+    expect(_filled('Yeniden say'), findsOneWidget);
   });
 
   // Aynı tutarda giriş ve çıkış bakiyeyi değiştirmez ama kasayı değiştirir;
@@ -944,9 +843,7 @@ void main() {
   testWidgets('bakiye aynı kalsa da sunucu isterse yeniden sayılır', (
     tester,
   ) async {
-    tester.view.physicalSize = const Size(412, 1400);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
+    _tall(tester);
     final repository = _FakeCashRepository()
       ..currentCount = _cashCount(difference: '-100.0000')
       ..changeSinceCount = '0.0000'
@@ -954,109 +851,386 @@ void main() {
     await tester.pumpWidget(_app(cash: repository));
     await tester.pumpAndSettle();
 
-    expect(find.text('Sonradan kayıt girildi'), findsOneWidget);
-    expect(find.textContaining('sayımdan sonra girildi'), findsNothing);
     expect(find.text('Farkı kaydet'), findsNothing);
-    expect(find.text('Yeniden say'), findsOneWidget);
+    expect(_filled('Yeniden say'), findsOneWidget);
   });
 
-  // Unutulan gider sonradan girilip fark kapandıysa ne kaydedecek fark ne de
-  // yeniden sayım uyarısı vardır.
+  // Unutulan gider sonradan girilip fark kapandıysa kaydedecek fark yoktur.
   testWidgets('sonradan girilen kayıt farkı kapattıysa kasa tutar', (
     tester,
   ) async {
-    tester.view.physicalSize = const Size(412, 1400);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
+    _tall(tester);
     final repository = _FakeCashRepository()
       ..currentCount = _cashCount(difference: '0.0000')
       ..changeSinceCount = '-100.0000';
     await tester.pumpWidget(_app(cash: repository));
     await tester.pumpAndSettle();
 
-    expect(find.text('Kasa yine uygulamayla aynı.'), findsOneWidget);
-    expect(find.text('Farkı kaydet'), findsNothing);
     expect(
-      find.ancestor(
-        of: find.text('Yeniden say'),
-        matching: find.byWidgetPredicate((widget) => widget is OutlinedButton),
-      ),
+      find.text('Sayımdan sonra kayıt girildi; kasa yine uygulamayla aynı.'),
       findsOneWidget,
     );
+    expect(find.text('Farkı kaydet'), findsNothing);
   });
 
-  testWidgets('Kasa tek akıştır: sayım, yoldaki POS ve son sayımlar', (
+  // Pano 31 N1: tek büyük kart; tutar, girdi/çıktı (kuruş sıfırsa yazılmaz,
+  // sıfır taraf yazılmaz), nakit işleri, bugünün iki adımı ve tek düğme.
+  testWidgets('Kasa tek büyük karttır: tutar, hafta, nakit işleri, bugün', (
     tester,
   ) async {
-    tester.view.physicalSize = const Size(412, 1400);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    final repository = _FakeCashRepository()..previous = _previousCount;
-    await tester.pumpWidget(_app(cash: repository));
+    _tall(tester);
+    await tester.pumpWidget(_app());
     await tester.pumpAndSettle();
 
-    expect(find.byType(TabBar), findsNothing);
-    expect(find.text('25 Eylül Cuma'), findsOneWidget);
+    expect(find.text('Kasada olması gereken'), findsOneWidget);
+    expect(find.text('₺2.450'), findsOneWidget);
+    expect(find.text('₺665'), findsOneWidget);
+    expect(find.text('Kasadan öde'), findsOneWidget);
+    expect(find.text('Aktar'), findsOneWidget);
+    expect(find.text('Kendime aldım'), findsOneWidget);
+    expect(find.text('Bugün · 25 Eylül'), findsOneWidget);
+    expect(find.text('₺10.620 · Z 3143'), findsOneWidget);
     expect(find.text('Sayılmadı'), findsOneWidget);
-    expect(find.text('Dünkü sayım'), findsOneWidget);
-    expect(find.text('+₺2.450,00'), findsOneWidget);
-    expect(find.text('-₺665,00'), findsOneWidget);
-    expect(find.text('POS tahsilatları'), findsOneWidget);
-    expect(find.text('Son sayımlar'), findsOneWidget);
-    // Geçmiş satırı sunucunun o anki gözlemini okur: beklenen ve kaydedilen
-    // fark.
-    expect(find.text('Beklenen ₺21.520,00'), findsOneWidget);
-    expect(find.text('Eksik · kaydedildi'), findsOneWidget);
+    expect(_filled('Kasayı say'), findsOneWidget);
+    expect(find.text('Bankadan gelecek'), findsOneWidget);
+    // Eski seçici ve geçmiş kalktı (D1-c).
+    expect(find.text('Son sayımlar'), findsNothing);
+    expect(find.byTooltip('Bütün sayımlar'), findsNothing);
   });
 
-  testWidgets('banknotla sayım tam aritmetikle toplanır ve farkı önizler', (
+  testWidgets('gün sonu girilmediyse birincil iş gün sonudur', (tester) async {
+    _tall(tester);
+    final repository = _FakeCashRepository()..dayCloseDone = false;
+    await tester.pumpWidget(_app(cash: repository));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Girilmedi'), findsOneWidget);
+    expect(_filled('Gün sonunu gir'), findsOneWidget);
+    expect(find.text('Kasayı say'), findsNothing);
+  });
+
+  // KY4: hiç gün sonu girmemiş kullanıcıda Bugün yalnız sayımdır; gün sonu
+  // her gün uyarı vermez, sessiz bir yoldur.
+  testWidgets('gün sonu kullanmayan kullanıcıda bugün yalnız sayımdır', (
     tester,
   ) async {
-    tester.view.physicalSize = const Size(412, 1600);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    final repository = _FakeCashRepository();
+    _tall(tester);
+    final repository = _FakeCashRepository()
+      ..dayCloseDone = false
+      ..hasAnyDayClose = false;
     await tester.pumpWidget(_app(cash: repository));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Sayımı gir'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Banknotla say'));
-    await tester.pumpAndSettle();
-
-    // 100 TL beklenen; 50 + 20 + 20 + 5 + 0,10 = 95,10 → 4,90 eksik.
-    for (final note in [50, 20, 20, 5]) {
-      await tester.tap(find.byTooltip('$note lira artır'));
-      await tester.pump();
-    }
-    await tester.enterText(find.byType(TextField), '0,10');
-    await tester.pumpAndSettle();
-    expect(find.text('₺4,90 eksik'), findsOneWidget);
-
-    await tester.tap(find.text('Sayımı kaydet'));
-    await tester.pumpAndSettle();
-    expect(repository.createdAmount, '95.1000');
-    expect(repository.createdDate, '2026-09-25');
+    expect(find.text('Bugün sayılmadı'), findsOneWidget);
+    expect(_filled('Kasayı say'), findsOneWidget);
+    expect(find.text('Günün satışını gir'), findsOneWidget);
+    expect(find.text('Gün sonunu gir'), findsNothing);
   });
 
-  testWidgets('toplam alanı Türkçe binlik ayırıcıyla yazılır', (tester) async {
-    tester.view.physicalSize = const Size(412, 1400);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
+  testWidgets('fark çıkınca yeniden say ve farkı kaydet yan yana', (
+    tester,
+  ) async {
+    _tall(tester);
+    final repository = _FakeCashRepository()
+      ..currentCount = _cashCount(difference: '-120.0000');
+    await tester.pumpWidget(_app(cash: repository));
+    await tester.pumpAndSettle();
+
+    expect(find.text('₺120 eksik'), findsOneWidget);
+    expect(_outlined('Yeniden say'), findsOneWidget);
+    expect(_filled('Farkı kaydet'), findsOneWidget);
+  });
+
+  testWidgets('sayım tuttuysa düğme kalkar, sayfa sakinleşir', (tester) async {
+    _tall(tester);
+    final repository = _FakeCashRepository()
+      ..currentCount = _cashCount(difference: '0.0000');
+    await tester.pumpWidget(_app(cash: repository));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Tuttu'), findsOneWidget);
+    expect(find.byType(FilledButton), findsNothing);
+  });
+
+  // Pano 40–42: kasa işaretli değilse sayfa kurulumdur (KY2).
+  group('kurulum', () {
+    testWidgets('nakit hesap varsa hangisinin kasa olacağı sorulur', (
+      tester,
+    ) async {
+      _tall(tester);
+      final repository = _FakeCashRepository()
+        ..registered = false
+        ..candidates = const [
+          CashRegisterCandidate(
+            id: 'shop',
+            name: 'Dükkan Kasası',
+            balance: '18420.0000',
+            defaultScope: TransactionScope.business,
+          ),
+        ];
+      await tester.pumpWidget(_app(cash: repository));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Kasanızı kuralım'), findsOneWidget);
+      expect(find.text('Kasa olarak hangi hesap kullanılsın?'), findsOneWidget);
+      expect(find.text('Nakit · İşletme'), findsOneWidget);
+      await tester.tap(find.text('Bu hesabı kullan'));
+      await tester.pumpAndSettle();
+
+      expect(repository.setUpAccountId, 'shop');
+      expect(repository.setUpOpening, isNull);
+      expect(find.text('Kasada olması gereken'), findsOneWidget);
+      expect(find.text('Bugün açıldı'), findsNothing);
+    });
+
+    testWidgets('yeni kasa hesabı kasadaki tutarı sorar', (tester) async {
+      _tall(tester);
+      final repository = _FakeCashRepository()
+        ..registered = false
+        ..candidates = const [
+          CashRegisterCandidate(id: 'shop', name: 'Nakit', balance: '0.0000'),
+        ];
+      await tester.pumpWidget(_app(cash: repository));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Yeni kasa hesabı'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Kasayı aç'));
+      await tester.pumpAndSettle();
+      expect(find.text('Tutarı yazın; bilmiyorsanız 0 yazın.'), findsOneWidget);
+      expect(repository.setUpOpening, isNull);
+
+      await tester.enterText(
+        find.byKey(const ValueKey('cash-setup-amount')),
+        '4250',
+      );
+      await tester.tap(find.text('Kasayı aç'));
+      await tester.pumpAndSettle();
+      expect(repository.setUpOpening, '4250.0000');
+      expect(repository.setUpAccountId, isNull);
+    });
+
+    testWidgets('hesap yoksa yalnız tutar sorulur', (tester) async {
+      _tall(tester);
+      final repository = _FakeCashRepository()..registered = false;
+      await tester.pumpWidget(_app(cash: repository));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Kasada şu an ne kadar para var?'), findsOneWidget);
+      expect(find.text('Bu hesabı kullan'), findsNothing);
+      await tester.enterText(
+        find.byKey(const ValueKey('cash-setup-amount')),
+        '0',
+      );
+      await tester.tap(find.text('Kasayı aç'));
+      await tester.pumpAndSettle();
+      expect(repository.setUpOpening, '0.0000');
+    });
+
+    testWidgets('ad dolu ise sunucunun nedeni yazar', (tester) async {
+      _tall(tester);
+      final repository = _FakeCashRepository()
+        ..registered = false
+        ..setUpError = const ApiException(
+          code: 'accounts.duplicate_name',
+          message: 'Bu adla bir hesap zaten var.',
+          statusCode: 409,
+        );
+      await tester.pumpWidget(_app(cash: repository));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('cash-setup-amount')),
+        '10',
+      );
+      await tester.tap(find.text('Kasayı aç'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Bu adla bir hesap zaten var.'), findsOneWidget);
+      expect(find.text('Kasanızı kuralım'), findsOneWidget);
+    });
+  });
+
+  // Pano 28–29, 42: bankadan gelecek.
+  group('bankadan gelecek', () {
+    testWidgets('satır adı POS, alt satır gün sonu, gecikme kırmızı', (
+      tester,
+    ) async {
+      _tall(tester);
+      final repository = _FakeCashRepository()
+        ..inTransit = const CashInTransit(
+          total: '5027.4000',
+          count: 2,
+          items: [
+            CashInTransitItem(
+              settlementId: 'late',
+              kind: CashInTransitKind.sale,
+              posName: 'Multinet',
+              accountName: 'Ziraat',
+              settlementDate: '2026-09-07',
+              expectedTransferDate: '2026-09-17',
+              isLate: true,
+              netAmount: '1215.0000',
+              dayCloseId: 'close',
+            ),
+            CashInTransitItem(
+              settlementId: 'person',
+              kind: CashInTransitKind.collection,
+              posName: 'Ziraat POS',
+              bankKey: 'ziraat',
+              counterpartyName: 'Ayşe Yılmaz',
+              accountName: 'Ziraat',
+              settlementDate: '2026-09-24',
+              expectedTransferDate: '2026-09-26',
+              isLate: false,
+              netAmount: '3812.4000',
+            ),
+          ],
+        );
+      await tester.pumpWidget(_app(cash: repository));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Yolda'), findsOneWidget);
+      expect(find.text('2 tahsilat'), findsOneWidget);
+      expect(find.text('Multinet'), findsOneWidget);
+      expect(find.text('7 Eyl gün sonu'), findsOneWidget);
+      expect(find.text('8 gün gecikti'), findsOneWidget);
+      expect(find.text('Ayşe Yılmaz'), findsOneWidget);
+      expect(find.text('Kartla tahsilat · Ziraat POS'), findsOneWidget);
+      expect(find.text('26 Eyl'), findsOneWidget);
+    });
+
+    testWidgets('yolda para yoksa sıfır yazmaz, son yatışı söyler', (
+      tester,
+    ) async {
+      _tall(tester);
+      final repository = _FakeCashRepository()
+        ..inTransit = const CashInTransit(
+          total: '0.0000',
+          count: 0,
+          items: [],
+          lastDeposit: CashDeposit(
+            id: 'deposit',
+            date: '2026-09-20',
+            amount: '5146.2000',
+            accountName: 'Ziraat',
+          ),
+        );
+      await tester.pumpWidget(_app(cash: repository));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Bütün POS paraları hesaba geçti'), findsOneWidget);
+      expect(find.text('Son yatış 20 Eyl · ₺5.146,20'), findsOneWidget);
+      expect(find.text('Yolda'), findsNothing);
+    });
+
+    testWidgets('POS yoksa bölüm bir davettir', (tester) async {
+      _tall(tester);
+      final repository = _FakeCashRepository()..hasActivePos = false;
+      await tester.pumpWidget(_app(cash: repository));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Kartla satış yapıyor musunuz?'), findsOneWidget);
+      expect(find.text('POS ekle'), findsOneWidget);
+      expect(find.text('Tümü'), findsNothing);
+    });
+  });
+
+  testWidgets('sayım paneli fişi gibi olmalı, sayılan ve farkı gösterir', (
+    tester,
+  ) async {
+    _tall(tester);
     final repository = _FakeCashRepository();
     await tester.pumpWidget(_app(cash: repository));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Sayımı gir'));
+    await tester.tap(find.text('Kasayı say'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField).first, '23100');
+    expect(find.text('Kasada ne kadar var?'), findsOneWidget);
+    // Kapsam sorulmaz (D3).
+    expect(find.text('Kapsam'), findsNothing);
+
+    await tester.enterText(
+      find.byKey(const ValueKey('cash-count-total')),
+      '23100',
+    );
     await tester.pumpAndSettle();
     expect(find.text('23.100'), findsOneWidget);
-    expect(find.text('₺23.000,00 fazla'), findsOneWidget);
+    expect(find.text('Olmalı'), findsOneWidget);
+    expect(find.text('₺100,00'), findsWidgets);
+    expect(find.text('₺23.100,00'), findsOneWidget);
+    expect(find.text('Fark'), findsOneWidget);
+    expect(find.text('₺23.000,00'), findsOneWidget);
 
     await tester.tap(find.text('Sayımı kaydet'));
     await tester.pumpAndSettle();
     expect(repository.createdAmount, '23100.0000');
+    expect(repository.createdDate, '2026-09-25');
+  });
+
+  testWidgets('banknotla sayım tam aritmetikle toplanır ve toplamı taşır', (
+    tester,
+  ) async {
+    _tall(tester);
+    final repository = _FakeCashRepository();
+    await tester.pumpWidget(_app(cash: repository));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Kasayı say'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Banknotla say'));
+    await tester.pumpAndSettle();
+
+    // 100 TL olmalı; 50 + 20 + 20 + 5 + 0,10 = 95,10 → 4,90 eksik.
+    for (final note in [50, 20, 20, 5]) {
+      await tester.tap(find.byTooltip('$note lira artır'));
+      await tester.pump();
+    }
+    await tester.enterText(
+      find.byKey(const ValueKey('cash-count-coins')),
+      '0,10',
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('−₺4,90'), findsOneWidget);
+
+    await tester.tap(find.text('Bu tutarı kullan'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('95,1'), findsWidgets);
+    await tester.tap(find.text('Sayımı kaydet'));
+    await tester.pumpAndSettle();
+    expect(repository.createdAmount, '95.1000');
+  });
+
+  testWidgets('banknot adedi klavyeyle yazılır ve −/+ ondan devam eder', (
+    tester,
+  ) async {
+    _tall(tester);
+    final repository = _FakeCashRepository();
+    await tester.pumpWidget(_app(cash: repository));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Kasayı say'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Banknotla say'));
+    await tester.pumpAndSettle();
+
+    // 20 lira × 4 yazılır, + ile 5 olur: 100 TL, olmalıyla aynı.
+    await tester.enterText(
+      find.byKey(const ValueKey('cash-count-note-20 lira')),
+      '4',
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('₺80'), findsOneWidget);
+    await tester.tap(find.byTooltip('20 lira artır'));
+    await tester.pumpAndSettle();
+    expect(find.text('5'), findsOneWidget);
+    // `₺100` hem banknotun kutusu hem 20 × 5'in satır tutarı.
+    expect(find.text('₺100'), findsNWidgets(2));
+
+    await tester.tap(find.text('Bu tutarı kullan'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sayımı kaydet'));
+    await tester.pumpAndSettle();
+    expect(repository.createdAmount, '100.0000');
   });
 
   testWidgets('Kasa büyük metin erişilebilirlik kapısını geçer', (
@@ -1065,16 +1239,16 @@ void main() {
     final repository = _FakeCashRepository()..previous = _previousCount;
     await pumpAtLargestTextScale(
       tester,
-      _app(cash: repository, twoAccounts: true),
+      _app(cash: repository),
       surfaceSize: const Size(400, 1000),
     );
 
     expectNoOverflow(tester);
     await expectMeetsAccessibility(tester);
 
-    await tester.ensureVisible(find.text('Sayımı gir'));
+    await tester.ensureVisible(find.text('Kasayı say'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Sayımı gir'));
+    await tester.tap(find.text('Kasayı say'));
     await tester.pumpAndSettle();
     expectNoOverflow(tester);
     await expectMeetsAccessibility(tester);
@@ -1085,17 +1259,16 @@ void main() {
     await expectMeetsAccessibility(tester);
   });
 
-  // Gün sonu Kasa'nın en üstünde durur (ADR 0019 T1): gün açıkken birincil
-  // eylem paneli açar. Gün sonu satışı yazar; kasa sayımı ayrı bir iştir ve
-  // kendi kartındadır.
-  testWidgets('Kasa gün sonu kartını gösterir ve paneli açar', (tester) async {
+  // Gün açıkken birincil eylem gün sonu panelini açar.
+  testWidgets('Kasa gün sonu adımından paneli açar', (tester) async {
     final dayClose = DayCloseController(_FakeDayCloseRepository());
+    _tall(tester);
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.light(),
         home: CashPage(
           cashController: CashCountController(
-            _FakeCashRepository(),
+            _FakeCashRepository()..dayCloseDone = false,
             clock: () => DateTime(2026, 9, 25, 18),
           ),
           posController: PosController(_FakePosRepository()),
@@ -1104,10 +1277,6 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-
-    expect(find.text('Gün sonu'), findsOneWidget);
-    expect(find.text('Bugün girilmedi'), findsOneWidget);
-    expect(find.text('Gün sonu sayımı'), findsNothing);
     await expectMeetsAccessibility(tester);
 
     await tester.tap(find.text('Gün sonunu gir'));
@@ -1208,15 +1377,27 @@ class _FakeDayCloseRepository implements DayCloseRepositoryContract {
 
   @override
   Future<DayCloseOptions> loadOptions() async =>
-      const DayCloseOptions(cashAccounts: [], categories: []);
+      const DayCloseOptions(categories: []);
 }
 
-Widget _app({
-  _FakeCashRepository? cash,
-  int initialTab = 0,
-  bool twoAccounts = false,
-}) {
-  final repository = (cash ?? _FakeCashRepository())..twoAccounts = twoAccounts;
+void _tall(WidgetTester tester) {
+  tester.view.physicalSize = const Size(412, 1600);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+}
+
+Finder _filled(String label) => find.ancestor(
+  of: find.text(label),
+  matching: find.byWidgetPredicate((widget) => widget is FilledButton),
+);
+
+Finder _outlined(String label) => find.ancestor(
+  of: find.text(label),
+  matching: find.byWidgetPredicate((widget) => widget is OutlinedButton),
+);
+
+Widget _app({_FakeCashRepository? cash, int initialTab = 0}) {
+  final repository = cash ?? _FakeCashRepository();
   return MaterialApp(
     theme: AppTheme.light(),
     home: CashPage(
@@ -1246,6 +1427,107 @@ ApiClient _client(MockClientHandler handler) => ApiClient(
 );
 
 class _FakeCashRepository implements CashRepositoryContract {
+  /// Kasa işaretli mi; değilse sayfa kurulumdur.
+  bool registered = true;
+  List<CashRegisterCandidate> candidates = const [];
+  bool dayCloseDone = true;
+  bool hasAnyDayClose = true;
+  bool hasActivePos = true;
+  CashInTransit inTransit = const CashInTransit(
+    total: '0.0000',
+    count: 0,
+    items: [],
+  );
+  String? setUpAccountId;
+  String? setUpOpening;
+  ApiException? setUpError;
+  CashRegisterMonth? month;
+  String? lastMonth;
+
+  /// Son yedi günün kapanışları; verilmezse kıpırdamayan bir hafta.
+  List<CashRegisterRecentDay>? recentDays;
+
+  @override
+  Future<CashRegisterOverview> loadOverview({String? date}) async {
+    todayLoads++;
+    if (date != null) lastTodayDate = date;
+    return CashRegisterOverview(
+      today: '2026-09-25',
+      register: registered
+          ? const CashRegisterAccount(
+              id: 'cash-account',
+              name: 'Merkez kasa',
+              balance: '100.0000',
+              currency: 'TRY',
+              defaultScope: TransactionScope.business,
+            )
+          : null,
+      candidates: registered ? const [] : candidates,
+      count: registered
+          ? CashCountToday(
+              accountId: 'cash-account',
+              accountName: 'Merkez kasa',
+              expectedBalance: '100.0000',
+              currency: 'TRY',
+              count: currentCount,
+              previousCount: previous,
+              todayInflow: '2450.0000',
+              todayOutflow: '665.0000',
+              changeSinceCount: changeSinceCount,
+              previousUnrecordedDifference: carriedDifference,
+              differenceSameAsPrevious: sameAsPrevious,
+              requiresRecount: requiresRecount,
+            )
+          : null,
+      recentDays: registered
+          ? recentDays ??
+                [
+                  for (var day = 19; day <= 25; day++)
+                    CashRegisterRecentDay(
+                      date: '2026-09-$day',
+                      closingBalance: '${80 + day}.0000',
+                      hasDayClose: true,
+                    ),
+                ]
+          : const [],
+      dayClose: CashRegisterDayCloseStep(
+        isDone: dayCloseDone,
+        cashTotal: dayCloseDone ? '6110.0000' : '0.0000',
+        cardTotal: dayCloseDone ? '4510.0000' : '0.0000',
+        hasAnyDayClose: hasAnyDayClose,
+        total: dayCloseDone ? '10620.0000' : '0.0000',
+        zNumber: dayCloseDone ? 3143 : null,
+      ),
+      inTransit: inTransit,
+      hasActivePos: hasActivePos,
+      currency: 'TRY',
+    );
+  }
+
+  @override
+  Future<CashRegisterMonth> loadMonth({String? month}) async {
+    lastMonth = month;
+    return this.month ?? (throw UnimplementedError());
+  }
+
+  @override
+  Future<CashRegisterAccount> setUpRegister({
+    String? accountId,
+    String? openingBalance,
+    String? name,
+  }) async {
+    if (setUpError case final error?) throw error;
+    setUpAccountId = accountId;
+    setUpOpening = openingBalance;
+    registered = true;
+    return const CashRegisterAccount(
+      id: 'cash-account',
+      name: 'Merkez kasa',
+      balance: '100.0000',
+      currency: 'TRY',
+    );
+  }
+
   List<DataChoice> personalAccounts = const [];
   final withdrawals = <String>[];
 
@@ -1281,12 +1563,9 @@ class _FakeCashRepository implements CashRepositoryContract {
   String? createdScope;
   String? createdAmount;
   String? createdDate;
-  bool twoAccounts = false;
-  bool onlyPersonal = false;
   bool confirmed = false;
   String? confirmedCategoryId;
   bool confirmedUnknown = false;
-  int accountLoads = 0;
   int todayLoads = 0;
   String? lastTodayDate;
   String? changeSinceCount;
@@ -1295,62 +1574,12 @@ class _FakeCashRepository implements CashRepositoryContract {
   bool requiresRecount = false;
 
   @override
-  Future<List<CashAccount>> loadCashAccounts() async {
-    accountLoads++;
-    return [
-      if (!onlyPersonal)
-        const CashAccount(
-          id: 'cash-account',
-          name: 'Merkez kasa',
-          defaultScope: TransactionScope.business,
-        ),
-      if (twoAccounts || onlyPersonal)
-        const CashAccount(
-          id: 'wallet',
-          name: 'Şahsi cüzdan',
-          defaultScope: TransactionScope.personal,
-        ),
-    ];
-  }
-
-  @override
-  Future<CashCountToday> loadToday({
-    required String accountId,
-    String? date,
-  }) async {
-    todayLoads++;
-    if (date != null) lastTodayDate = date;
-    return CashCountToday(
-      accountId: accountId,
-      accountName: 'Merkez kasa',
-      expectedBalance: '100.0000',
-      currency: 'TRY',
-      count: currentCount,
-      previousCount: previous,
-      todayInflow: '2450.0000',
-      todayOutflow: '665.0000',
-      changeSinceCount: changeSinceCount,
-      previousUnrecordedDifference: carriedDifference,
-      differenceSameAsPrevious: sameAsPrevious,
-      requiresRecount: requiresRecount,
-    );
-  }
-
-  @override
-  Future<List<CashCountItem>> list({required String accountId}) async => [
-    ?currentCount,
-    ?previous,
-  ];
-
-  @override
   Future<CashCountItem> create({
     required String accountId,
     required String countedAmount,
     required String countDate,
-    String? scope,
     String? note,
   }) async {
-    createdScope = scope;
     createdAmount = countedAmount;
     createdDate = countDate;
     return currentCount = _cashCount(difference: '5.0000');

@@ -14,6 +14,7 @@ import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_surfaces.dart';
 import '../../../core/widgets/app_search_field.dart';
 import '../../../core/widgets/app_adaptive_sheet.dart';
+import '../../../core/widgets/app_filter_menu.dart';
 import '../../../core/widgets/app_filter_strip.dart';
 import '../../../core/widgets/app_first_use_view.dart';
 import '../../../core/widgets/app_icon_capsule.dart';
@@ -51,7 +52,15 @@ class ActivityFeedPage extends StatefulWidget {
     this.pageRepository,
     this.dayCloseRepository,
     this.now,
+    this.initialAccountId,
+    this.initialAccountName,
+    this.initialDateRange,
   });
+
+  /// Açılışta uygulanan süzgeç (Kasa'nın girdi/çıktısı: `Kasa · Bugün`).
+  final String? initialAccountId;
+  final String? initialAccountName;
+  final ActivityDateRange? initialDateRange;
 
   /// Gün sonundan gelen kaydın ayrıntısı gün sonunu (ve geri almayı) bu
   /// depodan açar. Verilmezse eylem çizilmez.
@@ -93,6 +102,15 @@ class _ActivityFeedPageState extends State<ActivityFeedPage> {
       scopeController: widget.scopeController,
       cancelledVisibility: context.read<CancelledVisibility?>(),
     );
+    if (widget.initialAccountId != null || widget.initialDateRange != null) {
+      _controller.filter = _controller.filter.copyWith(
+        accountId: widget.initialAccountId,
+        dateRange: widget.initialDateRange,
+      );
+    }
+    _accountNames = {
+      ?widget.initialAccountId: widget.initialAccountName ?? 'Hesap',
+    };
     _scrollController.addListener(_handleScroll);
     _controller.load();
     _loadPlannedSummary();
@@ -247,7 +265,7 @@ class _ActivityFeedPageState extends State<ActivityFeedPage> {
           ActivityEffect.expense => 'Gider',
           ActivityEffect.neutral => 'Para hareketi',
         },
-      if (filter.accountId != null) 'Hesap',
+      if (filter.accountId case final id?) _accountNames[id] ?? 'Hesap',
       if (filter.creditCardId != null) 'Kart',
       if (filter.categoryId != null) 'Kategori',
     ];
@@ -425,10 +443,43 @@ class _ActivityFeedPageState extends State<ActivityFeedPage> {
     reloadOnCancel: true,
   );
 
+  /// Süzgeçteki hesabın adı: boş durum cümlesi ve `Hesap` bölümü için.
+  Map<String, String> _accountNames = const {};
+
+  /// `Hesap` bölümünün seçenekleri; ikincil bir okumadır, düşerse bölüm
+  /// çizilmez ve panel yine açılır.
+  Future<List<AppFilterOption>> _accountOptions() async {
+    final pages = widget.pageRepository;
+    if (pages == null) return const [];
+    try {
+      final data = await pages.accounts();
+      final options = [
+        for (final account in data.items)
+          AppFilterOption(
+            key: account.id,
+            label: account.name,
+            icon: account.type == 'cash'
+                ? Icons.payments_outlined
+                : Icons.account_balance_outlined,
+          ),
+      ];
+      _accountNames = {
+        ..._accountNames,
+        for (final option in options) option.key!: option.label,
+      };
+      return options;
+    } on Exception {
+      return const [];
+    }
+  }
+
   Future<void> _openFilters() async {
+    final accounts = await _accountOptions();
+    if (!mounted) return;
     final result = await AppAdaptiveSheet.show<ActivityFilter>(
       context: context,
-      builder: (context) => ActivityFilterSheet(filter: _controller.filter),
+      builder: (context) =>
+          ActivityFilterSheet(filter: _controller.filter, accounts: accounts),
     );
     if (result != null) await _controller.applyFilter(result);
   }
@@ -513,10 +564,13 @@ class _PlannedStrip extends StatelessWidget {
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 48),
             child: Padding(
+              // Sağdaki okun görünen ucu kenara, soldaki simgeyle aynı
+              // uzaklıkta durur: ok çiziminin kendi iç payı (22 dp'de ~8)
+              // sağ boşluktan düşülür (kullanıcı, 1 Aralık 2026).
               padding: const EdgeInsets.fromLTRB(
                 AppSpacing.medium,
                 AppSpacing.small,
-                AppSpacing.small,
+                AppSpacing.step10,
                 AppSpacing.small,
               ),
               child: Row(
@@ -527,26 +581,35 @@ class _PlannedStrip extends StatelessWidget {
                     color: foreground,
                   ),
                   const SizedBox(width: AppSpacing.compact),
-                  Flexible(
-                    child: Text(
-                      title,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        fontWeight: FontWeight.w600,
-                        height: 1.3,
-                        color: foreground,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.small),
+                  // Başlık ve not satırın iki ucuna yaslanır; kullanılmayan
+                  // pay aralarında kalır, okun sağında değil.
                   Expanded(
-                    child: Text(
-                      'Bakiyeye dahil değil',
-                      textAlign: TextAlign.right,
-                      style: theme.textTheme.labelMedium?.copyWith(
-                        fontWeight: FontWeight.w400,
-                        letterSpacing: 0,
-                        color: foreground,
-                      ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Flexible(
+                          child: Text(
+                            title,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              fontWeight: FontWeight.w600,
+                              height: 1.3,
+                              color: foreground,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.small),
+                        Flexible(
+                          child: Text(
+                            'Bakiyeye dahil değil',
+                            textAlign: TextAlign.right,
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              fontWeight: FontWeight.w400,
+                              letterSpacing: 0,
+                              color: foreground,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                   Icon(Icons.chevron_right, size: 22, color: foreground),

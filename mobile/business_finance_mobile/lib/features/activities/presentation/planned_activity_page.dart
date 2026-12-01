@@ -27,6 +27,7 @@ import '../../../core/widgets/app_money_text.dart';
 import '../../../core/widgets/app_no_results_view.dart';
 import '../../../core/widgets/app_page_header.dart';
 import '../../../core/widgets/app_range_calendar.dart';
+import '../../../core/widgets/app_account_field.dart';
 import '../../../core/widgets/app_scope_selector.dart';
 import '../../../core/widgets/app_section_empty.dart';
 import '../../../core/widgets/app_state_views.dart';
@@ -148,9 +149,7 @@ class _PlannedActivityPageViewState extends State<PlannedActivityPageView> {
                   onPressed: _openFilter,
                   tooltip: 'Filtre',
                   icon: Icon(
-                    _controller.typeFilter == PlannedTypeFilter.all
-                        ? Icons.tune
-                        : Icons.filter_alt,
+                    !_controller.hasFilter ? Icons.tune : Icons.filter_alt,
                   ),
                 ),
               ],
@@ -180,17 +179,34 @@ class _PlannedActivityPageViewState extends State<PlannedActivityPageView> {
       _controller.apply(period: period, type: _controller.typeFilter);
 
   Future<void> _openFilter() async {
-    final result =
-        await AppAdaptiveSheet.show<(PlannedPeriodChoice, PlannedTypeFilter)>(
-          context: context,
-          builder: (_) => _PlannedFilterSheet(
-            period: _controller.period,
-            type: _controller.typeFilter,
-            today: _controller.today,
-          ),
-        );
+    final result = await AppAdaptiveSheet.show<_PlannedFilterResult>(
+      context: context,
+      builder: (_) => _PlannedFilterSheet(
+        period: _controller.period,
+        type: _controller.typeFilter,
+        sourceId: _controller.sourceId,
+        sources: _choices.sources,
+        today: _controller.today,
+      ),
+    );
     if (result == null) return;
-    await _controller.apply(period: result.$1, type: result.$2);
+    await _controller.apply(
+      period: result.period,
+      type: result.type,
+      sourceId: result.sourceId,
+      sourceName: result.sourceName,
+      keepSource: false,
+    );
+  }
+
+  /// Dönem kartındaki çarpılı etiket: seçili tür ve kaynak.
+  String? get _filterLabel {
+    final names = [
+      if (_controller.typeFilter != PlannedTypeFilter.all)
+        _controller.typeFilter.label,
+      ?_controller.sourceName,
+    ];
+    return names.isEmpty ? null : names.join(' · ');
   }
 
   Future<void> _pickRange() async {
@@ -239,9 +255,7 @@ class _PlannedActivityPageViewState extends State<PlannedActivityPageView> {
                   scopeVisible: _controller.isScopeVisible,
                   scope: _controller.scope,
                   onScope: _controller.selectScope,
-                  typeLabel: _controller.typeFilter == PlannedTypeFilter.all
-                      ? null
-                      : _controller.typeFilter.label,
+                  typeLabel: _filterLabel,
                   onClearType: _controller.clearType,
                 ),
               ),
@@ -288,12 +302,14 @@ class _PlannedActivityPageViewState extends State<PlannedActivityPageView> {
   /// Boş durumlar (06. pano): tür seçiliyse sebep filtredir; değilse dönem.
   /// Önceki gecikenler varken dönem boşsa kartın altında kısa bilgi satırı.
   Widget _empty(bool hasEarlier) {
-    if (_controller.typeFilter != PlannedTypeFilter.all && !hasEarlier) {
+    if (_controller.hasFilter && !hasEarlier) {
       return AppNoResultsView(
         reason: AppNoResultsReason.filter,
         title: 'Bu filtreye uyan planlanan işlem yok',
         message: AppNoResultsView.filterSentence([
-          _controller.typeFilter.label,
+          if (_controller.typeFilter != PlannedTypeFilter.all)
+            _controller.typeFilter.label,
+          ?_controller.sourceName,
         ]),
         actionLabel: 'Filtreyi temizle',
         onAction: _controller.clearType,
@@ -1588,16 +1604,30 @@ class _TimelinePainter extends CustomPainter {
 /// Filtre paneli (18-02, 18-04, 18-05): tür menüsü ve dönem. Seçimler
 /// taslaktır; `Sonuçları göster` uygular, `Sıfırla` 30 gün ve tüm türlere
 /// döner, paneli kapatmak değişiklikleri bırakır. Kapsam ana ekrandadır.
+typedef _PlannedFilterResult = ({
+  PlannedPeriodChoice period,
+  PlannedTypeFilter type,
+  String? sourceId,
+  String? sourceName,
+});
+
 class _PlannedFilterSheet extends StatefulWidget {
   const _PlannedFilterSheet({
     required this.period,
     required this.type,
     required this.today,
+    this.sourceId,
+    this.sources = const [],
   });
 
   final PlannedPeriodChoice period;
   final PlannedTypeFilter type;
   final DateTime today;
+
+  /// `Hesap` bölümü (backlog 28): ödemenin çıkacağı hesap ya da kart. Liste
+  /// boşsa bölüm çizilmez.
+  final String? sourceId;
+  final List<({String id, String name, AppAccountKind kind})> sources;
 
   @override
   State<_PlannedFilterSheet> createState() => _PlannedFilterSheetState();
@@ -1606,6 +1636,20 @@ class _PlannedFilterSheet extends StatefulWidget {
 class _PlannedFilterSheetState extends State<_PlannedFilterSheet> {
   late PlannedPeriodChoice _period = widget.period;
   late PlannedTypeFilter _type = widget.type;
+  late String? _sourceId = widget.sourceId;
+
+  String? get _sourceName {
+    for (final source in widget.sources) {
+      if (source.id == _sourceId) return source.name;
+    }
+    return null;
+  }
+
+  static IconData _sourceIcon(AppAccountKind kind) => switch (kind) {
+    AppAccountKind.cash => Icons.payments_outlined,
+    AppAccountKind.card => Icons.credit_card,
+    _ => Icons.account_balance_outlined,
+  };
 
   static const _default = PlannedPeriodChoice.days(30);
 
@@ -1646,13 +1690,22 @@ class _PlannedFilterSheetState extends State<_PlannedFilterSheet> {
     ];
     return AppFilterSheet(
       title: 'Planlananları filtrele',
-      onReset: _period == _default && _type == PlannedTypeFilter.all
+      onReset:
+          _period == _default &&
+              _type == PlannedTypeFilter.all &&
+              _sourceId == null
           ? null
           : () => setState(() {
               _period = _default;
               _type = PlannedTypeFilter.all;
+              _sourceId = null;
             }),
-      onSubmit: () => Navigator.of(context).pop((_period, _type)),
+      onSubmit: () => Navigator.of(context).pop((
+        period: _period,
+        type: _type,
+        sourceId: _sourceName == null ? null : _sourceId,
+        sourceName: _sourceName,
+      )),
       sections: [
         AppFilterSection(
           title: 'Tür',
@@ -1669,6 +1722,27 @@ class _PlannedFilterSheetState extends State<_PlannedFilterSheet> {
             ),
           ),
         ),
+        if (widget.sources.isNotEmpty)
+          AppFilterSection(
+            title: 'Hesap',
+            child: AppFilterSelectField(
+              key: const ValueKey('planned-filter-source'),
+              label: _sourceName ?? 'Tüm hesaplar',
+              semanticLabel: 'Hesap',
+              icon: Icons.account_balance_wallet_outlined,
+              options: [
+                const AppFilterOption(key: null, label: 'Tüm hesaplar'),
+                for (final source in widget.sources)
+                  AppFilterOption(
+                    key: source.id,
+                    label: source.name,
+                    icon: _sourceIcon(source.kind),
+                  ),
+              ],
+              selected: _sourceName == null ? null : _sourceId,
+              onSelected: (key) => setState(() => _sourceId = key),
+            ),
+          ),
         AppFilterSection(
           title: 'Dönem',
           child: Padding(

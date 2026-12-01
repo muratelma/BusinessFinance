@@ -6,6 +6,7 @@ import 'package:business_finance_mobile/core/presentation/financial_data_changes
 import 'package:business_finance_mobile/core/theme/app_theme.dart';
 import 'package:business_finance_mobile/core/widgets/app_month_picker.dart';
 import 'package:business_finance_mobile/core/widgets/app_money_text.dart';
+import 'package:business_finance_mobile/features/cards/presentation/transfer_prefill.dart';
 import 'package:business_finance_mobile/features/activities/presentation/activity_detail_sheet.dart';
 import 'package:business_finance_mobile/features/finance_pages/data/finance_page_models.dart';
 import 'package:business_finance_mobile/features/finance_pages/presentation/accounts_overview_page.dart';
@@ -501,6 +502,25 @@ void main() {
     expect(repo.inputs.single.amount, '10000.1234');
     expect(repo.inputs.single.feeAmount, '50.0001');
     expect(repo.inputs.single.feeScope, TransactionScope.business);
+  });
+  // Kasa'nın `Aktar`ı transferi kasa çıkan hesap olarak açar (KY8).
+  testWidgets('Kasadan açılan transfer kasayı çıkan hesap seçer', (
+    tester,
+  ) async {
+    final repo = PageFixture();
+    await tester.pumpWidget(
+      host(
+        TransferPage(
+          repository: repo,
+          prefill: const TransferPrefill(sourceAccountId: 'cash'),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(accountField('Giren hesap'));
+    await tester.pumpAndSettle();
+    // Kasa çıkan hesap olduğu için girende seçilemez.
+    expect(find.text('Para buradan çıkıyor'), findsOneWidget);
   });
   testWidgets('transfer önizlemesi olmadan ve kapsam eksikken kaydetmez', (
     tester,

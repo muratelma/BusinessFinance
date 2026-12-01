@@ -40,20 +40,30 @@ sorulur: hesaplara kasa kolonu + yedek v15, gün sonu isteğinden
 |---|---|---|
 | K0 | Envanter, D1 ve senaryolarla kararlar (KY1–KY8) | **Bitti** (24 Kasım): kullanıcı önerilerin hepsini kabul etti |
 | K1 | Sunucu: kasa işareti, D4, D6, D3; yedek v18; KY6 için günleri birleştiren okuma | **Uygulandı** (1 Aralık): `05-PLAN.md` §3 durum ve sapmalar |
-| K2 | Flutter: işaret (hesap formu, Hesaplar), Kasa'nın tek hesabı, gün sonunda hesap alanının ve sayımda kapsamın kalkması, hesap sayfasında sayım (KY1) | Başlamadı: tasarım teslimini bekler |
+| K2 | Flutter: işaret (hesap formu, Hesaplar), Kasa'nın tek hesabı, gün sonunda hesap alanının ve sayımda kapsamın kalkması, hesap sayfasında sayım (KY1) | **Uygulandı ve commit edildi** (1 Aralık): `05-PLAN.md` §4 durum ve sapmalar; kullanıcının emülatör incelemesinin düzeltmeleri dahil |
 | K3 | Grup 6 brifi (Claude Design) | **Yazıldı** (24 Kasım): `design/brifler/10-kasa-sayfasi.md`; tur 1 ana ekran, tur 2 ayrıntılar |
 | K4 | Grup 6 Flutter | Başlamadı |
 | K5 | Grup 7 Z okuma | Başlamadı: gerçek örnek bekliyor |
 
 ## Sıradaki tek görev
 
+> **1 Aralık 2026 (K2):** Flutter işi uygulandı — kurulum, Kasa ana sayfası
+> (tek büyük kart, bankadan gelecek, boş hâller), sayım paneli, Günler, hesap
+> formunda `Kasa olarak kullan`, İşlemler'de `Bugün` ve `Hesap` süzgeci; gün
+> sonundan kasa alanı kalktı. Ekler: nakit işleri kasayı seçili açar,
+> Planlananlar'a hesap süzgeci (backlog 28), pano 43 (KY1). Sıradaki:
+> **kullanıcının emülatör denemesi**, sonra commit; ardından **K3** (ilk iş
+> pano 43'ün kararı: kasa olmayan nakit hesap şu an hiçbir yerde
+> sayılamıyor). Devir: **`research/DEVIR-2026-12-01-kasa-k3.md`**.
+
 > **1 Aralık 2026 (K1):** sunucu işi uygulandı — hesapta kasa işareti ve
 > kurulum, migration `AddCashRegisterAndPosBank`, yedek v18, D4/D6/D3 (D5
 > testle korundu), `cash-register/overview` ve `cash-register/days`,
 > POS'un bankası. İlgili testler SQL dahil geçti. Sıradaki: **K2 Flutter**
 > (kurulum K-D, Kasa ana sayfası, sayım paneli, Günler, hesap formunda kasa
-> işareti, İşlemler filtre ekleri). Geliştirme veritabanına migration API
-> yeniden başlatılırken uygulanır.
+> işareti, İşlemler filtre ekleri). Commit `87f57ca`; migration geliştirme
+> veritabanına da uygulandı. Devir (uçların alanları, K2 sırası, panolar):
+> **`research/DEVIR-2026-12-01-kasa-k2.md`**.
 
 > **1 Aralık 2026:** tasarım turu bitti (panolar 01–42; son kararlar
 > `04-TASARIM.md` tablosunda, toplu liste ve uygulama planı **`05-PLAN.md`**).

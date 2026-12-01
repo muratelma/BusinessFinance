@@ -324,6 +324,26 @@ void main() {
     );
   });
 
+  testWidgets('Kasa · Bugün süzgeciyle açılır ve adını söyler', (tester) async {
+    final repository = _FakeRepository(pages: [_page([])]);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: ActivityFeedPage(
+          repository: repository,
+          initialAccountId: 'kasa',
+          initialAccountName: 'Dükkan Kasası',
+          initialDateRange: ActivityDateRange.today,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(repository.filters.first.accountId, 'kasa');
+    expect(repository.filters.first.dateRange, ActivityDateRange.today);
+    expect(find.text('Filtre: Bugün · Dükkan Kasası'), findsOneWidget);
+  });
+
   testWidgets('shows a retryable error instead of an empty list', (
     tester,
   ) async {
@@ -763,6 +783,7 @@ class _FakeRepository implements ActivityRepositoryContract {
     DateTime? today,
     TransactionScope? scope,
     PlannedTypeFilter type = PlannedTypeFilter.all,
+    String? sourceId,
   }) => throw UnimplementedError();
 
   @override

@@ -75,4 +75,14 @@ abstract final class AppSizes {
   /// Kısa işlem kutusu (kişi sayfasındaki `Tahsilat`, `Satış`…): simge, ad
   /// ve tek satır alt yazı.
   static const double quickTile = 52;
+
+  /// Kasa kurulumundaki tutar kutusu (pano 41): satırlardan büyük, sayfada
+  /// baskın değil; yazısı `AppTextSizes.amount`.
+  static const double setupAmount = 64;
+
+  /// Kasa kartındaki haftanın eğrisi ve gün ekseni (pano 21): eğrinin boyu,
+  /// gün kutusunun genişliği ve altındaki işaretin satırı.
+  static const double cashCurve = 64;
+  static const double cashDay = 38;
+  static const double cashDayMark = 14;
 }

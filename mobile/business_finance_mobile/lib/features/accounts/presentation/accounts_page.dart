@@ -73,6 +73,9 @@ class AccountsPageState extends State<AccountsPage> {
           readError: () => widget.viewModel.message,
           onDelete: account == null ? null : widget.viewModel.delete,
           isInUse: account == null ? null : widget.viewModel.isInUse,
+          onSetCashRegister: account == null
+              ? null
+              : widget.viewModel.setCashRegister,
         ),
       ),
     );

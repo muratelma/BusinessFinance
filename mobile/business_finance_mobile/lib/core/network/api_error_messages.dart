@@ -425,9 +425,16 @@ abstract final class ApiErrorMessages {
     'day_closes.existing_exceeds_card':
         'İşaretli kartlı kayıtlar kart tutarını aşıyor. Tutarı düzeltin ya '
         'da işareti kaldırın.',
-    'day_closes.cash_account_required':
-        'Nakit satışın yazılacağı kasayı seçin.',
-    'day_closes.cash_account_unavailable': 'Seçilen kasa kullanılamıyor.',
+    'day_closes.cash_register_missing':
+        'Nakit satış kasaya yazılır. Önce kasanızı kurun.',
+    'cash_register.account_not_cash':
+        'Yalnız etkin bir nakit hesap kasa olabilir.',
+    'cash_register.personal_account':
+        'Kasa Şahsi bir hesap olamaz. Hesabın kapsamını değiştirin.',
+    'cash_register.invalid_setup':
+        'Bir hesap seçin ya da yeni kasanın tutarını yazın.',
+    'cash_register.invalid_opening_balance': 'Kasadaki tutarı doğru yazın.',
+    'cash_register.missing': 'Henüz kasa olarak seçilmiş bir hesap yok.',
     'day_closes.cash_category_required':
         'Nakit satış için bir gelir kategorisi seçin.',
     'day_closes.cash_category_unavailable': 'Seçilen kategori kullanılamıyor.',

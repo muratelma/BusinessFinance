@@ -174,7 +174,12 @@ public sealed record PlannedActivityQuery(
 
     // Abonelik denemelerinin bitiş günleri (tutarsız satır). Eski istemci yeni
     // türü tanımadığı için yalnız istenirse döner.
-    bool IncludeTrialEnds = false);
+    bool IncludeTrialEnds = false,
+
+    // Aralıkta ödeme kaynağı seçimi (backlog 28): satırın kaynağı bu hesap
+    // ya da kart olanlar (tekrarlayan planın kaynağı; ekstre ve taksitte kart).
+    // Kaynağı olmayan satır (borç, kişi vadesi, yükümlülük) seçimde düşer.
+    Guid? SourceId = null);
 
 /// Planlananlar'ın tür seçimi. Kişiye ödeme ve tahsilat yönüne göre borç ve
 /// alacak taksitleriyle birliktedir; vergi tekrarlayandan ayrıdır.

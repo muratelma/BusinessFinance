@@ -1056,6 +1056,18 @@ açıkta sayımdan gelir (D5).
 POS'un bankası (`PosDefinition.BankKey`, nullable) uygulamanın banka
 listesindeki anahtardır; yalnız logo içindir, paraya dokunmaz.
 
+Özetin gün sonu adımı günün toplamını (`total` = nakit + kart) ve ana gün
+sonunun Z numarasını (`zNumber`) da taşır (K2): adım kutusu `₺10.620 · Z 3143`
+yazar, istemci toplamaz. Hesaplar okuması (`GET /api/v1/accounts/overview`)
+satırda `isCashRegister` taşır.
+
+**Flutter (K2):** Kasa sayfası tek okumayla kurulur (`CashCountController`
+→ `CashRepository.loadOverview`); Günler kendi denetleyicisiyle ayı okur
+(`CashDaysController`). DTO'lar `cash_register_models.dart`'ta açık
+sınıflardır. Kasa kurulmamışsa sayfa kurulumdur; gün sonu paneli kasasızken
+kurulumu ayrı sayfada açar. Kasa işaretini değiştiren her yol
+`accountsChanged` yükseltir, o da Kasa'yı yeniler.
+
 **Kayıt ileri güne yazılmaz** (kullanıcı kararı, 12 Ekim 2026): olmuş olan
 kayıt, olacak olan plandır. Kayıt üreten her yol günü bugünden ileri olan
 isteği reddeder: gelir/gider, kart harcaması ve ödemesi, transfer, cari

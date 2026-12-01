@@ -408,9 +408,14 @@ class _AccountsOverviewPageState extends State<_AccountsOverviewPageBody> {
                             ),
                           ],
                         )
-                      else if (item.defaultScope != null)
+                      else if (item.isCashRegister || item.defaultScope != null)
+                        // Kasa olarak işaretli hesap adının altında `Kasa`
+                        // der (05-PLAN §4, K2 adım 7).
                         Text(
-                          item.defaultScope!.label,
+                          [
+                            if (item.isCashRegister) 'Kasa',
+                            ?item.defaultScope?.label,
+                          ].join(' · '),
                           style: AppSummaryCard.helperStyle(context),
                         ),
                       if (context.usesLargeText) ...[

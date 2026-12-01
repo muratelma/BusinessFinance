@@ -283,6 +283,12 @@ public sealed class CashRegisterEndpointTests
         var overview = await owner.GetFromJsonAsync<CashRegisterOverviewResponse>(
             "/api/v1/cash-register/overview");
         Assert.Equal(till.Id, overview!.Register!.Id);
+
+        // Hesaplar listesi kasayı işaretiyle taşır (`Kasa` etiketi).
+        var accounts = await owner.GetFromJsonAsync<JsonObject>("/api/v1/accounts/overview");
+        var listed = accounts!["items"]!.AsArray()
+            .Single(item => (string?)item!["id"] == till.Id.ToString());
+        Assert.True((bool)listed!["isCashRegister"]!);
         Assert.Empty(overview.Candidates);
         Assert.Equal("1300.0000", overview.Register.Balance);
         Assert.Equal("1300.0000", overview.Count!.ExpectedBalance);
@@ -299,6 +305,8 @@ public sealed class CashRegisterEndpointTests
         Assert.True(overview.DayClose.HasAnyDayClose);
         Assert.Equal("500.0000", overview.DayClose.CashTotal);
         Assert.Equal("1000.0000", overview.DayClose.CardTotal);
+        Assert.Equal("1500.0000", overview.DayClose.Total);
+        Assert.Null(overview.DayClose.ZNumber);
         Assert.True(overview.HasActivePos);
         Assert.Equal("980.0000", overview.InTransit.Total);
         var item = Assert.Single(overview.InTransit.Items);

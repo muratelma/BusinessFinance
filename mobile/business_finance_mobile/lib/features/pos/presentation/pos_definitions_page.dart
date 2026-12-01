@@ -488,6 +488,8 @@ class _PosDefinitionFormPageState extends State<PosDefinitionFormPage> {
         commissionCategoryId: commissionCategoryId,
         transferDays: int.parse(daysController.text.trim()),
         businessDaysOnly: businessDaysOnly,
+        // Bankanın seçicisi K3'te gelir; o zamana kadar var olan korunur.
+        bankKey: definition?.bankKey,
       ),
       definitionId: definition?.id,
     );

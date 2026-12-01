@@ -828,27 +828,56 @@ aynı hedef modelini okur. Seçili durum kapsülde hap ve yazı kalınlığı, r
 ikon dolgusu ile ve ikisinde semantic `selected` ile anlatılır; yalnız renge
 bırakılmaz.
 
-`Kasa` sayfası sekmesiz **tek akıştır** (Claude Design teslimi, KasaV4):
-kasa seçici rayı (ad + bakiye, alan yarıçapı, 56 dp dilim), bugünün sayım
-kartı, `POS tahsilatları` bölümü ve `Son sayımlar` (bugünkü sayım dahil). Sayım kartı sayımdan önce
-beklenen tutarın kaynağını (son sayım, bugünkü nakit giriş/çıkış), sonra elde
-sayılanı, uygulamaya göre tutarı ve farkı gösterir. `Sayımı gir` paneli
-`Toplamı yaz | Banknotla say` segmentiyle açılır; toplam alanı Türkçe binlik
-ayırıcı taşır (`TurkishAmountInputFormatter`), canlı sonuç şeridi rol kapsül
-zemininde `Tuttu` / `₺… eksik` / `₺… fazla` der. Şerit yalnız önizlemedir ve
-`MoneyMath` (10⁴ ölçekli tam sayı) ile hesaplanır; kaydedilen fark sunucudan
-gelir. Takvim yaprağı (`AppDateLeaf`) sabit 44×48 bir işarettir; metni 1,2×
-ölçekte durur ve tarihi satırın kendisi okur. Gün sonunda
-beklenen/sayılan/fark, POS tarafında brüt/komisyon/net ayrı bilgi
-hiyerarşileridir. Durumlar `AppStatusChip` içinde
-`Yolda`, `Gecikti` veya `Hesaba geçti` metni ve ikonuyla gösterilir. Sayım farkı
-finansal sonuç doğurduğu için görünür onay ister; hesaba geçiş bir onay
-penceresi değil, tutarı ve günü soran yatış panelidir (aşağıda). Birincil form
-eylemleri gönderim sırasında devre dışıdır. Yeni renk, boşluk, yarıçap veya
-tipografi token'ı eklenmemiştir.
+`Kasa` sayfası (Aşama 06.3 Kasa K2, 1 Aralık 2026; panolar
+`tasarim-onizleme/kasa-2026-11-30/`, kararlar `stages/06.3-kasa/04-TASARIM.md`)
+yalnız kasa olarak işaretli hesabı gösterir; eski seçici rayı, `Son sayımlar`
+ve geçmiş simgesi kalktı. Dosyalar `lib/features/cash/presentation/`:
+`cash_page.dart` (sayfa), `cash_overview_card.dart` (tek büyük kart),
+`cash_bank_section.dart` (Bankadan gelecek), `cash_setup_view.dart` (kurulum),
+`cash_days_page.dart` (Günler), `cash_count_view.dart` (sayım ve fark
+panelleri), `cash_parts.dart` (ortak parçalar).
 
-Kasa'da sayım kartının altında `Kendime aldım` metin düğmesi durur (kişi ikonu).
-Paneli ve `Eksiği kaydet` paneli aynı kalıbı kullanır: `AppFormSheet`, üstte
+- **Renk:** Kasa'nın ağacı `CashPalette` ile `AppSurfaces.apple`'ı okur
+  (açık `#F2F2F7` zemin, kenarsız beyaz kart; koyu siyah zemin, `#1C1C1E`
+  kart). Yalnız Kasa'da; uygulama geneli ayrı karardır (K4, backlog 27).
+  Mürekkep merdiveni ve finans rolleri temanınkidir.
+- **Kart:** `CashCard` kenarsız, `AppRadius.card`. Tek büyük kartın sırası
+  (pano 31 N1): `Kasada olması gereken` + hero tutar ve sağda girdi/çıktı
+  (kuruş sıfırsa yazılmaz; renksiz oklar; dar ekranda ya da büyük yazıda
+  küçülür, büyük yazıda tutarın altına iner), eğri (`AppSizes.cashCurve`,
+  balonsuz; seçili günde kesik çizgi ve kapanış etiketi), iki katlı gün ekseni
+  (`AppSizes.cashDay` kutu, `AppSizes.cashDayMark` işaret satırı; bugün koyu),
+  nakit işleri (`CashActionRow`), `AppSpacing.small` zemin şeridi, `Bugün`
+  başlığı ve iki adım kutusu (sıradaki koyu çerçeveli; tamamlanan yeşil tik),
+  tek dolu düğme. Adımların altında yalnız gerektiğinde tek kısa satır.
+- **Sayım işareti** (`CashCountMark`): tik tuttu, kırmızı aşağı ok eksik, yeşil
+  yukarı ok fazla, boş halka sayılmadı; anlamı ekran okuyucuya da söylenir.
+- **Bankadan gelecek:** `Yolda` + `AppMoneySize.metric` toplam (siyah), satırın
+  solunda bankanın logosu (`CashBankMark`; `bank_catalog.dart` anahtarı,
+  bilinmeyen POS baş harf), geciken satırın yalnız alt yazısı kırmızı; dipte
+  eylem satırı. Boş hâller: yeşil tik + son yatış; POS yokken davet kartı.
+- **Kurulum:** ortalanmış blok; örnek önizleme, başlık `screenTitle`, seçenek
+  satırları tek kartta (`AppIconCapsule`, sağda tutar ve seçim dairesi),
+  tutar alanı `AppSizes.setupAmount` kutu ve `AppTextSizes.amount` yazı.
+- **Sayım paneli** (pano 24): sola yaslı büyük alan (`AppTextSizes.hero` +
+  `AppSpacing.small`, altında 2 dp koyu çizgi), fiş (`cardMuted`, Olmalı /
+  Sayılan / çizgi / Fark ya da Tuttu; sayılar sığmazsa küçülür), `Banknotla
+  say ›` satırı. Banknot sayfası aynı panelin ikinci sayfasıdır: banknot
+  etiketi, kapsül sayaç (− · adet · +, üçü de 48 dp; adet klavyeyle de
+  yazılır), satır toplamı; madeni para çerçeveli kutuda (simge, `Madeni paraların
+  toplamı`, tutar; en az `AppSizes.fieldHeight`, kutunun tamamına dokunulur),
+  açıklama satırı yok. İki sayfanın başlığı panellerin ortak başlığı
+  (22/700); gün ve hesap yalnız ilk sayfada, banknot sayfası geri ok + başlık.
+- **Günler** (pano 37): takvim hücresi sabit boydadır, içerik büyük yazıda
+  küçülür; hücre tutarı `cashCellAmount` (`9.870`, `112 bin`, `1,25 mn`);
+  iki kutu aynı yapıda (simge kapsülü, metrik sayı, bölmeli çubuk, tek satır
+  açıklama); farkı olan günler `AppDateLeaf` ile; gün ayrıntısı `cardMuted`
+  bloklar ve `Σ Toplam`.
+
+Yeni ölçü adları: `AppSizes.setupAmount` (64), `AppSizes.cashCurve` (64),
+`AppSizes.cashDay` (38), `AppSizes.cashDayMark` (14); renk: `AppSurfaces.apple`.
+
+`Kendime aldım` paneli (Kasa'nın nakit işlerinden) ve `Eksiği kaydet` paneli aynı kalıbı kullanır: `AppFormSheet`, üstte
 seçim rayı (`AppSegmentRail`; `Şahsi hesaba aktar · Şahsi gider`, `Gider ·
 Kendime aldım · Bilmiyorum`), altında rayın seçimine göre tek alan. Rayda uzun
 ad kullanılmaz; açıklama alanın yardım satırındadır.

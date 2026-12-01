@@ -218,7 +218,12 @@ public sealed class GetCashRegisterOverviewUseCase(
             todayClose is not null,
             todayClose?.CashTotal ?? 0m,
             todayClose?.CardTotal ?? 0m,
-            hasAnyDayClose);
+            hasAnyDayClose,
+            (todayClose?.CashTotal ?? 0m) + (todayClose?.CardTotal ?? 0m),
+            closes
+                .Where(close => !close.IsCancelled && !close.IsAdditional && close.ClosedOn == today)
+                .Select(close => close.ZNumber)
+                .FirstOrDefault());
 
         var register = await repository.FindRegisterAsync(userId, track: false, cancellationToken);
         if (register is null)

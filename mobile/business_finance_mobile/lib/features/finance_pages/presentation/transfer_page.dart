@@ -63,7 +63,7 @@ class _TransferPageState extends State<_TransferPageBody> {
   late String date =
       widget.page.prefill?.date ??
       DateTime.now().toIso8601String().substring(0, 10);
-  String? source;
+  late String? source = widget.page.prefill?.sourceAccountId;
   String? destination;
   TransactionScope? explicit;
   @override

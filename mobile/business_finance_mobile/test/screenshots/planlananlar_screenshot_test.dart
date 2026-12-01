@@ -194,6 +194,7 @@ class _Planned extends Fake implements ActivityRepositoryContract {
     DateTime? today,
     dynamic scope,
     PlannedTypeFilter type = PlannedTypeFilter.all,
+    String? sourceId,
   }) async => PlannedActivityPage(
     asOfDate: '2026-11-24',
     daysAhead: 7,

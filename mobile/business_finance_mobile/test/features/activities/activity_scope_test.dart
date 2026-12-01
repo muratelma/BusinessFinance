@@ -288,6 +288,7 @@ class _FakeRepository implements ActivityRepositoryContract {
     DateTime? today,
     TransactionScope? scope,
     PlannedTypeFilter type = PlannedTypeFilter.all,
+    String? sourceId,
   }) async {
     plannedScopes.add(scope);
     return const PlannedActivityPage(

@@ -11,7 +11,12 @@ class TransferPrefill {
     this.description,
     this.feeAmount,
     this.feeDescription,
+    this.sourceAccountId,
   });
+
+  /// Paranın çıkacağı hesap; yalnız bağlamı belli olan girişte dolu
+  /// (Kasa'nın `Aktar`ı kasayı seçili açar; KY8). Dekont onu doldurmaz.
+  final String? sourceAccountId;
 
   /// Taşınan tutar; dört ondalıklı string.
   final String? amount;

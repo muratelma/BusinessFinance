@@ -473,7 +473,8 @@ internal sealed class EfFinancePageReader(BusinessFinanceDbContext db,
         var accounts = await db.Accounts.AsNoTracking().Where(a => a.UserId == owner).OrderBy(a => a.Type).ThenBy(a => a.Name).ThenBy(a => a.Id).ToArrayAsync(ct);
         var changes = await AccountMovements.SumByAccountAsync(db, owner, null, ct);
         var items = accounts.Select(a => new AccountListItem(a.Id, a.Name, a.Type.ToString().ToLowerInvariant(),
-            a.DefaultScope?.ToString().ToLowerInvariant(), a.IsActive, a.OpeningBalance + changes.GetValueOrDefault(a.Id))).ToArray();
+            a.DefaultScope?.ToString().ToLowerInvariant(), a.IsActive, a.OpeningBalance + changes.GetValueOrDefault(a.Id),
+            a.IsCashRegister)).ToArray();
         var total = items.Sum(a => a.Balance);
         var cash = items.Where(a => a.IsActive && a.Type == "cash").Sum(a => a.Balance);
         var bank = items.Where(a => a.IsActive && a.Type == "bank").Sum(a => a.Balance);

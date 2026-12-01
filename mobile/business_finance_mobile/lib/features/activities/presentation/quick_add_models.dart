@@ -229,7 +229,12 @@ class QuickAddPrefill {
     this.keepAttachmentByDefault = true,
     this.autoFee,
     this.replaces,
+    this.accountId,
   });
+
+  /// Seçili gelecek ödeme hesabı; yalnız bağlamı belli olan girişte dolu
+  /// (Kasa'nın `Kasadan öde`si; KY5). Fiş kaynağı seçmez, bunu doldurmaz.
+  final String? accountId;
 
   /// Dört ondalıklı string; forma kullanıcının göreceği biçimde yazılır.
   final QuickAddSuggestion? amount;
@@ -280,6 +285,18 @@ class QuickAddPrefill {
       date == null &&
       categoryId == null &&
       description == null;
+
+  /// Fişten değil, açıldığı yerden gelen öneri (yalnız hesap): fiş
+  /// uyarıları çizilmez.
+  bool get isContextOnly =>
+      isEmpty &&
+      accountId != null &&
+      attachment == null &&
+      warnings.isEmpty &&
+      autoFee == null &&
+      replaces == null &&
+      categoryNameHint == null &&
+      sourceHint == null;
 }
 
 class QuickAddChoice {

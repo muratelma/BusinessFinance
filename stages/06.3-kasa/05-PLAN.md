@@ -35,7 +35,8 @@ Kod başlamadan ya da ilgili faz gelmeden pano yöntemiyle tasarlanır:
 | Hesaba geçti (yatış) paneli | Bugünkü yatış paneli yeni dille |
 | Gün sonu paneli | Bugünkü panel; yeni dile uyum ve D4 (kasa alanı kalkar) |
 | Banknotla say | Pano 18'deki çizim; uygularken toparlanır |
-| Kasadan öde · Aktar · Kendime aldım | Var olan formlar; Kasa'dan açıldığında kasa seçili gelir (KY5, KY8 iki yönlü aktarım) |
+| Hesap sayfasında sayım (KY1) | Karar A (her nakit hesap kendi sayfasından sayılır) verildi, yerleşim çizilmedi: hesap sayfasında `Sayımı gir`in yeri ve sayımdan sonra farkın nerede kaydedileceği. **K2'den beri kasa olmayan nakit hesap (çelik kasa, cüzdan) hiçbir yerde sayılamıyor** (eski seçici kalktı); K3'ün ilk işi. Sunucu hazır (`cash-counts/today?accountId=`, D3 sapması) |
+| Kasadan öde · Aktar · Kendime aldım | Var olan formlar; **ön seçim uygulandı (1 Aralık 2026)**: `Kasadan öde` gider formunu, `Aktar` transferi kasa seçili açar. Formların yeni dili kalır |
 
 ## 3. Sunucu (K1)
 
@@ -89,9 +90,34 @@ gün sonu `cash_register_missing` ile reddedilir; kurulum ekranı K2'de gelir.
   boş hâller), sayım paneli (toplam + banknot), Günler + gün ayrıntısı;
   hesap formunda kasa işareti (KY2'nin sonradan değiştirme yolu); İşlemler
   filtre ekleri. Eski Kasa sayfası, `Son sayımlar` ve geçmiş simgesi kalkar.
+**Durum (1 Aralık 2026): K2 uygulandı** (commit edilmedi; kullanıcının
+emülatör denemesini bekliyor). Sekiz adım kodda: veri katmanı ve DTO'lar,
+gün sonundan kasa alanı (D4), kurulum (pano 40–42), Kasa ana sayfası (pano
+21, 27, 31 N1; bankadan gelecek 28–30; boş hâller), sayım paneli (pano 24,
+banknot pano 18), Günler ve gün ayrıntısı (pano 33, 37), hesap formunda
+`Kasa olarak kullan` ve Hesaplar'da `Kasa`, İşlemler'e `Bugün` ve `Hesap`
+süzgeci (girdi/çıktı İşlemler'i `Kasa · Bugün` açar). Panolarla 412 ve 360
+dp'de yan yana karşılaştırıldı (`test/screenshots/kasa_k2_screenshot_test.dart`).
+
+### Sapmalar (K2)
+
+| Yazılı olan | Yapılan | Gerekçe |
+|---|---|---|
+| Gün sonu adımı `₺10.620 · Z 3143` (sunucuda yalnız nakit ve kart ayrı) | Özetin gün sonu adımına `total` ve `zNumber` eklendi (iç tasarım) | İstemci toplama yapmaz; Z no özette yoktu |
+| Hesaplar'da `Kasa` etiketi | Hesaplar okumasına (`accounts/overview`) `isCashRegister` eklendi | Hesaplar sayfası hesap ucunu değil bu okumayı kullanıyor |
+| Pano 31: girdi/çıktı sağda, eğrinin noktasıyla hizalı | Pano gibi (1 Aralık düzeltmesi: girdi etiketin, çıktı tutarın satırında; sağ uçları eğrinin son noktasının sağ kenarında; `Bugün açıldı` pano 41'deki gibi tutarın satırında, aynı hizada; dokunma alanı yazının kendi boyu, kullanıcı kararı); yalnız büyük yazıda girdi/çıktı tutarın altına iner ve orada 48 dp | İlk uygulamada sağdaki parça satırın yarısını alıp sola kayıyor, etiket tutardan kopuyordu; büyük yazıda yan yana sığmaz |
+| Pano 41: ilk günün kartı `Bugün açıldı` + kesik örnek eğri | Örnek eğri geçmiş altı gün düz ve işaretsizken çizilir; `Bugün açıldı` yalnız kasa bu oturumda kurulduysa | Sunucu kasanın açılış gününü göndermiyor; düz çizgi "veri yok"u "hareket yok"tan ayıramaz |
+| Pano 37: farkı olan her günde `Kaydet ›` | `Kaydet ›` yalnız güncel sayımda (bugünün sayımı, sonrasında kayıt girmemiş) | Kural: fark yalnız güncel sayıma yazılır (`CashCount.RequiresRecount`) |
+| Panolarda kural cümleleri yok | Eski kartın kural cümleleri (yeniden sayım gerekçesi, iptal edilen fark kaydı, önceki sayımın farkı, aynı fark) adımların altında tek kısa satır | Kullanıcı kararları (KS1–KS4, 8 Ekim) ekranda söylenmeli; ilke 3 "tek kısa satır" |
+| Banknot sayacı pano 18'deki gibi ince | Sayaç düğmeleri ve adet alanı 48 dp; adet klavyeyle de yazılır; madeni para çerçeveli kutuda (56 dp), altında açıklama yok (kullanıcı, 1 Aralık 2026) | Dokunma kapısı (erişilebilirlik testi); pano 18 turundaki "madeni para açıklaması fazla" notu |
+
 - **K3:** §2'deki sayfaların tasarımı (pano) ve uygulaması: Bankadan gelecek
   Tümü + filtre, POS formu (banka seçici), tahsilat ve yatış panelleri, gün
-  sonu paneli uyumu.
+  sonu paneli uyumu. **Adımların altındaki kural cümleleri** de K3'te
+  düşünülür (kullanıcı, 1 Aralık 2026): önceki sayımın farkı ("… sayımında
+  eksik çıkmıştı"), sayımdan sonra kayıt girildi / yeniden sayın, fark kaydı
+  iptal edildi, fark son sayımdakiyle aynı. Panolarda yoktu; K2'de eski
+  kararlardan (KS1–KS4) tek kısa satır olarak kaldı.
 - **K4:** Apple renkleri uygulama genelinde (backlog 27; ayrı karar, önce
   bir iki sayfada gösterilir).
 

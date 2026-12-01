@@ -662,6 +662,7 @@ enum ActivityQuickFilter {
 /// ask for.
 enum ActivityDateRange {
   all('Tümü'),
+  today('Bugün'),
   thisMonth('Bu ay'),
   lastThreeMonths('Son 3 ay'),
   lastTwelveMonths('Son 12 ay');
@@ -672,15 +673,22 @@ enum ActivityDateRange {
   String? dateFrom(DateTime today) {
     final from = switch (this) {
       all => null,
+      ActivityDateRange.today => DateTime(today.year, today.month, today.day),
       thisMonth => DateTime(today.year, today.month, 1),
       lastThreeMonths => DateTime(today.year, today.month - 2, 1),
       lastTwelveMonths => DateTime(today.year, today.month - 11, 1),
     };
     if (from == null) return null;
-    final month = from.month.toString().padLeft(2, '0');
-    final day = from.day.toString().padLeft(2, '0');
-    return '${from.year}-$month-$day';
+    return _iso(from);
   }
+
+  /// Yalnız `Bugün` bir üst sınır taşır; öbürleri bugüne kadar uzanır.
+  String? dateTo(DateTime today) =>
+      this == ActivityDateRange.today ? _iso(today) : null;
+
+  static String _iso(DateTime value) =>
+      '${value.year}-${value.month.toString().padLeft(2, '0')}-'
+      '${value.day.toString().padLeft(2, '0')}';
 }
 
 class ActivityFilter {

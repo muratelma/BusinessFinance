@@ -19,7 +19,6 @@ class DayCloseInput {
     this.cashAmount,
     this.posAmounts = const {},
     this.totalAmount,
-    this.cashAccountId,
     this.cashCategoryId,
     this.recordOverrides = const {},
     this.overlaps = const {},
@@ -35,7 +34,9 @@ class DayCloseInput {
   /// POS kimliği → dört ondalıklı tutar; yalnız yazılmış satırlar.
   final Map<String, String> posAmounts;
   final String? totalAmount;
-  final String? cashAccountId;
+
+  /// Nakit satışın kategorisi; kasa sorulmaz, nakit satış kasa olarak
+  /// işaretli hesaba yazılır (D4).
   final String? cashCategoryId;
 
   /// Kaydın anahtarı ([DayCloseExistingRecord.key]) → işaretli mi.
@@ -56,7 +57,6 @@ class DayCloseInput {
         {'posDefinitionId': entry.key, 'amount': entry.value},
     ],
     'totalAmount': totalAmount,
-    'cashAccountId': cashAccountId,
     'cashCategoryId': cashCategoryId,
     'recordOverrides': [
       for (final entry in recordOverrides.entries)
@@ -598,11 +598,10 @@ class DayCloseDay {
   bool get isClosed => closes.isNotEmpty;
 }
 
-/// Gün sonu panelinin seçenekleri: nakit hesaplar ve gelir kategorileri.
+/// Gün sonu panelinin seçenekleri: gelir kategorileri.
 class DayCloseOptions {
-  const DayCloseOptions({required this.cashAccounts, required this.categories});
+  const DayCloseOptions({required this.categories});
 
-  final List<DataChoice> cashAccounts;
   final List<DataChoice> categories;
 }
 
@@ -710,20 +709,13 @@ class DayCloseRepository implements DayCloseRepositoryContract {
 
   @override
   Future<DayCloseOptions> loadOptions() async {
-    final responses = await Future.wait([
-      _client.get(
-        '/api/v1/accounts?isActive=true&type=cash&pageNumber=1&pageSize=100',
-      ),
-      _client.get('/api/v1/categories?type=income&isActive=true'),
-    ]);
+    final response = await _client.get(
+      '/api/v1/categories?type=income&isActive=true',
+    );
     return DayCloseOptions(
-      cashAccounts: _objects(
-        responses[0].requireObject(),
-        'items',
-      ).map(DataChoice.fromJson).toList(growable: false),
       // Gün sonu işletme satışıdır (ADR 0020 T2): şahsiye özel gelir
       // kategorisi listelenmez, sunucu da engeller.
-      categories: _objects(responses[1].requireObject(), 'items')
+      categories: _objects(response.requireObject(), 'items')
           .map(DataChoice.categoryFromJson)
           .where(
             (category) => categoryAllowsSide(

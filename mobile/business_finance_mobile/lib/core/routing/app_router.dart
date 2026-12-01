@@ -33,6 +33,7 @@ import '../../features/dashboard/presentation/dashboard_page.dart';
 import '../../features/dashboard/presentation/dashboard_view_model.dart';
 import '../../features/more/presentation/more_page.dart';
 import '../../features/shell/presentation/main_shell.dart';
+import '../../features/activities/data/activity_models.dart';
 import '../../features/activities/data/activity_repository.dart';
 import '../../features/activities/presentation/activity_feed_page.dart';
 import '../../features/activities/presentation/planned_activity_page.dart';
@@ -199,6 +200,22 @@ GoRouter createAppRouter({
                         )
                       : Builder(
                           builder: (context) => ActivityFeedPage(
+                            // Süzgeçli açılış (Kasa · Bugün) yeni bir
+                            // ekran durumudur: sorgu değişince yeniden kurulur.
+                            key: ValueKey(GoRouterState.of(context).uri.query),
+                            initialAccountId: GoRouterState.of(
+                              context,
+                            ).uri.queryParameters['accountId'],
+                            initialAccountName: GoRouterState.of(
+                              context,
+                            ).uri.queryParameters['accountName'],
+                            initialDateRange:
+                                GoRouterState.of(
+                                      context,
+                                    ).uri.queryParameters['period'] ==
+                                    'today'
+                                ? ActivityDateRange.today
+                                : null,
                             repository: activityRepository,
                             pageRepository: financePageRepository,
                             changes: financialDataChanges,
@@ -1017,9 +1034,6 @@ class _CashPageHostState extends State<_CashPageHost> {
     _cashController = CashCountController(
       widget.cashRepository,
       changes: widget.changes,
-      // Kapsam boyutunu gören (işletmesi olan) kullanıcıda Kasa işletmenin
-      // kasasıdır; şahsi cüzdan Hesaplar'da durur.
-      hidesPersonalAccounts: () => widget.scopeController?.isVisible ?? false,
     );
     _posController = PosController(
       widget.posRepository,
@@ -1040,11 +1054,29 @@ class _CashPageHostState extends State<_CashPageHost> {
     cashController: _cashController,
     posController: _posController,
     dayCloseController: _dayCloseController,
-    scopeController: widget.scopeController,
     ownsControllers: false,
     initialTab: widget.initialTab,
     // Şahsi hesabı olmayan kullanıcı onu Hesaplar'da açar.
     onOpenPersonalAccount: () => context.push(accountsLocation),
+    // Nakit işleri kasayı seçili açar (KY5, KY8).
+    onPayFromCash: (accountId) => context.push(
+      '/transactions/new/expense',
+      extra: QuickAddPrefill(accountId: accountId),
+    ),
+    onTransfer: (accountId) => context.push(
+      transferLocation,
+      extra: TransferPrefill(sourceAccountId: accountId),
+    ),
+    onOpenTodayFlows: (accountId, name) => context.go(
+      Uri(
+        path: '/transactions',
+        queryParameters: {
+          'accountId': accountId,
+          'accountName': name,
+          'period': 'today',
+        },
+      ).toString(),
+    ),
   );
 }
 
@@ -1557,6 +1589,7 @@ Future<void> _openPageAccountForm(
                 onDelete: vm.delete,
                 isInUse: vm.isInUse,
                 readError: () => vm.message,
+                onSetCashRegister: vm.setCashRegister,
               ),
       ),
     );

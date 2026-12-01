@@ -10,6 +10,7 @@ class Account {
     required this.openingBalance,
     required this.balance,
     this.defaultScope,
+    this.isCashRegister = false,
   });
 
   final String id;
@@ -26,6 +27,9 @@ class Account {
   /// kayıt bunu alır, o da boşsa kategorinin varsayılanına düşer.
   final TransactionScope? defaultScope;
 
+  /// Kasa olarak işaretli hesap (kullanıcı başına en çok bir; D1).
+  final bool isCashRegister;
+
   factory Account.fromJson(Map<String, dynamic> json) => Account(
     id: _string(json, 'id'),
     name: _string(json, 'name'),
@@ -35,6 +39,7 @@ class Account {
     openingBalance: _string(json, 'openingBalance'),
     balance: _string(json, 'balance'),
     defaultScope: TransactionScope.fromApiOrNull(json['defaultScope']),
+    isCashRegister: json['isCashRegister'] == true,
   );
 }
 

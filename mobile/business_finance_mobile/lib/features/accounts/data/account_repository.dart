@@ -25,6 +25,10 @@ abstract interface class AccountRepository {
 
   Future<void> delete(String id);
 
+  /// Hesabı kasa yapar (varsa öbür hesabın işareti kalkar) ya da işaretini
+  /// kaldırır. Yalnız etkin, şahsi olmayan nakit hesap kasa olabilir.
+  Future<void> setCashRegister(String id, {required bool isCashRegister});
+
   /// Hesabı bir kayıt kullanıyor mu: kullanılmış hesap silinmez, pasife
   /// alınır. Silme onayı buna göre açılır.
   Future<bool> isInUse(String id);
@@ -89,6 +93,19 @@ class ApiAccountRepository implements AccountRepository {
   @override
   Future<void> delete(String id) async {
     await _client.delete('/api/v1/accounts/$id');
+  }
+
+  @override
+  Future<void> setCashRegister(
+    String id, {
+    required bool isCashRegister,
+  }) async {
+    final path = '/api/v1/accounts/$id/cash-register';
+    if (isCashRegister) {
+      await _client.put(path);
+    } else {
+      await _client.delete(path);
+    }
   }
 
   @override

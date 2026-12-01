@@ -73,6 +73,14 @@ class PlannedActivityController extends ChangeNotifier {
   PlannedPeriodChoice period;
   PlannedTypeFilter typeFilter = PlannedTypeFilter.all;
 
+  /// Ödeme kaynağı süzgeci (backlog 28): hesap ya da kart; adı boş durum
+  /// cümlesi içindir.
+  String? sourceId;
+  String? sourceName;
+
+  /// Tür ya da kaynak seçili mi.
+  bool get hasFilter => typeFilter != PlannedTypeFilter.all || sourceId != null;
+
   /// Aynı seçimin yenilemesi başarısız oldu; son okunan liste ekranda kalır
   /// ve `Liste güncellenemedi.` yazılır (18-01).
   bool refreshFailed = false;
@@ -170,7 +178,7 @@ class PlannedActivityController extends ChangeNotifier {
 
   bool get isScopeVisible => scopeController?.isVisible ?? false;
 
-  Object get _selection => (period, typeFilter, scope);
+  Object get _selection => (period, typeFilter, scope, sourceId);
 
   Future<void> load() async {
     final request = ++_loadGeneration;
@@ -186,6 +194,7 @@ class PlannedActivityController extends ChangeNotifier {
         today: today,
         scope: scope,
         type: typeFilter,
+        sourceId: sourceId,
       );
       if (request != _loadGeneration) return;
       page = loaded;
@@ -290,16 +299,28 @@ class PlannedActivityController extends ChangeNotifier {
   Future<void> apply({
     required PlannedPeriodChoice period,
     required PlannedTypeFilter type,
+    String? sourceId,
+    String? sourceName,
+    bool keepSource = true,
   }) async {
-    if (this.period == period && typeFilter == type) return;
+    final nextSource = keepSource ? (sourceId ?? this.sourceId) : sourceId;
+    if (this.period == period &&
+        typeFilter == type &&
+        this.sourceId == nextSource) {
+      return;
+    }
     this.period = period;
     typeFilter = type;
+    this.sourceId = nextSource;
+    this.sourceName = nextSource == null
+        ? null
+        : (keepSource && sourceId == null ? this.sourceName : sourceName);
     await load();
   }
 
-  /// `Filtreyi temizle` ve etiketin ✕'i: türü kaldırır, dönemi korur.
+  /// `Filtreyi temizle`: türü ve kaynağı kaldırır, dönemi korur.
   Future<void> clearType() =>
-      apply(period: period, type: PlannedTypeFilter.all);
+      apply(period: period, type: PlannedTypeFilter.all, keepSource: false);
 
   Future<void> selectScope(TransactionScope? value) async {
     await scopeController?.select(value);

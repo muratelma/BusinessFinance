@@ -92,7 +92,8 @@ public static class FinancialActivityEndpoints
         string? from = null,
         string? to = null,
         string? type = null,
-        bool includeTrialEnds = false)
+        bool includeTrialEnds = false,
+        Guid? sourceId = null)
     {
         if (!FinanceContract.TryParseDate(asOfDate, out var parsedAsOfDate))
         {
@@ -155,7 +156,8 @@ public static class FinancialActivityEndpoints
                 parsedFrom,
                 parsedTo,
                 parsedType,
-                includeTrialEnds),
+                includeTrialEnds,
+                sourceId),
             cancellationToken);
         if (!result.IsSuccess)
         {

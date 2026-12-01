@@ -113,6 +113,16 @@ class AccountDirectory extends ChangeNotifier {
   AccountOverviewItem? accountOf(String id) => _accounts[id];
   CreditCardItem? cardOf(String id) => _cards[id];
 
+  /// Etkin hesaplar ve kartlar (süzgeçlerin `Hesap` seçenekleri).
+  List<AccountOverviewItem> get activeAccounts => [
+    for (final account in _accounts.values)
+      if (account.isActive) account,
+  ];
+  List<CreditCardItem> get activeCards => [
+    for (final card in _cards.values)
+      if (card.isActive) card,
+  ];
+
   @override
   void dispose() {
     _changes?.removeListener(_onChanges);
@@ -153,6 +163,21 @@ class AccountChoices {
 
   final AccountDirectory? _directory;
   final bool _showScope;
+
+  /// Süzgeçteki ödeme kaynakları: etkin hesaplar, sonra kartlar. Rehber
+  /// yoksa boş.
+  List<({String id, String name, AppAccountKind kind})> get sources => [
+    for (final account in _directory?.activeAccounts ?? const [])
+      (
+        id: account.id,
+        name: account.name,
+        kind: account.type == 'cash'
+            ? AppAccountKind.cash
+            : AppAccountKind.bank,
+      ),
+    for (final card in _directory?.activeCards ?? const [])
+      (id: card.id, name: card.name, kind: AppAccountKind.card),
+  ];
 
   /// [type], [scope] ve [balance] rehberde yoksa formun bildiğidir.
   AppAccountOption account(

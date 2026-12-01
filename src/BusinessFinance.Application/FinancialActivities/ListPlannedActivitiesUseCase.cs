@@ -140,6 +140,11 @@ public sealed class ListPlannedActivitiesUseCase(
             items = [.. items.Where(item => PlannedActivityRules.Matches(item, type))];
         }
 
+        if (query.SourceId is Guid sourceId)
+        {
+            items = [.. items.Where(item => item.SourceId == sourceId)];
+        }
+
         var inPeriod = items
             .Where(item => item.DueDate >= from && item.DueDate <= to)
             .ToArray();

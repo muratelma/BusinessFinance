@@ -396,6 +396,52 @@ public sealed class FinancialActivityEndpointTests
         Assert.DoesNotContain(after!.Items, item => item.PlannedKind == "subscription-trial-end");
     }
 
+    /// <summary>
+    /// Planlananlar'ın hesap seçimi (backlog 28): aralıkta yalnız kaynağı o
+    /// hesap olan satırlar döner; dönem özeti aynı seçimden kurulur.
+    /// </summary>
+    [Fact]
+    public async Task PlannedRange_NarrowsToTheChosenSource()
+    {
+        await using var factory = new BusinessFinanceApiFactory();
+        using var client = await CreateClientAsync(factory, "activity-api-source@example.test");
+        var garanti = await CreateAccountAsync(client, "Garanti");
+        var ziraat = await CreateAccountAsync(client, "Ziraat");
+        var category = await GetCategoryAsync(client, "expense");
+
+        foreach (var (account, amount, name) in new[]
+                 {
+                     (garanti, "100.0000", "Rent"),
+                     (ziraat, "250.0000", "Phone"),
+                 })
+        {
+            using var created = await client.PostAsJsonAsync(
+                "/api/v1/recurring-transactions",
+                new CreateRecurringTransactionRequest(
+                    account.Id, category.Id, amount, "TRY", "expense", null, "monthly",
+                    "2026-09-05", null, "clamp-to-last-day", name));
+            created.EnsureSuccessStatusCode();
+        }
+
+        const string Range = "/api/v1/financial-activities/planned?asOfDate=2026-08-25" +
+            "&from=2026-09-01&to=2026-09-30";
+        var all = await client.GetFromJsonAsync<PlannedActivityListResponse>(Range);
+        var onlyGaranti = await client.GetFromJsonAsync<PlannedActivityListResponse>(
+            Range + $"&sourceId={garanti.Id}");
+
+        Assert.Equal(2, all!.Items.Count);
+        var row = Assert.Single(onlyGaranti!.Items);
+        Assert.Equal(garanti.Id, row.SourceId);
+        Assert.Equal(1, onlyGaranti.Period!.PaymentCount);
+        Assert.Equal("100.0000", onlyGaranti.Period.PaymentTotal);
+
+        // Başka kullanıcının hesabı seçilse de yalnız kendi satırları süzülür:
+        // hiçbir şey dönmez, sızıntı yok.
+        var foreign = await client.GetFromJsonAsync<PlannedActivityListResponse>(
+            Range + $"&sourceId={Guid.NewGuid()}");
+        Assert.Empty(foreign!.Items);
+    }
+
     [Fact]
     public async Task CancelCardCharge_ForInstallmentResult_IsRejectedAndReportedByTheFeed()
     {

@@ -117,7 +117,9 @@ public static class CashRegisterEndpoints
                 overview.DayClose.IsDone,
                 FinanceContract.Money(overview.DayClose.CashTotal),
                 FinanceContract.Money(overview.DayClose.CardTotal),
-                overview.DayClose.HasAnyDayClose),
+                overview.DayClose.HasAnyDayClose,
+                FinanceContract.Money(overview.DayClose.Total),
+                overview.DayClose.ZNumber),
             new CashRegisterInTransitResponse(
                 FinanceContract.Money(overview.InTransit.Total),
                 overview.InTransit.Count,

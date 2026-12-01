@@ -40,6 +40,9 @@ abstract interface class ActivityRepositoryContract {
     DateTime? today,
     TransactionScope? scope,
     PlannedTypeFilter type = PlannedTypeFilter.all,
+
+    /// Ödeme kaynağı (hesap ya da kart); kaynağı olmayan satırlar düşer.
+    String? sourceId,
   });
 
   /// Planlanan bir satırı gerçek harekete çevirir.
@@ -74,6 +77,7 @@ class ActivityRepository implements ActivityRepositoryContract {
     TransactionScope? scope,
   }) async {
     final dateFrom = filter.dateRange.dateFrom(today ?? DateTime.now());
+    final dateTo = filter.dateRange.dateTo(today ?? DateTime.now());
     final query = <String, String>{
       'pageNumber': '$pageNumber',
       'pageSize': '$pageSize',
@@ -81,6 +85,7 @@ class ActivityRepository implements ActivityRepositoryContract {
       // reaches back through the whole history instead of stopping at a window
       // the user never chose.
       'dateFrom': ?dateFrom,
+      'dateTo': ?dateTo,
       if (filter.quickFilter.sourceGroup != null)
         'sourceGroup': filter.quickFilter.sourceGroup!.apiValue,
       if (filter.quickFilter.origin != null)
@@ -283,6 +288,7 @@ class ActivityRepository implements ActivityRepositoryContract {
     DateTime? today,
     TransactionScope? scope,
     PlannedTypeFilter type = PlannedTypeFilter.all,
+    String? sourceId,
   }) async {
     String iso(DateTime d) =>
         '${d.year}-${d.month.toString().padLeft(2, '0')}-'
@@ -302,6 +308,7 @@ class ActivityRepository implements ActivityRepositoryContract {
           'includeTrialEnds': 'true',
           'scope': ?scope?.apiValue,
           'type': ?type.apiValue,
+          'sourceId': ?sourceId,
         },
       ).toString(),
     );

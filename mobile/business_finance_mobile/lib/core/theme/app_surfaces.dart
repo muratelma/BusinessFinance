@@ -52,6 +52,25 @@ class AppSurfaces extends ThemeExtension<AppSurfaces> {
     inkFaint: Color(0xFF8E97A3),
   );
 
+  /// Kasa'nın Apple paleti (kullanıcı kararı, 30 Kasım 2026; pano 11):
+  /// açık zemin `#F2F2F7`, kart beyaz ve kenarsız; koyu zemin siyah, kart
+  /// `#1C1C1E`. **Yalnız Kasa'da**; uygulama geneli ayrı karardır (K4,
+  /// backlog 27). Mürekkep merdiveni temanınkidir.
+  static AppSurfaces apple(AppSurfaces base, Brightness brightness) =>
+      brightness == Brightness.dark
+      ? base.copyWith(
+          canvas: const Color(0xFF000000),
+          card: const Color(0xFF1C1C1E),
+          cardMuted: const Color(0xFF2C2C2E),
+          border: const Color(0xFF38383A),
+        )
+      : base.copyWith(
+          canvas: const Color(0xFFF2F2F7),
+          card: const Color(0xFFFFFFFF),
+          cardMuted: const Color(0xFFF2F2F7),
+          border: const Color(0xFFE5E5EA),
+        );
+
   /// Sayfa zemini.
   final Color canvas;
 

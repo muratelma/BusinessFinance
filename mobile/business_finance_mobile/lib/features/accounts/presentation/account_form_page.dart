@@ -45,7 +45,14 @@ class AccountFormPage extends StatefulWidget {
     this.readError,
     this.initialType,
     this.savedResult,
+    this.onSetCashRegister,
   }) : assert(account == null || onDelete != null);
+
+  /// `Kasa olarak kullan` (KY2'nin sonradan değiştirme yolu): hesabı kasa
+  /// yapar ya da işaretini kaldırır; hata cümlesi ya da `null` döner.
+  /// Verilmezse satır çizilmez.
+  final Future<String?> Function(Account account, bool isCashRegister)?
+  onSetCashRegister;
 
   final Account? account;
   final SaveAccount onSave;
@@ -77,6 +84,7 @@ class _AccountFormPageState extends State<AccountFormPage> {
   late final TextEditingController _balanceController;
   late String _type;
   late bool _isActive;
+  late bool _isCashRegister;
   TransactionScope? _defaultScope;
   bool _submitting = false;
   String? _error;
@@ -93,7 +101,38 @@ class _AccountFormPageState extends State<AccountFormPage> {
     );
     _type = account?.type ?? widget.initialType ?? 'cash';
     _isActive = account?.isActive ?? true;
+    _isCashRegister = account?.isCashRegister ?? false;
     _defaultScope = account?.defaultScope;
+  }
+
+  /// Kasa yalnız etkin, şahsi olmayan nakit hesap olabilir (D1); kasa
+  /// olan hesapta satır her zaman durur ki işaret kaldırılabilsin.
+  bool _showsCashRegister(Account account) =>
+      widget.onSetCashRegister != null &&
+      account.type == 'cash' &&
+      (_isCashRegister ||
+          (account.isActive &&
+              account.defaultScope != TransactionScope.personal));
+
+  Future<void> _setCashRegister(Account account, bool value) async {
+    if (_submitting) return;
+    setState(() {
+      _submitting = true;
+      _error = null;
+    });
+    try {
+      final error = await widget.onSetCashRegister!(account, value);
+      if (!mounted) return;
+      setState(() {
+        if (error == null) {
+          _isCashRegister = value;
+        } else {
+          _error = error;
+        }
+      });
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
   }
 
   @override
@@ -348,6 +387,13 @@ class _AccountFormPageState extends State<AccountFormPage> {
               AppRowsCard(
                 indent: AppManageRow.dividerIndent,
                 children: [
+                  if (_showsCashRegister(account))
+                    _CashRegisterRow(
+                      value: _isCashRegister,
+                      onChanged: _submitting
+                          ? null
+                          : (value) => _setCashRegister(account, value),
+                    ),
                   AppManageRow(
                     icon: _isActive
                         ? Icons.pause_circle_outline
@@ -459,6 +505,63 @@ class _AccountCreatePageState extends State<AccountCreatePage> {
 
 /// Değiştirilemeyen bilgi: simge, ad, değer ve kilit. Yönetim satırıyla aynı
 /// ölçüdedir ama dokunulmaz.
+/// `Kasa olarak kullan`: gün sonu, kasa sayımı ve nakit işleri bu hesapta
+/// tutulur; başka bir hesap kasaysa onun işareti kalkar.
+class _CashRegisterRow extends StatelessWidget {
+  const _CashRegisterRow({required this.value, required this.onChanged});
+
+  final bool value;
+  final ValueChanged<bool>? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final surfaces = AppSurfaces.of(context);
+    return MergeSemantics(
+      child: InkWell(
+        onTap: onChanged == null ? null : () => onChanged!(!value),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.medium,
+            vertical: AppSpacing.compact,
+          ),
+          child: Row(
+            children: [
+              Icon(Icons.point_of_sale_outlined, color: surfaces.ink),
+              const SizedBox(width: AppSpacing.medium),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Kasa olarak kullan',
+                      style: theme.textTheme.bodyLarge,
+                    ),
+                    const SizedBox(height: AppGaps.rowText),
+                    Text(
+                      'Gün sonu, kasa sayımı ve nakit işleri bu hesapta '
+                      'tutulur.',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: surfaces.inkMuted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: AppSpacing.small),
+              Switch(
+                key: const ValueKey('account-cash-register'),
+                value: value,
+                onChanged: onChanged,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _LockedRow extends StatelessWidget {
   const _LockedRow({
     required this.icon,

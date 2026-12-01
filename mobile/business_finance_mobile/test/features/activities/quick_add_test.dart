@@ -387,6 +387,27 @@ void main() {
       expect(transactions.created.single.accountId, 'acc-1');
     });
 
+    // Kasa'nın `Kasadan öde`si formu kasa seçili açar (KY5); fiş uyarısı
+    // çizilmez çünkü öneri fişten değil.
+    testWidgets('Kasadan açılan form hesabı seçili getirir', (tester) async {
+      final transactions = _FakeTransactions();
+      await _pumpForm(
+        tester,
+        isExpense: true,
+        transactions: transactions,
+        prefill: const QuickAddPrefill(accountId: 'acc-1'),
+      );
+
+      expect(find.textContaining('Fişten'), findsNothing);
+      expect(find.textContaining('fişten okundu'), findsNothing);
+      await _chooseCategory(tester, 'Market');
+      await tester.enterText(find.byType(TextFormField).first, '40');
+      await tester.tap(find.text('Kaydet'));
+      await tester.pumpAndSettle();
+
+      expect(transactions.created.single.accountId, 'acc-1');
+    });
+
     testWidgets('shows a failure and keeps the form open', (tester) async {
       final transactions = _FakeTransactions()
         ..createError = const ApiException(

@@ -525,17 +525,46 @@ void main() {
       expect(_field(tester, 'day-close-cash').enabled, isTrue);
     });
 
-    testWidgets('kasa seçilemediyse kasa ve kategori alanları açılır', (
+    testWidgets('kasa yoksa panel söyler, Kasayı kur kurulumu açar', (
       tester,
     ) async {
       final repository = _FakeRepository()
-        ..blocker = 'day_closes.cash_account_required'
+        ..blocker = 'day_closes.cash_register_missing'
         ..cashAccountResolved = false;
-      await _openForm(tester, repository);
+      var setUpCalls = 0;
+      await _openForm(
+        tester,
+        repository,
+        onSetUpCashRegister: () async {
+          setUpCalls++;
+          repository
+            ..blocker = null
+            ..cashAccountResolved = true;
+          return true;
+        },
+      );
       await _type(tester, 'day-close-cash', '500');
 
-      expect(find.text('Kasa'), findsOneWidget);
-      expect(find.text('Satış kategorisi'), findsOneWidget);
+      // Kasa seçici yok: nakit satış kasaya yazılır (D4).
+      expect(find.text('Kasa'), findsNothing);
+      expect(
+        find.textContaining('Henüz kasa olarak seçilmiş bir hesap yok'),
+        findsOneWidget,
+      );
+      final previews = repository.previewCount;
+      await tester.tap(find.byKey(const ValueKey('day-close-set-up-register')));
+      await tester.pumpAndSettle();
+
+      expect(setUpCalls, 1);
+      expect(repository.previewCount, greaterThan(previews));
+      expect(
+        find.byKey(const ValueKey('day-close-set-up-register')),
+        findsNothing,
+      );
+      expect(
+        repository.lastPreview!.toJson().containsKey('cashAccountId'),
+        isFalse,
+      );
     });
 
     testWidgets('sunucu hatası panelde kalır', (tester) async {
@@ -1518,6 +1547,7 @@ Future<void> _openForm(
   DayCloseRepositoryContract repository, {
   FinancialDataChanges? changes,
   bool additional = false,
+  Future<bool> Function()? onSetUpCashRegister,
 }) async {
   _useTallView(tester);
   final controller = DayCloseController(repository, changes: changes);
@@ -1529,6 +1559,7 @@ Future<void> _openForm(
         controller,
         initialDate: '2026-10-03',
         additional: additional,
+        onSetUpCashRegister: onSetUpCashRegister,
       ),
     ),
   );
@@ -1573,6 +1604,7 @@ DayClose _dayClose({bool isCancelled = false}) =>
 /// saklar. Tutarlar sabittir; hesap sunucunun işidir.
 class _FakeRepository implements DayCloseRepositoryContract {
   DayCloseInput? lastPreview;
+  int previewCount = 0;
   final created = <DayCloseInput>[];
   final reverted = <String>[];
   List<DayClose> closes = [];
@@ -1592,6 +1624,7 @@ class _FakeRepository implements DayCloseRepositoryContract {
   @override
   Future<DayClosePreview> preview(DayCloseInput input) async {
     lastPreview = input;
+    previewCount++;
     final cash = input.cashAmount != null;
     final card = input.posAmounts.isNotEmpty;
     const collection = 'counterparty-payment/cp-1';
@@ -1691,10 +1724,8 @@ class _FakeRepository implements DayCloseRepositoryContract {
   }
 
   @override
-  Future<DayCloseOptions> loadOptions() async => const DayCloseOptions(
-    cashAccounts: [DataChoice('till', 'Dükkan kasası')],
-    categories: [DataChoice('sales', 'Satış geliri')],
-  );
+  Future<DayCloseOptions> loadOptions() async =>
+      const DayCloseOptions(categories: [DataChoice('sales', 'Satış geliri')]);
 }
 
 Map<String, Object?> _previewJson({

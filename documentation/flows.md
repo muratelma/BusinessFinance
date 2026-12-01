@@ -101,47 +101,93 @@ ekran profil cevabına göre değişir. Bu bir yetki veya özellik bayrağı de�
 Profil cevabı sonradan değişirse ana hedef ile `Diğer` altındaki hedef yer
 değiştirir; ikisi de erişilebilir kalır (ADR 0013 ve ADR 0015).
 
+## Kasa sayfası (Aşama 06.3 Kasa K2, 1 Aralık 2026)
+
+Kasa sayfası yalnız **kasa olarak işaretli hesabı** gösterir (D1-c); seçici,
+`Son sayımlar` ve geçmiş simgesi kalktı. Renkleri Apple paletidir (yalnız
+Kasa'da; `AppSurfaces.apple`).
+
+```text
+Kasa -> GET /api/v1/cash-register/overview?date=<cihazın günü>   (tek okuma)
+     -> kasa yoksa: kurulum (KY2; pano 40–42)
+        "Kasanızı kuralım" + örnek önizleme
+        nakit hesap varsa: "Kasa olarak hangi hesap kullanılsın?" (adaylar +
+          "Yeni kasa hesabı") -> "Bu hesabı kullan"
+        yoksa ya da "Yeni kasa hesabı": "Kasada şu an ne kadar para var?" -> "Kasayı aç"
+        -> POST /api/v1/cash-register {accountId | openingBalance}
+     -> tek büyük kart (pano 31 N1):
+        "Kasada olması gereken" + tutar; bugünün girdi/çıktısı (kuruş sıfırsa
+          yazılmaz, sıfır taraf yazılmaz; dokununca İşlemler "Kasa · Bugün")
+        haftanın eğrisi + iki katlı gün ekseni (sayım işareti: tik / kırmızı
+          aşağı ok / yeşil yukarı ok / boş halka); güne dokununca o günün
+          kapanışı; ilk günlerde kesik örnek eğri
+        nakit işleri: Kasadan öde (gider formu kasa seçili) · Aktar (transfer,
+          kasa çıkan hesap) · Kendime aldım
+        "Bugün · <gün>" + "Günler ›": iki adım (Gün sonu, Kasa sayımı) ve
+          sıradaki işin tek dolu düğmesi; iş bitince düğme kalkar
+        hiç gün sonu girmemişte (KY4) yalnız sayım + sessiz "Günün satışını gir"
+     -> "Bankadan gelecek": "Yolda" toplamı, satırlar (banka logosu, POS adı ya
+        da kişi, "<gün> gün sonu", beklenen gün ya da "N gün gecikti"), dipte
+        Tahsilat · Hesaba geçti · POS'larım; "Tümü" tüm tahsilatlar sayfası
+        yolda para yoksa "Bütün POS paraları hesaba geçti" + son yatış
+        POS yoksa davet: "Kartla satış yapıyor musunuz?" + "POS ekle"
+```
+
 ## Gün sonu kasa sayımı
 
 ```text
-Kasa -> kasa seçici (birden çok nakit hesap varsa)
-     -> GET /api/v1/cash-counts/today?accountId=...&date=<cihazın günü>
-     -> beklenen bakiye, son sayım, bugünkü nakit giriş/çıkış sunucudan gelir
-     -> Sayımı gir: toplamı yaz | banknotla say (canlı fark önizlemesi)
-     -> POST /api/v1/cash-counts
+Kasa -> "Kasayı say" (ya da sayım adımı)
+     -> panel (pano 24): "Kasada ne kadar var?" tek büyük alan
+        altında fiş gibi Olmalı / Sayılan / Fark (ya da yeşil "Tuttu")
+        "Banknotla say ›" -> banknot adedi (−/+ ya da klavyeyle), madeni para tek tutar
+          -> "Bu tutarı kullan" toplamı ilk sayfaya taşır
+     -> POST /api/v1/cash-counts          (kapsam sorulmaz; D3)
      -> fark yalnız gösterilir; bakiye/rapor değişmez
-     -> kullanıcı "Farkı kaydet" der ve kategori seçer
+     -> kullanıcı "Farkı kaydet" der ve sebep/kategori seçer
      -> POST /api/v1/cash-counts/{id}/adjustment
      -> tek gelir/gider kaydı doğar
+
+Kasa -> "Günler ›"
+     -> GET /api/v1/cash-register/days?month=yyyy-MM     (ay okla gezilir)
+     -> takvim (pazar dahil; hücrede gün sonu tutarı: 99.999'a kadar tam,
+        "112 bin", "1,25 mn"; sayım işareti), iki kutu (Gün sonu: Girilen
+        N / M gün; Sayım farkı: tutar, bölmeli çubuk, Sayılan N / M gün)
+     -> "Farkı olan günler": durum ("Henüz kaydedilmedi", "Gelir olarak
+        yazıldı", "Kendime aldım"); "Kaydet ›" yalnız güncel sayımda
+     -> güne dokununca ayrıntı: gün sonu POS'lara bölünmüş (logolu), Σ Toplam,
+        "Gün sonunu aç"; sayım Olmalı / Sayılan / Eksik-Fazla
+     -> hiç kayıt yoksa örnek gün kutusu + "Bugünün gün sonunu gir"
+
+Hesap formu -> "Kasa olarak kullan"    (etkin, şahsi olmayan nakit hesap)
+     -> PUT | DELETE /api/v1/accounts/{id}/cash-register
+Hesaplar -> kasa hesabının altında "Kasa"
 ```
 
-İstemci kaydedilen farkı hesaplamaz; paneldeki şerit yalnız tam aritmetikli
-bir önizlemedir. `Son sayımlar` (bugünkü sayım dahil) her sayımın yazıldığı anki beklenen tutarı ve
-farkını gösterir (sunucudaki `ExpectedAtCount` gözlemi). Aynı gün ikinci sayım öncekini
-iptal eder; geçmiş gözlem silinmez. Sayım tuttuysa düzeltme eylemi yoktur.
+İstemci kaydedilen farkı hesaplamaz; paneldeki fiş yalnız tam aritmetikli
+bir önizlemedir. Günler'deki fark sayımın yazıldığı anki gözlemdir (sunucudaki
+`ExpectedAtCount`). Aynı gün ikinci sayım öncekini iptal eder; geçmiş gözlem
+silinmez. Sayım tuttuysa düzeltme eylemi yoktur.
 
 Sayımdan sonra kasaya hareket girerse (ör. dün tarihli bir fiş sonradan
 girildi) `today` cevabı **sayımdan bu yana değişimi** (`changeSinceCount`)
 ayrıca taşır: farkı kaydedilmiş sayımda güncel bakiye − sayılan tutar,
 kaydedilmemiş sayımda güncel bakiye − sayım anındaki beklenen. Sıfırdan
-farklıysa kart "oturdu" / "Tuttu" demez; durum `Sonradan kayıt girildi`
-olur, değişim `Uygulamaya göre` satırının altında kısa bir açıklama olarak
-durur (`−₺300,00 sayımdan sonra girildi`). Uygulama kaydın sayımdan sonra
+farklıysa kart "oturdu" demez; adımların altında tek kısa satır durur
+(K2'den beri; pano 31 kartında ayrı durum ve değişim satırı yok). Uygulama kaydın sayımdan sonra
 **girildiğini** bilir, olayın ne zaman **olduğunu** bilmez (kayıtlarda saat
 yok). Bu yüzden açık farkı olan sayım artık güncel değilse (`requiresRecount`)
 kart farkı **yazmaz ve kaydettirmez**: `Fark` satırı ve `Farkı kaydet` düğmesi
-kalkar, `Yeniden say` öne çıkar ve altında "Sayımdan sonra kasaya kayıt
-girildi. Farkı görmek için kasayı yeniden sayın." yazar (kullanıcı kararı,
+kalkar, `Yeniden say` tek dolu düğme olur ve adımların altında "Sayımdan
+sonra kasaya kayıt girildi. Farkı görmek için kasayı yeniden sayın." yazar (kullanıcı kararı,
 8 Ekim 2026; eskiden düğme açık kalıyor, 900 sayılıp 1.000 beklenirken
 sonradan girilen 200 liralık satış yüzünden 100 yerine 300 liralık gider
-yazılıyordu). Sonradan girilen kayıt farkı kapattıysa kart "Kasa yine
-uygulamayla aynı." der. Sunucu hesaplar, istemci çıkarma yapmaz.
+yazılıyordu). Sonradan girilen kayıt farkı kapattıysa satır "Sayımdan sonra
+kayıt girildi; kasa yine uygulamayla aynı." der. Sunucu hesaplar, istemci çıkarma yapmaz.
 
 Kasa ekranı `FinancialDataChanges.cash` hedefini dinler ve hesapları
 yükselten her olay bu hedefi de yükseltir: başka bir ekranda girilen nakit
 gider, transfer, cari tahsilat, yükümlülük kapatma, tekrarlayan kalem ya da
-içe aktarım Kasa'yı kendiliğinden yeniler; kasa listesi ve diğer kasaların
-bakiyesi de yeniden okunur.
+içe aktarım ya da kasa işaretinin değişmesi Kasa'yı kendiliğinden yeniler.
 
 ## Gün sonu
 
@@ -151,7 +197,7 @@ kartlı satışı bir POS tahsilatı olur.
 
 ```text
 İşlem ekle -> Gün sonu      (işletme profilinde; "POS tahsilatı"nın yerinde)
-Kasa -> Gün sonu kartı -> "Gün sonunu gir"
+Kasa -> "Gün sonunu gir" (bugünün 1. adımı)
      -> panel: Gün · Nakit tutarı · ana POS (diğerleri açılır) · Toplam (isteğe bağlı)
         (her taraf yalnız kendi tutarı yazıldıysa kayıt üretir; boş alan
          gönderilmez ve toplamdan hesaplanmaz)
@@ -177,12 +223,11 @@ Kasa -> Gün sonu kartı -> "Gün sonunu gir"
         -> toplam nakit + karttan farklıysa fark bildirimi (neden tahmin
            edilmez; fark kaydedilmez); kayıt engellenmez
         -> engel (blockerCode) ilgili alanın yanında söylenir, kayıt gönderilmez
-     -> "Kasayı ya da kategoriyi değiştir": kasa ve satış kategorisi
-        (seçili gelir; sunucu seçemediyse alanlar kendiliğinden açılır)
-        [1 Aralık 2026'dan beri sunucu kasayı istekten okumaz: nakit satış
-         kasa olarak işaretli hesaba yazılır, işaret yoksa
-         day_closes.cash_register_missing (Kasa D4). Paneldeki kasa alanı K2'de
-         kalkar ve yerine kasa kurulumu gelir.]
+     -> "Kategoriyi değiştir": satış kategorisi (seçili gelir; sunucu
+        seçemediyse alan kendiliğinden açılır). Kasa sorulmaz (D4): nakit satış
+        kasa olarak işaretli hesaba yazılır; işaret yoksa önizleme
+        day_closes.cash_register_missing der ve panel "Kasayı kur" sunar
+        (kurulum sayfası; bitince önizleme yeniden istenir)
      -> POST /api/v1/day-closes {clientRequestId, date, cashAmount?, posAmounts,
                                  totalAmount?, recordOverrides, overlaps, isAdditional}
      -> nakit kasaya girer; kart parası yolda, komisyon gider yazılır
@@ -2200,8 +2245,10 @@ Sağ üstteki `Filtre` paneli tür menüsünü (Tüm türler, Tekrarlayan, Kart
 ekstresi, Kart taksidi, Borç ödemesi, Alacak tahsilatı, Vergi) ve dönemi
 (`Önümüzdeki 7 / 30 / 90 gün`, `Tarih aralığı seç…` → ay sayfalı takvim, en
 çok 366 gün) taslak olarak tutar; `Sonuçları göster` uygular, `Sıfırla` 30 gün
-ve tüm türlere döner. Seçilen tür dönem kartının altında kaldırılabilir
-etiketle durur; liste ve toplamlar aynı seçimden sunucuda kurulur.
+ve tüm türlere döner. `Hesap` bölümü (1 Aralık 2026) ödemenin çıkacağı hesabı
+ya da kartı seçer (`sourceId`; kaynağı olmayan borç ve kişi vadeleri düşer).
+Seçilen tür ve hesap dönem kartının altında kaldırılabilir tek etiketle durur;
+liste ve toplamlar aynı seçimden sunucuda kurulur.
 
 Vadesi hem seçimin başlangıcından hem bugünden önce olan açık kayıtlar dönem
 kartının altında açılır bir satırdır (`1 geciken kayıt · 8 Aralık öncesi`,
